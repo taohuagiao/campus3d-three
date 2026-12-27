@@ -1,0 +1,269 @@
+{
+  "name": "campus-terrain",
+  "version": 1,
+  "generatedBy": "scripts/build-terrain.py",
+  "crs": "EPSG:4326",
+  "horizontalDatum": "WGS84",
+  "verticalDatum": "EGM2008 orthometric height (meters)",
+  "bounds": {
+    "west": 110.929027778,
+    "south": 21.425416667,
+    "east": 110.999861111,
+    "north": 21.51125
+  },
+  "width": 255,
+  "height": 309,
+  "pixelSizeDegrees": 0.000277777778,
+  "pixelSizeMetersApprox": {
+    "lon": 28.8,
+    "lat": 30.7
+  },
+  "heightmap": {
+    "file": "terrain.bin",
+    "encoding": "float32-le",
+    "rowOrder": "north-to-south",
+    "columnOrder": "west-to-east",
+    "bytes": 315180,
+    "sha256": "ce6668c9aa25ab65de825e58aa514dda53fbe46a1bc32b778e8c228c5d8ca440",
+    "units": "meters",
+    "valueMeaning": "absolute EGM2008 orthometric height",
+    "rangeM": {
+      "min": 0.0,
+      "max": 156.07
+    },
+    "sourceZeroValuePixels": 1748,
+    "campusNormalizedHint": "subtract referenceElevationM for a 0 m campus datum"
+  },
+  "referenceElevationM": 20.51,
+  "referenceMethod": "median of FABDEM V1-2 pixels whose centers fall inside the campus base polygon (public/data/campus.geojson ground-1)",
+  "campusBase": {
+    "pixelCount": 457,
+    "referenceElevationM": 20.51,
+    "statistics": {
+      "fabdem_v1_2": {
+        "min": 14.57,
+        "max": 41.04,
+        "mean": 22.29,
+        "median": 20.51,
+        "std": 5.03,
+        "p5": 16.76,
+        "p95": 32.44
+      },
+      "copernicus_glo_30": {
+        "min": 13.93,
+        "max": 42.38,
+        "mean": 22.53,
+        "median": 21.04,
+        "std": 5.18,
+        "p5": 16.76,
+        "p95": 33.13
+      },
+      "aw3d30": {
+        "min": 12.25,
+        "max": 37.25,
+        "mean": 19.94,
+        "median": 18.25,
+        "std": 5.15,
+        "p5": 13.7,
+        "p95": 30.05
+      },
+      "nasadem": {
+        "min": 12.0,
+        "max": 34.0,
+        "mean": 20.34,
+        "median": 20.0,
+        "std": 5.16,
+        "p5": 14.0,
+        "p95": 30.0
+      },
+      "srtm": {
+        "min": 13.0,
+        "max": 37.0,
+        "mean": 21.67,
+        "median": 21.0,
+        "std": 5.26,
+        "p5": 15.0,
+        "p95": 32.0
+      }
+    },
+    "highestPoint": {
+      "lon": 110.972778,
+      "lat": 21.469167,
+      "elevationM": 41.04
+    },
+    "lowestPoint": {
+      "lon": 110.974444,
+      "lat": 21.466944,
+      "elevationM": 14.57
+    },
+    "pairwiseVsFabdem": {
+      "copernicus_glo_30": {
+        "pixelCount": 457,
+        "meanDiff": -0.24,
+        "mae": 0.56,
+        "rmse": 0.82,
+        "corr": 0.989
+      },
+      "aw3d30": {
+        "pixelCount": 457,
+        "meanDiff": 2.35,
+        "mae": 2.37,
+        "rmse": 2.64,
+        "corr": 0.972
+      },
+      "nasadem": {
+        "pixelCount": 457,
+        "meanDiff": 1.95,
+        "mae": 2.45,
+        "rmse": 2.94,
+        "corr": 0.907
+      },
+      "srtm": {
+        "pixelCount": 457,
+        "meanDiff": 0.62,
+        "mae": 1.91,
+        "rmse": 2.37,
+        "corr": 0.902
+      }
+    }
+  },
+  "landmarks": [
+    {
+      "name": "11号实训楼",
+      "lon": 110.972045,
+      "lat": 21.46665,
+      "fabdemM": 16.27,
+      "copernicusGlo30M": 15.99
+    },
+    {
+      "name": "10号宿舍楼",
+      "lon": 110.974147,
+      "lat": 21.468392,
+      "fabdemM": 28.86,
+      "copernicusGlo30M": 28.97
+    },
+    {
+      "name": "图书馆",
+      "lon": 110.972616,
+      "lat": 21.468089,
+      "fabdemM": 21.54,
+      "copernicusGlo30M": 22.13
+    },
+    {
+      "name": "西湖",
+      "lon": 110.971318,
+      "lat": 21.467936,
+      "fabdemM": 18.65,
+      "copernicusGlo30M": 18.58
+    },
+    {
+      "name": "东湖",
+      "lon": 110.973614,
+      "lat": 21.467612,
+      "fabdemM": 19.97,
+      "copernicusGlo30M": 20.34
+    },
+    {
+      "name": "好心亭",
+      "lon": 110.972761,
+      "lat": 21.469174,
+      "fabdemM": 40.86,
+      "copernicusGlo30M": 42.13
+    },
+    {
+      "name": "图书馆北面山体(测试点)",
+      "lon": 110.97267,
+      "lat": 21.469,
+      "fabdemM": 38.23,
+      "copernicusGlo30M": 38.87
+    },
+    {
+      "name": "10号宿舍楼西面(测试点)",
+      "lon": 110.9736,
+      "lat": 21.46833,
+      "fabdemM": 25.09,
+      "copernicusGlo30M": 25.3
+    },
+    {
+      "name": "东南角(测试点)",
+      "lon": 110.977,
+      "lat": 21.4657,
+      "fabdemM": 16.08,
+      "copernicusGlo30M": 15.98
+    }
+  ],
+  "sources": [
+    {
+      "id": "fabdem_v1_2",
+      "name": "FABDEM V1-2 (Forest And Buildings removed Copernicus DEM)",
+      "role": "primary bare-earth terrain (stored heightmap)",
+      "raster": "/vsizip//vsicurl/https://data.bris.ac.uk/datasets/s5hqmjcdj8yo2ibzi9b4ew3sn/N20E110-N30E120_FABDEM_V1-2.zip/N21E110_FABDEM_V1-2.tif",
+      "sourceUrl": "https://data.bris.ac.uk/datasets/s5hqmjcdj8yo2ibzi9b4ew3sn/N20E110-N30E120_FABDEM_V1-2.zip",
+      "sourceTile": "N21E110_FABDEM_V1-2.tif",
+      "resolution": "1 arcsec (~30 m)",
+      "verticalDatum": "EGM2008 orthometric height (m)",
+      "accuracyNote": "Derived from Copernicus GLO-30 with buildings and forests removed by machine learning. Paper validation: urban MAE 1.12 m, RMSE 2.33 m, 90% error 2.39 m; forest MAE 2.88 m; buildings can remain imperfect.",
+      "license": "CC BY-NC-SA 4.0 (non-commercial; attribution and share-alike)",
+      "licenseUrl": "https://creativecommons.org/licenses/by-nc-sa/4.0/",
+      "attribution": "FABDEM is produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. FABDEM V1-2, University of Bristol (Hawker et al., 2022)."
+    },
+    {
+      "id": "copernicus_glo_30",
+      "name": "Copernicus GLO-30",
+      "role": "cross-check (DSM includes buildings and vegetation)",
+      "raster": "/vsicurl/https://opentopography.s3.sdsc.edu/raster/COP30/COP30_hh/Copernicus_DSM_10_N21_00_E110_00_DEM.tif",
+      "sourceUrl": "https://opentopography.s3.sdsc.edu/raster/COP30/COP30_hh/Copernicus_DSM_10_N21_00_E110_00_DEM.tif",
+      "resolution": "1 arcsec (~30 m)",
+      "verticalDatum": "EGM2008 orthometric height (m)",
+      "accuracyNote": "Official product handbook: absolute vertical accuracy <4 m (90% linear error); relative <2 m (slopes <=20%).",
+      "license": "Copernicus DEM GLO-30 licence (free use; attribution required)",
+      "attribution": "Copernicus DEM GLO-30, DLR/Airbus (Copernicus)"
+    },
+    {
+      "id": "aw3d30",
+      "name": "ALOS World 3D-30m (AW3D30)",
+      "role": "cross-check (DSM)",
+      "raster": "/vsicurl/https://opentopography.s3.sdsc.edu/raster/AW3D30/AW3D30_global/ALPSMLC30_N021E110_DSM.tif",
+      "sourceUrl": "https://opentopography.s3.sdsc.edu/raster/AW3D30/AW3D30_global/ALPSMLC30_N021E110_DSM.tif",
+      "resolution": "1 arcsec (~30 m)",
+      "verticalDatum": "EGM96 orthometric height (m)",
+      "accuracyNote": "JAXA product description: height accuracy 5 m (1 sigma).",
+      "license": "JAXA AW3D30 free-use terms (attribution required)",
+      "attribution": "ALOS World 3D-30m, JAXA"
+    },
+    {
+      "id": "nasadem",
+      "name": "NASADEM",
+      "role": "cross-check (DSM)",
+      "raster": "/vsicurl/https://opentopography.s3.sdsc.edu/raster/NASADEM/NASADEM_be/NASADEM_HGT_n21e110.tif",
+      "sourceUrl": "https://opentopography.s3.sdsc.edu/raster/NASADEM/NASADEM_be/NASADEM_HGT_n21e110.tif",
+      "resolution": "1 arcsec (~30 m)",
+      "verticalDatum": "EGM96 orthometric height (m)",
+      "accuracyNote": "Reprocessed SRTM data; public domain; no local accuracy guarantee.",
+      "license": "Public domain (NASA)",
+      "attribution": "NASADEM, NASA"
+    },
+    {
+      "id": "srtm",
+      "name": "SRTM GL1",
+      "role": "cross-check (DSM)",
+      "raster": "/vsicurl/https://opentopography.s3.sdsc.edu/raster/SRTM_GL1/SRTM_GL1_srtm/N21E110.tif",
+      "sourceUrl": "https://opentopography.s3.sdsc.edu/raster/SRTM_GL1/SRTM_GL1_srtm/N21E110.tif",
+      "resolution": "1 arcsec (~30 m)",
+      "verticalDatum": "EGM96 orthometric height (m)",
+      "accuracyNote": "Earlier-generation DSM; public domain; no local accuracy guarantee.",
+      "license": "Public domain (NASA/USGS)",
+      "attribution": "SRTM, NASA/USGS"
+    }
+  ],
+  "licenseNotes": "FABDEM V1-2 is CC BY-NC-SA 4.0 (non-commercial, attribution and share-alike; confirmed in the dataset's readme/licence file, despite the Zenodo mirror listing CC BY 4.0). Copernicus GLO-30 and AW3D30 require attribution; NASADEM/SRTM are public domain. If this dataset is rendered in a public UI, show the required attribution and respect FABDEM's non-commercial terms, or regenerate from Copernicus GLO-30.",
+  "limitations": [
+    "Native 1 arcsec (~30 m) grid; campus base contains 457 samples.",
+    "Shows regional relief (hills, slopes, low ground), not campus-internal steps, retaining walls, court terraces or lake banks.",
+    "No surveyed ground truth over the campus was available; accuracy is estimated from cross-source spread (roughly +/-2-3 m locally).",
+    "FABDEM removes buildings/forests statistically but residual artifacts may remain.",
+    "Cross-check DEMs use EGM96 or other datums; small datum offsets are expected and do not affect relative terrain shape.",
+    "Pixels equal to 0 m occur only outside the campus (1748 of 78795; 0 inside) where FABDEM/Copernicus mask water bodies (sea/bay/ponds); treat them as water/flat source fill, not validated land elevations.",
+    "The east margin is clipped at the N21E110 source-tile edge (~2.5 km); other margins are ~4.4 km."
+  ]
+}
