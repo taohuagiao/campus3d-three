@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#0d5953" />
+    <title>茂名职院 · 校园漫游</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230c6058'/%3E%3Cpath fill='%23fff5df' d='M14 29h36v25H14zM10 25h44L32 10z'/%3E%3C/svg%3E" />
+  </head>
+  <body data-mode="overview">
+    <div id="app">
+      <canvas id="scene" aria-label="3D 校园场景"></canvas>
+      <div id="labels" class="labels" aria-label="校园标签"></div>
+
+      <header class="topbar glass">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">茂</span>
+          <div class="brand-text">
+            <strong>茂名职院 · 校园漫游</strong>
+            <span>南校区 · Three.js</span>
+          </div>
+        </div>
+
+        <nav class="mode-switch" aria-label="视角模式">
+          <button type="button" data-mode="overview" class="active">校园总览</button>
+          <button type="button" data-mode="walk">开始漫游</button>
+          <button type="button" data-mode="fly">自由飞行</button>
+        </nav>
+
+        <div class="toolbar">
+          <button type="button" id="labels-toggle" class="tool-button active" title="显示或隐藏标签">标签</button>
+          <button type="button" id="home-button" class="tool-button" title="回到校园总览">复位</button>
+          <button type="button" id="panel-toggle" class="tool-button panel-toggle" title="打开校园目录">目录</button>
+        </div>
+      </header>
+
+      <aside id="panel" class="panel glass" aria-label="校园目录">
+        <div class="panel-head">
+          <span>校园目录</span>
+          <button type="button" id="panel-close" class="icon-button" aria-label="收起目录">×</button>
+        </div>
+        <label class="search-box">
+          <span aria-hidden="true">⌕</span>
+          <input id="search" type="search" placeholder="搜索教学楼、场馆或场景" autocomplete="off" />
+        </label>
+        <div id="item-list" class="item-list"></div>
+      </aside>
+
+      <section id="info-card" class="info-card glass is-hidden" aria-live="polite">
+        <button type="button" id="info-close" class="icon-button info-close" aria-label="关闭信息">×</button>
+        <span id="info-category" class="info-category"></span>
+        <h2 id="info-name"></h2>
+        <p id="info-meta" class="info-meta"></p>
+        <p id="info-note" class="info-note"></p>
+        <p class="info-tip">高度与室内布局包含估算，仅用于校园展示。</p>
+      </section>
+
+      <div id="hud" class="hud glass"></div>
+      <div id="crosshair" class="crosshair" aria-hidden="true"></div>
+
+      <div id="joystick" class="joystick is-hidden" aria-hidden="true">
+        <div class="joystick-base">
+          <div class="joystick-knob"></div>
+        </div>
+      </div>
+
+      <div class="compass glass" aria-hidden="true">
+        <span class="compass-n">N</span>
+        <span id="compass-needle" class="compass-needle"></span>
+      </div>
+
+      <div class="credit">地形 FABDEM · 校园轮廓含估算 · 非导航用途</div>
+
+      <div id="loading" class="overlay">
+        <div class="loading-card glass">
+          <div class="spinner" aria-hidden="true"></div>
+          <strong id="loading-text">正在加载校园地形…</strong>
+          <span>离线数据 · 无需联网</span>
+        </div>
+      </div>
+
+      <div id="splash" class="overlay splash is-hidden">
+        <div class="splash-card glass">
+          <p class="eyebrow">THREE.JS CAMPUS</p>
+          <h1>茂名职业技术学院<span>南校区漫游</span></h1>
+          <p class="splash-desc">从北门走进校园，沿着林荫道逛到西湖、智慧广场与运动场。拖动屏幕看四周，用键盘或摇杆自由行走。</p>
+          <div class="splash-actions">
+            <button type="button" id="start-walk" class="primary-button">开始漫游</button>
+            <button type="button" id="start-overview" class="ghost-button">先看总览</button>
+          </div>
+          <div class="splash-keys">
+            <span><b>WASD</b> 行走</span>
+            <span><b>Shift</b> 奔跑</span>
+            <span><b>空格</b> 跳跃</span>
+            <span><b>Esc</b> 返回总览</span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
