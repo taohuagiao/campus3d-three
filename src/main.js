@@ -395,7 +395,11 @@ function setupInterface(scene, camera, controls, campus) {
     joyId = event.pointerId;
     const rect = joystickEl.getBoundingClientRect();
     joyCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    joystickEl.setPointerCapture?.(event.pointerId);
+    try {
+      joystickEl.setPointerCapture?.(event.pointerId);
+    } catch {
+      // synthetic pointer events in tests may not have an active pointer id
+    }
     moveJoystick(event);
   });
   joystickEl.addEventListener('pointermove', moveJoystick);

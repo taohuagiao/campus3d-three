@@ -104,7 +104,11 @@ export class TourControls {
       this.lookPointerId = event.pointerId;
       this.lastLookX = event.clientX;
       this.lastLookY = event.clientY;
-      this.domElement.setPointerCapture?.(event.pointerId);
+      try {
+        this.domElement.setPointerCapture?.(event.pointerId);
+      } catch {
+        // synthetic pointer events in tests may not have an active pointer id
+      }
     };
     this._onPointerMove = (event) => {
       if (this.lookPointerId !== event.pointerId) return;
@@ -118,7 +122,11 @@ export class TourControls {
     this._onPointerUp = (event) => {
       if (this.lookPointerId !== event.pointerId) return;
       this.lookPointerId = null;
-      this.domElement.releasePointerCapture?.(event.pointerId);
+      try {
+        this.domElement.releasePointerCapture?.(event.pointerId);
+      } catch {
+        // ignore synthetic pointer ids
+      }
     };
     this.domElement.addEventListener('pointerdown', this._onPointerDown);
     this.domElement.addEventListener('pointermove', this._onPointerMove);
