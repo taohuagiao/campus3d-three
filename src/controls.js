@@ -54,6 +54,7 @@ export class TourControls {
     this.orbit.target.copy(this.overviewState.target);
     camera.position.copy(this.overviewState.position);
     this.orbit.update();
+    this._clampOverview();
 
     this._bindEvents();
   }
@@ -139,6 +140,18 @@ export class TourControls {
     return Math.max(0, this.terrain.heightAtLocal(x, z));
   }
 
+  _clampOverview() {
+    const target = this.orbit.target;
+    const minTargetY = Math.max(0, this.terrain.heightAtLocal(target.x, target.z));
+    if (target.y < minTargetY) target.y = minTargetY;
+    const camera = this.camera;
+    const minY = this.groundHeightAt(camera.position.x, camera.position.z) + 1.8;
+    if (camera.position.y < minY) {
+      camera.position.y = minY;
+      camera.lookAt(target);
+    }
+  }
+
   setJoystick(x, y) {
     this.joystick.x = clamp(x, -1, 1);
     this.joystick.y = clamp(y, -1, 1);
@@ -176,6 +189,7 @@ export class TourControls {
       this.camera.position.copy(this.overviewState.position);
       this.orbit.target.copy(this.overviewState.target);
       this.orbit.update();
+      this._clampOverview();
     } else {
       this.orbit.enabled = false;
       if (mode === 'walk') {
@@ -262,9 +276,11 @@ export class TourControls {
           this.flight = null;
           this.orbit.enabled = true;
           this.orbit.update();
+          this._clampOverview();
         }
       } else {
         this.orbit.update();
+        this._clampOverview();
       }
       return;
     }
