@@ -77,6 +77,7 @@ function setupScene(geojson, terrain) {
   scene.add(fill);
 
   const baseRing = getBaseRing(geojson);
+  terrain.setBaseRing(ringToLocal(baseRing));
   const terrainMesh = buildTerrainMesh(terrain, baseRing);
   scene.add(terrainMesh);
 

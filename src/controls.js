@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { pointInRing } from './geo.js';
 import { collides } from './campus.js';
 
 const EYE_HEIGHT = 1.7;
@@ -136,7 +135,6 @@ export class TourControls {
   }
 
   groundHeightAt(x, z) {
-    if (pointInRing(x, z, this.baseRingLocal)) return 0;
     return Math.max(0, this.terrain.heightAtLocal(x, z));
   }
 

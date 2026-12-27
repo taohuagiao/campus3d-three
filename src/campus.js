@@ -277,6 +277,107 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
   };
 }
 
+function groundYAt(x, z, terrain) {
+  return terrain ? Math.max(0, terrain.heightAtLocal(x, z)) : 0;
+}
+
+function buildPavilion(terrain, x, z, group, obstacles, interactiveMeshes, itemId) {
+  const ground = terrain ? Math.max(0, terrain.heightAtLocal(x, z)) : 0;
+  const pavilion = new THREE.Group();
+  pavilion.name = '好心亭亭子';
+  pavilion.position.set(x, ground, z);
+
+  const stoneMat = new THREE.MeshStandardMaterial({ color: '#b8b2a4', roughness: 0.95 });
+  const woodMat = new THREE.MeshStandardMaterial({ color: '#9a3f32', roughness: 0.72 });
+  const roofMat = new THREE.MeshStandardMaterial({ color: '#b98a3e', roughness: 0.7, metalness: 0.12, side: THREE.DoubleSide });
+  const goldMat = new THREE.MeshStandardMaterial({ color: '#d8b45a', roughness: 0.45, metalness: 0.35 });
+
+  // stone plinth + steps
+  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.6, 0.8, 8), stoneMat);
+  plinth.position.y = 0.4;
+  plinth.castShadow = true;
+  plinth.receiveShadow = true;
+  pavilion.add(plinth);
+
+  // six red columns
+  const columnGeo = new THREE.CylinderGeometry(0.28, 0.34, 3.8, 8);
+  for (let i = 0; i < 6; i += 1) {
+    const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
+    const column = new THREE.Mesh(columnGeo, woodMat);
+    column.position.set(Math.cos(a) * 4.0, 0.8 + 1.9, Math.sin(a) * 4.0);
+    column.castShadow = true;
+    pavilion.add(column);
+  }
+
+  // top ring beam
+  const beam = new THREE.Mesh(new THREE.TorusGeometry(4.0, 0.2, 6, 24), woodMat);
+  beam.rotation.x = Math.PI / 2;
+  beam.position.y = 4.66;
+  pavilion.add(beam);
+
+  // double-eave hip roof with upturned corners
+  const makeEave = (radius, height, radialSegments) => {
+    const geometry = new THREE.ConeGeometry(radius, height, radialSegments, 1, true);
+    const pos = geometry.attributes.position;
+    for (let i = 0; i < pos.count; i += 1) {
+      const y = pos.getY(i);
+      if (y < 0) {
+        const x = pos.getX(i);
+        const z = pos.getZ(i);
+        const r = Math.hypot(x, z);
+        const lift = (r / radius) ** 2 * 0.55;
+        pos.setY(i, y + lift);
+      }
+    }
+    geometry.computeVertexNormals();
+    return geometry;
+  };
+  const lowerRoof = new THREE.Mesh(makeEave(6.8, 2.0, 8), roofMat);
+  lowerRoof.position.y = 5.85;
+  lowerRoof.castShadow = true;
+  pavilion.add(lowerRoof);
+  const eaveTrim = new THREE.Mesh(new THREE.TorusGeometry(6.75, 0.09, 5, 32), goldMat);
+  eaveTrim.rotation.x = Math.PI / 2;
+  eaveTrim.position.y = 4.92;
+  pavilion.add(eaveTrim);
+
+  const upperRoof = new THREE.Mesh(makeEave(4.1, 1.7, 8), roofMat);
+  upperRoof.position.y = 7.75;
+  upperRoof.castShadow = true;
+  pavilion.add(upperRoof);
+  const upperTrim = new THREE.Mesh(new THREE.TorusGeometry(4.05, 0.07, 5, 32), goldMat);
+  upperTrim.rotation.x = Math.PI / 2;
+  upperTrim.position.y = 6.93;
+  pavilion.add(upperTrim);
+
+  const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.85, 0.45, 8), roofMat);
+  topCap.position.y = 8.7;
+  pavilion.add(topCap);
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.42, 10, 8), goldMat);
+  finial.position.y = 9.05;
+  pavilion.add(finial);
+  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.2, 1.2, 6), goldMat);
+  spire.position.y = 9.75;
+  pavilion.add(spire);
+
+  pavilion.traverse((mesh) => {
+    if (mesh.isMesh) {
+      mesh.userData.itemId = itemId;
+      interactiveMeshes.push(mesh);
+    }
+  });
+  group.add(pavilion);
+
+  // octagonal obstacle footprint
+  const footprint = [];
+  for (let i = 0; i < 8; i += 1) {
+    const a = (i / 8) * Math.PI * 2;
+    footprint.push([x + Math.cos(a) * 5.4, z + Math.sin(a) * 5.4]);
+  }
+  obstacles.push([footprint]);
+  return pavilion;
+}
+
 function buildTrees(groundFeatures, baseRing, terrain, group) {
   const greenPolygons = [];
   const blockedPolygons = [];
@@ -429,6 +530,7 @@ export function buildCampus(geojson, terrain) {
     const props = feature.properties;
     const [lon, lat] = feature.geometry.coordinates;
     const local = ringToLocal([[lon, lat]])[0];
+    const baseY = groundYAt(local[0], local[1], terrain);
     items.push({
       id: props.id,
       name: props.name,
@@ -439,12 +541,21 @@ export function buildCampus(geojson, terrain) {
       height: null,
       levels: null,
       note: props.note || '',
-      anchor: new THREE.Vector3(local[0], 5, local[1]),
+      anchor: new THREE.Vector3(local[0], baseY + 5, local[1]),
+      baseY,
       box: new THREE.Box3(
-        new THREE.Vector3(local[0] - 8, 0, local[1] - 8),
-        new THREE.Vector3(local[0] + 8, 8, local[1] + 8),
+        new THREE.Vector3(local[0] - 8, baseY, local[1] - 8),
+        new THREE.Vector3(local[0] + 8, baseY + 8, local[1] + 8),
       ),
     });
+  }
+
+  for (const feature of geojson.features) {
+    if (feature.properties.kind !== 'scene') continue;
+    if (feature.properties.name !== '好心亭') continue;
+    const [lon, lat] = feature.geometry.coordinates;
+    const local = ringToLocal([[lon, lat]])[0];
+    buildPavilion(terrain, local[0], local[1], group, obstacles, interactiveMeshes, feature.properties.id);
   }
 
   buildTrees(groundFeatures, getBaseRing(geojson), terrain, group);
@@ -460,8 +571,9 @@ export function buildCampus(geojson, terrain) {
   });
   for (const item of items) {
     if (item.type !== 'scene') continue;
+    if (item.name === '好心亭') continue;
     const ring = new THREE.Mesh(ringGeometry, ringMaterial);
-    ring.position.set(item.anchor.x, 0.18, item.anchor.z);
+    ring.position.set(item.anchor.x, item.baseY + 0.18, item.anchor.z);
     group.add(ring);
   }
 

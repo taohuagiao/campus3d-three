@@ -16,6 +16,25 @@ function smoothstep(edge0, edge1, value) {
   return t * t * (3 - 2 * t);
 }
 
+const CAMPUS_FLAT = -0.22;
+const HILL_START = 24;
+const HILL_END = 58;
+const HILL_MAX = 22;
+const HILL_FINE_HALF = 66;
+const HILL_FINE_STEP = 3;
+
+function hillMask(x, z, hillCenter) {
+  const d = Math.hypot(x - hillCenter.x, z - hillCenter.z);
+  return 1 - smoothstep(HILL_START, HILL_END, d);
+}
+
+function campusHeight(elevation, x, z, hillCenter) {
+  const mask = hillMask(x, z, hillCenter);
+  if (mask <= 0) return CAMPUS_FLAT;
+  const top = clamp(elevation, -3.5, HILL_MAX);
+  return CAMPUS_FLAT + (top - CAMPUS_FLAT) * mask;
+}
+
 function bilinear(data, width, height, bounds, pixelSize, lon, lat) {
   const fx = clamp((lon - bounds.west) / pixelSize - 0.5, 0, width - 1);
   const fy = clamp((bounds.north - lat) / pixelSize - 0.5, 0, height - 1);
@@ -51,6 +70,10 @@ export async function loadTerrain({
   const bounds = meta.bounds;
   const pixelSize = Number(meta.pixelSizeDegrees);
   const referenceElevation = Number(meta.referenceElevationM) || 0;
+  const highestPoint = meta.campusBase?.highestPoint;
+  const hillCenter = highestPoint
+    ? lonLatToLocal(highestPoint.lon, highestPoint.lat)
+    : { x: 0, z: 0 };
 
   return {
     meta,
@@ -60,6 +83,11 @@ export async function loadTerrain({
     pixelSize,
     referenceElevation,
     data,
+    hillCenter,
+    baseRingLocal: null,
+    setBaseRing(ring) {
+      this.baseRingLocal = ring;
+    },
     rawAt(lon, lat) {
       return bilinear(data, width, height, bounds, pixelSize, lon, lat);
     },
@@ -68,7 +96,11 @@ export async function loadTerrain({
     },
     heightAtLocal(x, z) {
       const { lon, lat } = localToLonLat(x, z);
-      return bilinear(data, width, height, bounds, pixelSize, lon, lat) - referenceElevation;
+      const elevation = bilinear(data, width, height, bounds, pixelSize, lon, lat) - referenceElevation;
+      if (this.baseRingLocal && pointInRing(x, z, this.baseRingLocal)) {
+        return campusHeight(elevation, x, z, hillCenter);
+      }
+      return elevation;
     },
   };
 }
@@ -79,28 +111,59 @@ const HIGH = new THREE.Color('#7d7d5f');
 const WATER_TINT = new THREE.Color('#244a56');
 
 export function buildTerrainMesh(terrain, baseRing) {
-  const { width, height, bounds, data, referenceElevation } = terrain;
+  const { width, height, bounds, data, referenceElevation, hillCenter } = terrain;
   const ring = ringToLocal(baseRing);
-  const count = width * height;
-  const positions = new Float32Array(count * 3);
-  const colors = new Float32Array(count * 3);
-  const indices = new Uint32Array((width - 1) * (height - 1) * 6);
+  const pixelSize = terrain.pixelSize;
   const tempColor = new THREE.Color();
 
-  let indexOffset = 0;
+  const coarseX = [];
+  for (let col = 0; col < width; col += 1) {
+    const lon = bounds.west + ((bounds.east - bounds.west) * col) / (width - 1);
+    coarseX.push(lonLatToLocal(lon, bounds.north).x);
+  }
+  const coarseZ = [];
   for (let row = 0; row < height; row += 1) {
     const lat = bounds.north - ((bounds.north - bounds.south) * row) / (height - 1);
-    for (let col = 0; col < width; col += 1) {
-      const i = row * width + col;
-      const lon = bounds.west + ((bounds.east - bounds.west) * col) / (width - 1);
-      const { x, z } = lonLatToLocal(lon, lat);
-      const raw = data[i];
+    coarseZ.push(lonLatToLocal(bounds.west, lat).z);
+  }
+  const refineAxis = (coords, min, max) => {
+    const out = coords.filter((value) => value < min || value > max);
+    const steps = Math.round((max - min) / HILL_FINE_STEP);
+    for (let i = 0; i <= steps; i += 1) out.push(min + ((max - min) * i) / steps);
+    out.sort((a, b) => a - b);
+    return out;
+  };
+  const hillMinX = hillCenter.x - HILL_FINE_HALF;
+  const hillMaxX = hillCenter.x + HILL_FINE_HALF;
+  const hillMinZ = hillCenter.z - HILL_FINE_HALF;
+  const hillMaxZ = hillCenter.z + HILL_FINE_HALF;
+  const xs = refineAxis(coarseX, hillMinX, hillMaxX);
+  const zs = refineAxis(coarseZ, hillMinZ, hillMaxZ);
+  const cols = xs.length;
+  const rows = zs.length;
+  const count = cols * rows;
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const indices = new Uint32Array((cols - 1) * (rows - 1) * 6);
+
+  for (let row = 0; row < rows; row += 1) {
+    for (let col = 0; col < cols; col += 1) {
+      const i = row * cols + col;
+      const x = xs[col];
+      const z = zs[row];
+      const { lon, lat } = localToLonLat(x, z);
+      const raw = bilinear(data, width, height, bounds, pixelSize, lon, lat);
       const elevation = raw - referenceElevation;
 
       const insideCampus = pointInRing(x, z, ring);
-      const distance = insideCampus ? 0 : distanceToRing(x, z, ring);
-      const blend = smoothstep(0, 170, distance);
-      const localHeight = clamp(elevation, -3.5, 18) * blend - 0.22 * (1 - blend);
+      let localHeight;
+      if (insideCampus) {
+        localHeight = campusHeight(elevation, x, z, hillCenter);
+      } else {
+        const distance = distanceToRing(x, z, ring);
+        const blend = smoothstep(0, 170, distance);
+        localHeight = clamp(elevation, -3.5, 18) * blend - CAMPUS_FLAT * (1 - blend);
+      }
       positions[i * 3] = x;
       positions[i * 3 + 1] = localHeight;
       positions[i * 3 + 2] = z;
@@ -108,14 +171,14 @@ export function buildTerrainMesh(terrain, baseRing) {
       if (raw === 0) {
         tempColor.copy(WATER_TINT);
       } else {
-        const t = clamp((localHeight + 3) / 22, 0, 1);
+        const t = clamp((localHeight + 3) / 25, 0, 1);
         if (t < 0.55) {
           tempColor.copy(LOW).lerp(MID, t / 0.55);
         } else {
           tempColor.copy(MID).lerp(HIGH, (t - 0.55) / 0.45);
         }
-        if (insideCampus) tempColor.copy(LOW);
-        const variation = 1 + 0.05 * Math.sin(col * 0.37 + row * 0.19);
+        if (insideCampus && localHeight < 0.35) tempColor.copy(LOW);
+        const variation = 1 + 0.05 * Math.sin(x * 0.013 + z * 0.017);
         tempColor.multiplyScalar(variation);
       }
       colors[i * 3] = tempColor.r;
@@ -124,11 +187,12 @@ export function buildTerrainMesh(terrain, baseRing) {
     }
   }
 
-  for (let row = 0; row < height - 1; row += 1) {
-    for (let col = 0; col < width - 1; col += 1) {
-      const a = row * width + col;
+  let indexOffset = 0;
+  for (let row = 0; row < rows - 1; row += 1) {
+    for (let col = 0; col < cols - 1; col += 1) {
+      const a = row * cols + col;
       const b = a + 1;
-      const c = a + width;
+      const c = a + cols;
       const d = c + 1;
       indices[indexOffset] = a;
       indices[indexOffset + 1] = c;
