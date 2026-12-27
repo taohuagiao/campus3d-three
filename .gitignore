@@ -3,3 +3,9 @@ dist/
 .vite/
 *.local
 .DS_Store
+
+# 本地参考照片（学校官网/招生网，仅本地参考，不再分发）
+reference/
+
+# 手工备份（编辑前自动生成）
+*.bak.*
