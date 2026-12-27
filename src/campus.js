@@ -206,7 +206,7 @@ function buildGroundLayer(feature, group, waterMaterial) {
   }
 }
 
-function buildBuildingFeature(feature, group, materials, interactiveMeshes, obstacles) {
+function buildBuildingFeature(feature, group, materials, interactiveMeshes, obstacles, terrain) {
   const props = feature.properties;
   const height = Math.max(1, Number(props.height) || 12);
   const category = props.category in CATEGORY_COLORS ? props.category : 'other';
@@ -256,6 +256,10 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
   }
 
   if (!outerRings.length) return null;
+  const baseBounds = ringBounds(outerRings[0]);
+  const baseY = terrain ? terrain.heightAtLocal(baseBounds.cx, baseBounds.cz) : 0;
+  meshGroup.position.y = baseY;
+  box.translate(new THREE.Vector3(0, baseY, 0));
   meshGroup.name = props.name || props.id;
   group.add(meshGroup);
   if (props.kind !== 'building') return null;
@@ -271,7 +275,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     height,
     levels: Number(props.levels) || null,
     note: props.note || '',
-    anchor: new THREE.Vector3(center.x, height + 4, center.z),
+    anchor: new THREE.Vector3(center.x, box.max.y + 4, center.z),
     box,
     group: meshGroup,
   };
@@ -521,6 +525,7 @@ export function buildCampus(geojson, terrain) {
       materials,
       interactiveMeshes,
       obstacles,
+      terrain,
     );
     if (item) items.push(item);
   }

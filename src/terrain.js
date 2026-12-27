@@ -6,34 +6,19 @@ import {
   pointInRing,
   ringToLocal,
 } from './geo.js';
+import {
+  PLATE,
+  buildField,
+  fieldBounds,
+  sampleField,
+} from './terrain-field.js';
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
 }
 
-function smoothstep(edge0, edge1, value) {
-  const t = clamp((value - edge0) / (edge1 - edge0), 0, 1);
-  return t * t * (3 - 2 * t);
-}
-
-const CAMPUS_FLAT = -0.22;
-const HILL_START = 24;
-const HILL_END = 58;
-const HILL_MAX = 22;
-const HILL_FINE_HALF = 66;
+const HILL_FINE_HALF = 120;
 const HILL_FINE_STEP = 3;
-
-function hillMask(x, z, hillCenter) {
-  const d = Math.hypot(x - hillCenter.x, z - hillCenter.z);
-  return 1 - smoothstep(HILL_START, HILL_END, d);
-}
-
-function campusHeight(elevation, x, z, hillCenter) {
-  const mask = hillMask(x, z, hillCenter);
-  if (mask <= 0) return CAMPUS_FLAT;
-  const top = clamp(elevation, -3.5, HILL_MAX);
-  return CAMPUS_FLAT + (top - CAMPUS_FLAT) * mask;
-}
 
 function bilinear(data, width, height, bounds, pixelSize, lon, lat) {
   const fx = clamp((lon - bounds.west) / pixelSize - 0.5, 0, width - 1);
@@ -85,22 +70,62 @@ export async function loadTerrain({
     data,
     hillCenter,
     baseRingLocal: null,
+    field: null,
     setBaseRing(ring) {
       this.baseRingLocal = ring;
+      this.field = null;
+    },
+    setFootprints(footprints) {
+      this.footprints = footprints;
+      this.field = null;
     },
     rawAt(lon, lat) {
       return bilinear(data, width, height, bounds, pixelSize, lon, lat);
     },
-    heightAt(lon, lat) {
+    rawElevationLocal(x, z) {
+      const { lon, lat } = localToLonLat(x, z);
       return bilinear(data, width, height, bounds, pixelSize, lon, lat) - referenceElevation;
     },
-    heightAtLocal(x, z) {
-      const { lon, lat } = localToLonLat(x, z);
-      const elevation = bilinear(data, width, height, bounds, pixelSize, lon, lat) - referenceElevation;
+    heightAt(lon, lat) {
+      const local = lonLatToLocal(lon, lat);
+      return this.surfaceAtLocal(local.x, local.z);
+    },
+    ensureField() {
+      if (this.field || !this.baseRingLocal) return this.field;
+      const ring = this.baseRingLocal;
+      const box = fieldBounds(ring);
+      this.field = buildField({
+        ...box,
+        footprints: this.footprints || [],
+        rawElevation: (x, z) => this.rawElevationLocal(x, z),
+        inPolygon: (x, z, rings) => {
+          if (!pointInRing(x, z, rings[0])) return false;
+          for (let i = 1; i < rings.length; i += 1) {
+            if (pointInRing(x, z, rings[i])) return false;
+          }
+          return true;
+        },
+        ringDistance: (x, z, r) => distanceToRing(x, z, r),
+        insideCampus: (x, z) => pointInRing(x, z, ring),
+        distanceToCampus: (x, z) => distanceToRing(x, z, ring),
+        hillCenter,
+      });
+      return this.field;
+    },
+    surfaceAtLocal(x, z) {
+      const field = this.ensureField();
+      if (field) {
+        const sampled = sampleField(field, x, z);
+        if (sampled !== null) return sampled;
+      }
+      const elevation = this.rawElevationLocal(x, z);
       if (this.baseRingLocal && pointInRing(x, z, this.baseRingLocal)) {
-        return campusHeight(elevation, x, z, hillCenter);
+        return PLATE;
       }
       return elevation;
+    },
+    heightAtLocal(x, z) {
+      return this.surfaceAtLocal(x, z);
     },
   };
 }
@@ -111,7 +136,9 @@ const HIGH = new THREE.Color('#7d7d5f');
 const WATER_TINT = new THREE.Color('#244a56');
 
 export function buildTerrainMesh(terrain, baseRing) {
-  const { width, height, bounds, data, referenceElevation, hillCenter } = terrain;
+  terrain.setBaseRing(ringToLocal(baseRing));
+  terrain.ensureField();
+  const { width, height, bounds, data, hillCenter } = terrain;
   const ring = ringToLocal(baseRing);
   const pixelSize = terrain.pixelSize;
   const tempColor = new THREE.Color();
@@ -153,17 +180,10 @@ export function buildTerrainMesh(terrain, baseRing) {
       const z = zs[row];
       const { lon, lat } = localToLonLat(x, z);
       const raw = bilinear(data, width, height, bounds, pixelSize, lon, lat);
-      const elevation = raw - referenceElevation;
 
       const insideCampus = pointInRing(x, z, ring);
-      let localHeight;
-      if (insideCampus) {
-        localHeight = campusHeight(elevation, x, z, hillCenter);
-      } else {
-        const distance = distanceToRing(x, z, ring);
-        const blend = smoothstep(0, 170, distance);
-        localHeight = clamp(elevation, -3.5, 18) * blend - CAMPUS_FLAT * (1 - blend);
-      }
+      let localHeight = terrain.surfaceAtLocal(x, z);
+      if (!Number.isFinite(localHeight)) localHeight = 0;
       positions[i * 3] = x;
       positions[i * 3 + 1] = localHeight;
       positions[i * 3 + 2] = z;
