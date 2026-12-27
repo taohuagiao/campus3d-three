@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import './style.css';
 import { CATEGORY_COLORS, buildCampus, getBaseRing } from './campus.js';
 import { TourControls } from './controls.js';
-import { ringToLocal } from './geo.js';
+import { polygonRings, ringToLocal } from './geo.js';
 import { buildTerrainMesh, createSkyDome, loadTerrain } from './terrain.js';
 
 const $ = (selector) => document.querySelector(selector);
@@ -77,7 +77,13 @@ function setupScene(geojson, terrain) {
   scene.add(fill);
 
   const baseRing = getBaseRing(geojson);
-  terrain.setBaseRing(ringToLocal(baseRing));
+  const baseRingLocal = ringToLocal(baseRing);
+  terrain.setBaseRing(baseRingLocal);
+  terrain.setFootprints(
+    geojson.features
+      .filter((feature) => feature.properties.kind === 'building')
+      .flatMap((feature) => polygonRings(feature.geometry).map((rings) => rings.map(ringToLocal))),
+  );
   const terrainMesh = buildTerrainMesh(terrain, baseRing);
   scene.add(terrainMesh);
 

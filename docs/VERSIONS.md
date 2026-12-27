@@ -10,6 +10,16 @@
 
 ## 已发布
 
+### v0.2.0 — 还原好心亭山与背景山脊（标签 `v0.2.0`，分支 `feat/restore-hill-terrain`）
+- 新增 `src/terrain-field.js`：校园地形纯数学层（不依赖 three.js）
+  - 好心亭一带按距离保留真实 FABDEM 高程（半径 22→115m，最高约 +20.3m），其余场地保持平台 −0.22m
+  - 建筑占地生成平台（pad）并按各楼位置抬高建筑本体（总配电房约 +7.0m），避免半埋/悬空
+  - 校园外保留完整 DEM（含西北侧约 +20m 山脊），边缘 60m 过渡，不再钳到 18m
+  - 渲染网格、行走高度、建筑基座共用同一份高度场，步长 4m
+- `terrain.js` 接入地形场；地形网格好心亭周边细化范围扩到 120m
+- `campus.js` 建筑按所在地面标高整体抬升（box / anchor 同步）
+- 验证：`npm run build` 通过；Node 抽样山顶 20.33m、校外山脊 19.9m、平台 −0.22m；无头浏览器加载总览正常
+
 ### v0.1.1 — 版本与回滚流程（标签 `v0.1.1`，合并提交 `1a8dcc9`）
 - 新增 `docs/VERSIONS.md`（版本记录）与 `docs/WORKFLOW.md`（分支/备份/回滚/子代理派单规范）
 - `.gitignore` 忽略 `reference/`（本地参考照片，31MB）与 `*.bak.*`（编辑前备份）
@@ -28,6 +38,4 @@
 
 ## 进行中
 
-### feat/buildings（建筑配方第一版）
-- 目标：按 `category` 区分立面贴图、屋顶样式、入口雨篷；新建 `src/buildings.js`
-- 状态：上一轮 worker 中断，未产出代码，需要重做
+- 下一队列：`feat/buildings`（建筑立面/屋顶/入口）→ `fix/walkable-heights` → `fix/data-truth` → `feat/landmarks` → `chore/validate`
