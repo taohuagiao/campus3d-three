@@ -12,6 +12,8 @@ for(const name of ['terrain.bin','terrain.json','campus.geojson']){
   assert.ok(js.includes('./'+path),path);
   js=js.replaceAll('./'+path,data(path,'application/octet-stream'));
 }
+assert.ok(js.includes('./models/frog.glb'));
+js=js.replaceAll('./models/frog.glb',data('models/frog.glb','model/gltf-binary'));
 assert.ok(js.includes('./audio/laugh.mp3'));
 js=js.replaceAll('./audio/laugh.mp3',data('audio/laugh.mp3','audio/mpeg'));
 const views=Array.from({length:6},(_,i)=>data('views/'+(i+1)+'.webp','image/webp'));

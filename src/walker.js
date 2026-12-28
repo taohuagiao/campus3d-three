@@ -1,86 +1,82 @@
 import { libraryBlocked, libraryCeiling } from './library-entry.js';
 import * as THREE from 'three';
-import { buildBaby } from './baby.js';
-import { buildStudent } from './student.js';
+import { createTransform } from './transform.js';
 import { collides } from './campus.js';
 import { laughAudio } from './laughter.js';
 
-export function createWalker(controls, audio= laughAudio()){
+export function createWalker(controls, frog, audio=laughAudio()){
   const {camera,obstacles}=controls;
   const root=new THREE.Group();
-  const student=buildStudent(),baby=buildBaby();
-  root.add(student.root,baby.root);
-  baby.root.visible=false;
+  const transform=createTransform(root,frog);
   root.visible=false;
   const follow=camera.clone();
   const last=new THREE.Vector3(),target=new THREE.Vector3();
-  let enabled=true,muted=false,laughing=false,elapsed=0,stride=0,closeUp=0;
+  let enabled=true,muted=false,laughing=false,playing=false,stride=0;
   let heading=0,previousWalk=false,time=0;
   const walking=()=>controls.mode==='walk';
+  function syncAudio() {
+    const wanted=laughing && !muted && transform.progress===1;
+    if(wanted===playing)return;
+    playing=wanted;
+    if(playing)audio.start();
+    else audio.stop();
+  }
   function end(){
-    if(laughing)audio.stop();
     laughing=false;
-    baby.root.visible=false;
-    student.root.visible=true;
+    syncAudio();
   }
   function begin(){
     if(!walking() || !controls.onGround || laughing)return;
     if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].some(k=>controls.keys.has(k))
       || Math.hypot(controls.joystick.x,controls.joystick.y)>.05)return;
     laughing=true;
-    student.root.visible=false;
-    baby.root.visible=true;
-    elapsed=0;
-    if(!muted)audio.start();
+    if(!muted)audio.prepare?.();
+    syncAudio();
   }
   function toggleView(){end();enabled=!enabled}
   function toggleSound(){
     muted=!muted;
-    if(muted)audio.stop();
-    else if(laughing)audio.start();
+    if(laughing && !muted)audio.prepare?.();
+    syncAudio();
   }
   function update(dt) {
     const p=camera.position;
     if(!walking()){
       end();
+      if(previousWalk)transform.reset();
       previousWalk=root.visible=false;
       return camera;
     }
     if(!previousWalk) {
       last.copy(p);
       heading=controls.yaw+Math.PI;
-      closeUp=0;
       previousWalk=true;
     }
     const dx=p.x-last.x,dz=p.z-last.z;
     const distance=Math.hypot(dx,dz);
     last.copy(p);
     if(distance>.0001 || !controls.onGround)end();
-    root.visible=enabled || laughing;
-    if(!root.visible)return camera;
     time+=dt;
-    elapsed+=dt;
     const moving=distance>.0001;
-    const desired=laughing?controls.yaw:moving?Math.atan2(dx,dz):controls.yaw+Math.PI;
+    stride+=Math.min(distance*3.2,dt*19);
+    const speed=Math.min(1,distance/(dt*3||1));
+    const progress=transform.update(dt,laughing,time,stride,speed,controls.jumpOffset,playing?audio.level?.():null);
+    syncAudio();
+    root.visible=enabled || laughing || progress>0;
+    if(!root.visible)return camera;
+    const turn=THREE.MathUtils.smoothstep(progress,0,.65);
+    const desired=moving?Math.atan2(dx,dz):controls.yaw+Math.PI*(1-turn);
     const diff=desired-heading;
-    heading+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-dt*(laughing?23:14)));
+    heading+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-dt*19));
     const ground=controls.groundHeightAt(p.x,p.z);
     root.position.set(p.x,ground+controls.jumpOffset,p.z);
     root.rotation.y=heading;
-    stride+=Math.min(distance*3.2,dt*19);
-    if(laughing) {
-      // Pop into the smaller form around the same foot position.
-      baby.root.scale.setScalar(.84+.18*Math.sin(20*elapsed)*Math.exp(-7*elapsed));
-      baby.pose(elapsed,0,0,0,true);
-    } else {
-      student.pose(time,stride,Math.min(1,distance/(dt*3||1)),controls.jumpOffset);
-    }
 
     // Keep the logical eye at the walker. Only offset the rendering camera.
-    closeUp+=((laughing?1:0)-closeUp)*(1-Math.exp(-dt*8));
+    const closeUp=THREE.MathUtils.smoothstep(progress,.03,1);
     const pitch=THREE.MathUtils.clamp(controls.pitch-.23,-1.08,.16);
     const sx=Math.sin(controls.yaw),sz=Math.cos(controls.yaw);
-    const range=(3.65-.96*closeUp)*Math.max(1,Math.min(1.36,.53/camera.aspect));
+    const range=(3.65-1.47*closeUp)*Math.max(1,Math.min(1.36,.53/camera.aspect));
     let back=range*Math.cos(pitch);
     for(let d=.24;d<back;d+=.22){
       const px=p.x+sx*d,pz=p.z+sz*d;
@@ -90,7 +86,7 @@ export function createWalker(controls, audio= laughAudio()){
       }
     }
     // Raise the lens if backed into a wall to avoid clipping through the head.
-    target.set(p.x,root.position.y+1.26-closeUp*.36,p.z);
+    target.set(p.x,root.position.y+1.26-closeUp*.39,p.z);
     const x=p.x+sx*back,z=p.z+sz*back;
     const height=Math.max(target.y-Math.tan(pitch)*back,
       controls.groundHeightAt(x,z)+.44, target.y+Math.max(0,2.25-back));

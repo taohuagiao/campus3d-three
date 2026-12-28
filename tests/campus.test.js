@@ -168,14 +168,16 @@ test('真实 OrbitControls 依次飞入六个机位，切换步行、飞行后�
 });
 
 import { createWalker,bindWalker } from '../src/walker.js';
+import { loadFrog } from '../src/baby.js';
+const frogBytes=readFileSync('public/models/frog.glb').buffer;
 import { laughAudio } from '../src/laughter.js';
 
-test('步行视角跟随角色，转身大笑时保持原落点，移动、跳跃和飞行打断动作',()=>{
+test('步行视角跟随角色，转身大笑时保持原落点，移动、跳跃和飞行打断动作',async ()=>{
   const camera=new THREE.PerspectiveCamera(62,16/9,.12,14000);
   const controls={camera,mode:'walk',keys:new Set(),onGround:true,joystick:{x:0,y:0},
     pitch:.05,yaw:Math.PI,obstacles:campus.obstacles,groundHeightAt:campus.floorAt,jumpOffset:0};
   const actions=[];
-  const w=createWalker(controls,{start:()=>actions.push('play'),stop:()=>actions.push('stop')});
+  const w=createWalker(controls,await loadFrog(frogBytes),{start:()=>actions.push('play'),stop:()=>actions.push('stop')});
   for(const item of campus.items){
     const [x,z]=arrival(item,campus.obstacles);
     camera.position.set(x,campus.floorAt(x,z)+1.7,z);
@@ -186,11 +188,18 @@ test('步行视角跟随角色，转身大笑时保持原落点，移动、跳�
     assert.ok(camera.position.equals(eye));
   }
   const initial=camera.position.clone();
-  const baby=w.root.getObjectByName('奶娃 · 薄荷糖');
+  const baby=w.root.getObjectByName('奶蛙').parent;
   const student=w.root.getObjectByName('小芽 · 校服同学');
   assert.ok(student.visible && !baby.visible);
   w.begin();w.begin();
-  for(let i=0;i<45;i++)w.update(1/60);
+  for(let i=0;i<26;i++)w.update(1/60);
+  assert.ok(student.visible && baby.visible && student.position.y>.25);
+  assert.deepEqual(actions,[]);
+  const lift=student.position.y;
+  w.end();w.update(.001);
+  assert.ok(Math.abs(student.position.y-lift)<.01);
+  w.begin();
+  for(let i=0;i<32;i++)w.update(1/60);
   assert.deepEqual(actions,['play']);
   assert.ok(baby.visible && !student.visible);
   assert.ok(w.laughing && Math.cos(w.root.rotation.y)<-.99);
@@ -199,6 +208,7 @@ test('步行视角跟随角色，转身大笑时保持原落点，移动、跳�
   w.update(.016);
   assert.ok(!w.laughing);
   assert.deepEqual(actions,['play','stop']);
+  for(let i=0;i<16;i++){camera.position.x+=.04;w.update(1/60)}
   assert.ok(student.visible && !baby.visible);
   w.begin();w.end();
   assert.ok(student.visible && !baby.visible);
@@ -217,10 +227,10 @@ test('步行视角跟随角色，转身大笑时保持原落点，移动、跳�
   controls.mode='fly';
   assert.equal(w.update(.016),camera);
   assert.ok(!w.root.visible && !w.laughing);
-  assert.deepEqual(actions,['play','stop','play','stop','play','stop','play','stop']);
+  assert.deepEqual(actions,['play','stop']);
 });
 
-test('按住 E 或触屏按钮触发，松开、失焦与切后台停止，输入框和飞行模式禁用',()=>{
+test('按住 E 或触屏按钮触发，松开、失焦与切后台停止，输入框和飞行模式禁用',async ()=>{
   const button=()=>Object.assign(new EventTarget(),{setAttribute(){},setPointerCapture(){},closest(){return null}});
   const doc=button(),win=button(),laugh=button(),sound=button(),dialog=button();
   doc.querySelector=key=>({'#laugh':laugh,'#laugh-sound':sound,'#survey':dialog}[key]||button());
@@ -230,14 +240,15 @@ test('按住 E 或触屏按钮触发，松开、失焦与切后台停止，输�
     const controls={camera:new THREE.PerspectiveCamera(),mode:'walk',keys:new Set(),onGround:true,
       joystick:{x:0,y:0},pitch:0,yaw:0,obstacles:[],groundHeightAt:()=>0,jumpOffset:0};
     let playing=false;
-    const walker=createWalker(controls,{start(){playing=true},stop(){playing=false}});
+    const walker=createWalker(controls,await loadFrog(frogBytes),{start(){playing=true},stop(){playing=false}});
     const update=bindWalker(walker,controls);
     const key=type=>doc.dispatchEvent(Object.assign(new Event(type),{code:'KeyE'}));
     const tap={pointerId:2,button:0,preventDefault(){}};
     update(.016);
-    key('keydown');assert.ok(playing);
-    key('keyup');assert.ok(!playing);
-    laugh.onpointerdown(tap);assert.ok(playing);
+    const land=()=>{for(let i=0;i<55;i++)update(1/60)};
+    key('keydown');assert.ok(!playing);land();assert.ok(playing);
+    key('keyup');assert.ok(!playing);land();
+    laugh.onpointerdown(tap);land();assert.ok(playing);
     laugh.onlostpointercapture(tap);assert.ok(!playing);
     laugh.onpointerdown(tap);win.dispatchEvent(new Event('blur'));assert.ok(!playing);
     key('keydown');doc.dispatchEvent(new Event('visibilitychange'));assert.ok(!playing);
@@ -249,17 +260,21 @@ test('按住 E 或触屏按钮触发，松开、失焦与切后台停止，输�
   }finally{delete globalThis.document;delete globalThis.window}
 });
 
-test('上传的笑声按住循环，重复触发不叠播，松开后从头再播',()=>{
-  let plays=0;
-  const clip={paused:true,async play(){this.paused=false;plays++},pause(){this.paused=true}};
-  const audio=laughAudio(url=>{assert.equal(url,'./audio/laugh.mp3');return clip});
-  audio.start();audio.start();
-  assert.equal(plays,1);
-  assert.ok(clip.loop);
-  clip.currentTime=2;
-  audio.stop();assert.ok(clip.paused);
-  audio.start();assert.equal(clip.currentTime,0);
-  assert.equal(plays,2);
+test('笑声延迟解码可取消、循环不叠播、实时读取音量',async t=>{
+  const original=globalThis.fetch;
+  t.after(()=>{globalThis.fetch=original});
+  globalThis.fetch=async url=>{assert.equal(url,'./audio/laugh.mp3');return {arrayBuffer:()=>new ArrayBuffer(8)}};
+  let plays=0,stops=0;
+  const audio=laughAudio(()=>({state:'running',decodeAudioData:()=>({}),
+    createAnalyser:()=>({connect(){},getFloatTimeDomainData(a){a.fill(.1)}}),
+    createBufferSource:()=>({connect(){},disconnect(){},start(){assert.ok(this.loop);plays++},stop(){stops++}})
+  }));
+  audio.prepare();const pending=audio.start();audio.stop();await pending;
+  assert.equal(plays,0);
+  await audio.start();await audio.start();
+  assert.equal(plays,1);assert.ok(Math.abs(audio.level()-.7)<.001);
+  audio.stop();assert.equal(stops,1);assert.equal(audio.level(),null);
+  await audio.start();assert.equal(plays,2);
 });
 
 import { buildStudies } from '../src/campus.js';
@@ -527,7 +542,7 @@ test('图书馆两跑之间有水平休息平台，下方可从两侧到达双�
   assert.ok(libraryBlocked(x+8.05,z+11.5,2.45));
 });
 
-test('图书馆侧入时步行与跟随相机保持在梯下，正面上楼可原路返回',()=>{
+test('图书馆侧入时步行与跟随相机保持在梯下，正面上楼可原路返回',async ()=>{
   const events=new EventTarget();
   const canvas=Object.assign(new EventTarget(),{style:{},getRootNode:()=>events});
   const camera=new THREE.PerspectiveCamera(62,16/9,.12,14000);
@@ -536,7 +551,7 @@ test('图书馆侧入时步行与跟随相机保持在梯下，正面上楼可�
   globalThis.window=events;
   try{
     const c=new TourControls(camera,canvas,{terrain,obstacles:campus.obstacles,floorAt:campus.floorAt});
-    const walker=createWalker(c);
+    const walker=createWalker(c,await loadFrog(frogBytes));
     c.setMode('walk');
     c.pitch=0;
     camera.position.set(x+15,1.99,z+6.6);

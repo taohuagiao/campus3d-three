@@ -1,25 +1,30 @@
-import { buildMascot } from './mascot.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
-const cream=0xfff5dc, mint=0x50c7ad, skin=0xffd3ad;
-
-function dress({body,head,oval,stroke}) {
-  // A mint romper, scalloped bib and a single curl above the forehead.
-  oval(body,mint,0,0,0,.337,.35,.28);
-  oval(body,cream,0,.106,.198,.212,.175,.092);
-  oval(body,0xffac43,0,.104,.283,.059,.058,.018);
-  stroke(head,0x633929,.031,[[0,.422,.028],[-.078,.52,.04],[.014,.583,.052],[.069,.521,.067],[.03,.5,.073]]);
-  head.scale.setScalar(1.19);
-  head.position.y=.635;
-}
-
-function side({head,oval},arm,s) {
-  oval(head,skin,s*.471,-.033,.01,.084,.094,.074);
-  oval(head,0xf99780,s*.482,-.031,.071,.046,.052,.02);
-  oval(arm,mint,0,-.084,0,.115,.139,.127);
-  oval(arm,cream,0,-.172,0,.113,.049,.118);
-  oval(arm,skin,0,-.265,0,.111,.124,.112);
-}
-
-export function buildBaby() {
-  return buildMascot({name:'奶娃 · 薄荷糖',skin,aqua:mint,belly:skin,dress,side,backpack:false,shoes:cream});
+export async function loadFrog(bytes) {
+  const loader=new GLTFLoader();
+  const {scene}=bytes ? await loader.parseAsync(bytes,'') : await loader.loadAsync('./models/frog.glb');
+  const part=name=>scene.getObjectByName(name);
+  const body=part('Body'), mouth=part('Mouth'), lip=part('BottomLip');
+  const sides=['R','L'].map(id=>({eye:part('Eye'+id),arm:part('Shoulder'+id),hand:part('Hand'+id)}));
+  // The exported mouth vertices are in Pear space, not relative to the lips.
+  mouth.geometry.computeBoundingBox();
+  const hinge=mouth.geometry.boundingBox.max.y;
+  function pose(time,open,spread) {
+    const beat=Math.sin(time*13);
+    body.rotation.z=.045*beat*spread;
+    body.rotation.x=-.08*open;
+    body.scale.y=1+.045*open;
+    mouth.scale.y=1+5*open;
+    mouth.position.y=hinge*(1-mouth.scale.y);
+    mouth.position.z=.012*open;
+    lip.position.y=-.032*open;
+    lip.position.z=.013*open;
+    sides.forEach(({eye,arm,hand},i)=>{
+      const side=i*2-1;
+      eye.scale.y=1-.55*open;
+      arm.rotation.z=side*(.07+spread*(1.86+.19*beat*side+.22*open));
+      hand.rotation.z=side*(-.32+.37*beat*spread);
+    });
+  }
+  return {root:scene,pose};
 }

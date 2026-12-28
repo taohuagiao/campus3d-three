@@ -1,3 +1,4 @@
+import { loadFrog } from './baby.js';
 import { createWalker, bindWalker } from './walker.js';
 import { tour, panorama } from './visits.js';
 import { icon, pin } from './icons.js';
@@ -29,7 +30,7 @@ const DEEP_LINK_ALIASES = {
   library: 'building-25',
 };
 
-function setupScene(geojson, terrain) {
+function setupScene(geojson, terrain, frog) {
   const canvas = $('#scene');
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -107,7 +108,7 @@ function setupScene(geojson, terrain) {
     onModeChange: handleModeChange,
   });
 
-  const walker = createWalker(controls);
+  const walker = createWalker(controls, frog);
   scene.add(walker.root);
   const updateWalker = bindWalker(walker, controls);
   let lens = camera;
@@ -503,13 +504,13 @@ async function boot() {
   const loadingText = $('#loading-text');
   try {
     loadingText.textContent = '正在加载校园地形…';
-    const terrain = await loadTerrain();
+    const [terrain,frog] = await Promise.all([loadTerrain(),loadFrog()]);
     loadingText.textContent = '正在生成校园场景…';
     const response = await fetch('./data/campus.geojson');
     if (!response.ok) throw new Error(`校园数据加载失败 (HTTP ${response.status})`);
     const geojson = registerCampus(await response.json());
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    setupScene(geojson, terrain);
+    setupScene(geojson, terrain, frog);
   } catch (error) {
     console.error(error);
     loadingText.textContent = `加载失败：${error.message}`;

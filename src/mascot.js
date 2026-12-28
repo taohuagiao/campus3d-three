@@ -98,5 +98,5 @@ export function buildMascot(design) {
     }
   }
   pose(0);
-  return {root,pose,joy,calm};
+  return {root,pose,joy,calm,shadow};
 }
