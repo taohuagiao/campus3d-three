@@ -191,3 +191,7 @@ body[data-mode=walk] .aerial,body.following #crosshair{display:none}
 @media(max-height:570px){
   body[data-mode=walk] .rail{display:none}
 }
+#stance{color:#075951;background:#d9f4ec}
+#stance[aria-pressed=true]{color:white;background:#007c75}
+.avatar-picker{display:flex;align-items:center;gap:6px;padding-left:6px;font-size:12px;color:#14516b;white-space:nowrap}
+@media(max-width:780px),(max-height:570px){.avatar-picker{flex-direction:column;width:100%;padding:0;gap:3px}}

@@ -26,16 +26,16 @@ export function createEffects(root) {
     fx.add(points);
     return {points,pos};
   });
-  return (p,time,jump,lift)=>{
+  return (p,time,jump)=>{
     fx.visible=p>0;
     if(!fx.visible)return;
     const pulse=Math.sin(Math.PI*p)**2;
     ring.position.y=.046-jump;
     ring.scale.setScalar(.25+.86*p);
-    ring.material.opacity=.76*pulse;
-    glow.position.set(0,.85+lift,.38);
+    ring.material.opacity=.34*pulse;
+    glow.position.set(0,.85,.38);
     glow.scale.set(2.3,2.85,1);
-    glow.material.opacity=.94*pulse**3;
+    glow.material.opacity=.13*pulse**3;
     stars.forEach(({points,pos},k)=>{
       points.material.opacity=.96*pulse+.36*p**8;
       for(let i=0;i<16;i++) {

@@ -1,0 +1,96 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {Box3,Vector3} from 'three';
+import {buildTomori} from '../src/tomori.js';
+import {companions,loadCompanion} from '../src/companions.js';
+import {loadFrog} from '../src/baby.js';
+
+function bounds(root){
+  root.updateMatrixWorld(true);
+  const box=new Box3().setFromObject(root,true);
+  return box.getSize(new Vector3());
+}
+
+test('高松灯的发顶、翅尖和企鹅躯干符合三视图，动作复位不漂移',()=>{
+  const {root,pose}=buildTomori();
+  const size=bounds(root).multiplyScalar(160);
+  assert.ok(Math.abs(size.y-234)<3);
+  assert.ok(Math.abs(size.x-124)<4);
+  assert.ok(Math.abs(size.z-86)<6);
+  const bob=root.getObjectByName('Bob');
+  assert.ok(bob.geometry.attributes.position.count>12000);
+  const home=bob.matrixWorld.clone();
+  pose(1,1.1,{pace:1,run:1},.23);
+  root.updateMatrixWorld(true);
+  assert.ok(!home.equals(bob.matrixWorld));
+  pose(0,0);
+  root.updateMatrixWorld(true);
+  assert.ok(home.equals(bob.matrixWorld));
+});
+
+test('奶蛙恢复三视图模型和独立五官，跑跳、大笑、起势后回到原站姿',async()=>{
+  const {root,walk,pose,stance}=await loadFrog(readFileSync('public/models/frog.glb').buffer);
+  walk(0,0);
+  const size=bounds(root);
+  const pixels=353/root.children[0].scale.x;
+  assert.ok(Math.abs(size.y*pixels-353)<4);
+  assert.ok(Math.abs(size.x*pixels-214)<5);
+  const {position,normal}=root.getObjectByName('Silhouette').geometry.attributes;
+  assert.ok(position.array.every(Number.isFinite) && normal.array.every(Number.isFinite));
+  for(let i=160;i<position.count;i+=160)assert.ok(position.getY(i)>position.getY(i-160));
+  assert.ok(root.getObjectByName('EyeL') && root.getObjectByName('Mouth'));
+  walk(1,1,{pace:1,run:1},.3);
+  pose(2);
+  stance.play(7);
+  stance.reset();
+  walk(0,0);
+  assert.ok(size.distanceTo(bounds(root))<1e-5);
+});
+
+test('步行支撑脚贴地，摆动脚抬起，左右半周期交换',async()=>{
+  const frog=await loadFrog(readFileSync('public/models/frog.glb').buffer);
+  const ankle=id=>frog.root.getObjectByName('Ankle'+id).getWorldPosition(new Vector3()).y;
+  frog.walk(0,0);
+  const ground=ankle('L');
+  for(const phase of [0,Math.PI]){
+    frog.walk(phase,phase,{pace:1});
+    const support=phase?'L':'R',swing=phase?'R':'L';
+    assert.ok(Math.abs(ankle(support)-ground)<.001);
+    assert.ok(ankle(swing)>ground+.035);
+  }
+});
+
+for(const [id,{name,height}] of Object.entries(companions)){
+  test(name+' 加载后脚底贴地，移动和大笑有动作，复位无漂移',async()=>{
+    const {root,walk}=await loadCompanion(id,readFileSync('public/models/'+id+'.glb').buffer);
+    const home=bounds(root);
+    assert.ok(Math.abs(home.y-height)<.012);
+    assert.ok(Math.abs(new Box3().setFromObject(root,true).min.y)<.012);
+    for(const frame of [[1,1,{pace:1,run:1}],[2,0,{},.46],[3,0,{},0,1,1.2]]){
+      walk(...frame);
+      const size=bounds(root);
+      assert.ok(size.toArray().every(Number.isFinite));
+      assert.ok(size.distanceTo(home)>.001);
+    }
+    walk(0,0);
+    assert.ok(bounds(root).distanceTo(home)<1e-5);
+  });
+}
+
+test('奶蛙和奶粉起势时只有跳转阶段离地，落地后脚掌贴地',async()=>{
+  for(const id of ['frog','pink']){
+    const bytes=readFileSync('public/models/'+id+'.glb').buffer;
+    const actor=id==='frog'?await loadFrog(bytes):await loadCompanion(id,bytes);
+    const bottom=t=>{
+      actor.stance.play(t);
+      actor.root.updateMatrixWorld(true);
+      return new Box3().setFromObject(actor.root,true).min.y;
+    };
+    for(const t of [0,1,5.6,6.3,7])assert.ok(Math.abs(bottom(t))<.002,id+' '+t);
+    assert.ok(bottom(5.88)>.11);
+    actor.stance.reset();
+    actor.walk(0,0);
+    assert.ok(actor.root.position.length()<1e-6);
+  }
+});

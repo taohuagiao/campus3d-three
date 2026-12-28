@@ -45,3 +45,41 @@ test('跑步与腾空时骨骼驱动连续皮肤，复位不累积变形',()=>{
   assert.equal(left.rotation.z,-right.rotation.z);
   pose(0,0);assert.equal(tip(),rest);
 });
+
+test('奶龙的中立姿势保持三视图中头顶、颊宽、腹部和尾尖的比例',()=>{
+  const {root}=buildMilkDragon();
+  const mesh=root.getObjectByProperty('isSkinnedMesh',true);
+  const {position,normal}=mesh.geometry.attributes;
+  assert.ok(position.array.every(Number.isFinite));
+  assert.ok(normal.array.every(Number.isFinite));
+  const v=new Vector3();
+  let height=0,cheek=0,belly=0,tail=0;
+  root.updateMatrixWorld(true);
+  for(let i=0;i<position.count;i++){
+    mesh.getVertexPosition(i,v);
+    height=Math.max(height,v.y);
+    if(Math.abs(v.y-1.1)<.01)cheek=Math.max(cheek,v.x);
+    if(Math.abs(v.y-.44)<.01)belly=Math.max(belly,v.z);
+    tail=Math.min(tail,v.z);
+  }
+  // Compare projected landmarks at 337 image pixels per scene unit.
+  assert.ok(Math.abs(height*337-532)<2);
+  assert.ok(Math.abs(cheek*337-129)<2);
+  assert.ok(Math.abs(belly*337-123)<2);
+  assert.ok(Math.abs(-tail*337-197)<2);
+});
+
+test('奶龙同侧手脚反向摆动，普通大笑时保持正常视线',()=>{
+  const {root,pose}=buildMilkDragon();
+  const arm=root.getObjectByName('Arm1'),leg=root.getObjectByName('Leg1');
+  const wrist=new Vector3(.18,-.38,-.08);
+  const rest=arm.localToWorld(wrist.clone()).z;
+  for(const phase of [Math.PI/2,Math.PI*1.5]){
+    pose(0,phase,{pace:1});
+    assert.ok((arm.localToWorld(wrist.clone()).z-rest)*leg.position.z<0);
+  }
+  pose(0,0,{},0,false,1);
+  assert.ok(root.getObjectByName('舌头').scale.z<.2);
+  pose(0,0,{},0,true);
+  assert.ok(root.getObjectByName('舌头').scale.z>.7);
+});

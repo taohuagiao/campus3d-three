@@ -1,22 +1,34 @@
+import { buildTomori } from './tomori.js';
 import { MathUtils } from 'three';
 import { createEffects } from './transform-effects.js';
 import { buildMilkDragon } from './milk-dragon.js';
 
 export function createTransform(root,frog) {
-  const dragon=buildMilkDragon();
+  const dragon=buildMilkDragon(),tomori=buildTomori();
   const {shadow}=dragon;
-  root.add(dragon.root,frog.root,shadow);
+  root.add(dragon.root,frog.root,tomori.root,shadow);
   const effects=createEffects(root);
+  const models=new Map([['frog',frog]]);
+  function add(id,model){
+    model.root.visible=false;
+    root.add(model.root);
+    models.set(id,model);
+  }
   let avatar='dragon',progress=0,elapsed=0,interrupted=false;
+  // The selected avatar stays unchanged while the frog performs.
+  function show(active){
+    for(const [id,model] of models)model.root.visible=id===active;
+    tomori.root.visible=active==='tomori';
+    dragon.root.visible=active==='dragon' || active==='goofy';
+  }
   function reset(){
     interrupted=false;
     progress=elapsed=0;
-    frog.root.visible=avatar==='frog';
-    dragon.root.visible=!frog.root.visible;
+    show(avatar);
     effects(0);
   }
   function select(id){
-    if(!['dragon','goofy','frog'].includes(id))return;
+    if(!models.has(id) && !['dragon','goofy','tomori'].includes(id))return;
     avatar=id;
     reset();
   }
@@ -28,20 +40,27 @@ export function createTransform(root,frog) {
     if(progress<1e-8)progress=0;
     if(progress>1-1e-8)progress=1;
     const p=progress;
-    const lift=.22*Math.sin(Math.PI*MathUtils.smoothstep(p,.16,.86));
-    const actor=frog.root.visible?frog.root:dragon.root;
-    actor.position.y=lift;
-    if(frog.root.visible){
+    const amount=MathUtils.smoothstep(p,0,1);
+    const active=held?'frog':avatar;
+    show(active);
+    const model=models.get(active);
+    if(model===frog){
+      // Keep the final laugh pose during release so the torso unfolds
+      // from its current bend instead of snapping to frame zero.
       if(p===1)elapsed=audioTime ?? elapsed+dt;
-      else elapsed=0;
-      if(p>.5)frog.pose(elapsed);
-      else frog.walk(time,stride,motion,jump);
-    }else dragon.pose(time,stride,motion,jump,avatar==='goofy',MathUtils.smoothstep(p,0,1));
+      else if(!p)elapsed=0;
+      model.walk(time,stride,motion,jump,amount,elapsed);
+    }else{
+      elapsed=0;
+      if(model)model.walk(time,stride,motion,jump);
+      else if(tomori.root.visible)tomori.pose(time,stride,motion,jump);
+      else dragon.pose(time,stride,motion,jump,avatar==='goofy');
+    }
     shadow.position.y=.035-jump;
-    shadow.material.opacity=.21/(1+jump+lift*3);
-    shadow.scale.setScalar((frog.root.visible?.78:1)/(1+.35*(lift+jump)));
-    effects(p,time,jump,lift);
+    shadow.material.opacity=.21/(1+jump);
+    shadow.scale.setScalar((model ? .78 : 1)/(1+.35*jump));
+    effects(p,time,jump);
     return p;
   }
-  return {update,reset,select,get avatar(){return avatar},get progress(){return progress}};
+  return {update,reset,select,add,model:id=>models.get(id),get avatar(){return avatar},get progress(){return progress}};
 }

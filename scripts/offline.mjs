@@ -12,10 +12,15 @@ for(const name of ['terrain.bin','terrain.json','campus.geojson']){
   assert.ok(js.includes('./'+path),path);
   js=js.replaceAll('./'+path,data(path,'application/octet-stream'));
 }
-assert.ok(js.includes('./models/frog.glb'));
-js=js.replaceAll('./models/frog.glb',data('models/frog.glb','model/gltf-binary'));
+for(const id of ['frog','pink','little','mouse','bean','egg']){
+  const path='models/'+id+'.glb';
+  assert.ok(js.includes('./'+path),path);
+  js=js.replaceAll('./'+path,data(path,'model/gltf-binary'));
+}
 assert.ok(js.includes('./audio/laugh.mp3'));
+js=js.replaceAll('./audio/stance.mp3',data('audio/stance.mp3','audio/mpeg'));
 js=js.replaceAll('./audio/laugh.mp3',data('audio/laugh.mp3','audio/mpeg'));
+js=js.replaceAll('./characters/tomori.png',data('characters/tomori.png','image/png'));
 const views=Array.from({length:6},(_,i)=>data('views/'+(i+1)+'.webp','image/webp'));
 const boot='window.MMPT_VIEWS='+JSON.stringify(views)+';\n'+js.replaceAll('</script','<\\/script');
 const result=html.replace(/<script [^>]*src="[^"]+\.js"><\/script>/,'')

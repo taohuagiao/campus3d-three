@@ -215,9 +215,10 @@ test('步行视角跟随角色，大笑时保持原落点与朝向，移动、�
   }
   const initial=camera.position.clone();
   const heading=w.root.rotation.y;
-  for(const id of ['goofy','frog','dragon']){
+  for(const id of ['goofy','tomori','frog','dragon']){
     w.selectAvatar(id);w.update(.016);
     assert.equal(w.avatar,id);
+    assert.equal(w.root.getObjectByName('高松灯').visible,id==='tomori');
     assert.equal(w.root.getObjectByName('奶蛙').parent.visible,id==='frog');
     assert.equal(w.root.rotation.y,heading);
     assert.ok(camera.position.equals(initial));
@@ -227,15 +228,15 @@ test('步行视角跟随角色，大笑时保持原落点与朝向，移动、�
   assert.ok(dragon.visible && !baby.visible);
   w.begin();w.begin();
   for(let i=0;i<11;i++)w.update(1/60);
-  assert.ok(dragon.visible && !baby.visible && dragon.position.y>.19);
+  assert.ok(!dragon.visible && baby.visible && baby.position.y===0);
   assert.deepEqual(actions,[]);
-  const lift=dragon.position.y;
+  assert.equal(w.avatar,'dragon');
   w.end();w.update(.001);
-  assert.ok(Math.abs(dragon.position.y-lift)<.01);
+  assert.ok(dragon.visible && !baby.visible);
   w.begin();
   for(let i=0;i<32;i++)w.update(1/60);
   assert.deepEqual(actions,['play']);
-  assert.ok(dragon.visible && !baby.visible);
+  assert.ok(!dragon.visible && baby.visible && baby.getObjectByName('Laugh').visible);
   assert.ok(w.laughing);
   assert.equal(w.root.rotation.y,heading);
   assert.ok(camera.position.equals(initial));

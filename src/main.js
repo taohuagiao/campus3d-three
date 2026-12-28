@@ -310,6 +310,7 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
     const el=document.createElement('button');
     el.hidden=true;
     el.className='campus-label';
+    el.oncontextmenu=event=>event.preventDefault();
     el.dataset.id=item.id;
     el.innerHTML=pin(item);
     el.append(item.name);

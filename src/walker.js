@@ -1,8 +1,10 @@
+import { companions,loadCompanion } from './companions.js';
 import { WALK_SPEED, RUN_SPEED } from './controls.js';
 import { libraryBlocked, libraryCeiling } from './library-entry.js';
 import * as THREE from 'three';
 import { createTransform } from './transform.js';
 import { collides } from './campus.js';
+import { stanceDuration } from './stance.js';
 import { laughAudio } from './laughter.js';
 
 export function createWalker(controls, frog, audio=laughAudio()){
@@ -15,8 +17,31 @@ export function createWalker(controls, frog, audio=laughAudio()){
   let enabled=true,muted=false,laughing=false,playing=false,stride=0;
   let heading=0,previousWalk=false,time=0,followGround;
   const motion={pace:0,run:0,lean:0,landing:0};
-  let airborne=false;
+  let airborne=false,landingAge=1;
   const walking=()=>controls.mode==='walk';
+  let clip=null,track,framing=0;
+  function stopClip(){
+    if(!clip)return;
+    track?.pause();
+    clip.actor.stance.reset();
+    transform.select(clip.avatar);
+    clip=null;
+  }
+  function toggleClip(){
+    if(clip){stopClip();return}
+    if(!walking() || !controls.onGround)return;
+    end();
+    const yaw=controls.yaw+.14-heading;
+    const selected=transform.model(transform.avatar);
+    const actor=selected?.stance?selected:frog;
+    clip={actor,avatar:transform.avatar,time:0,turn:Math.atan2(Math.sin(yaw),Math.cos(yaw))};
+    transform.select(actor===frog?'frog':clip.avatar);
+    transform.update(0,false,time,stride,0,0,null,motion);
+    track??=new Audio('./audio/stance.mp3');
+    track.currentTime=0;
+    track.muted=muted;
+    track.play().catch(()=>{}); // Silent playback remains available.
+  }
   function syncAudio() {
     const wanted=laughing && !muted && transform.progress===1;
     if(wanted===playing)return;
@@ -25,6 +50,7 @@ export function createWalker(controls, frog, audio=laughAudio()){
     else audio.stop();
   }
   function end(){
+    stopClip();
     laughing=false;
     syncAudio();
   }
@@ -32,6 +58,7 @@ export function createWalker(controls, frog, audio=laughAudio()){
     if(!walking() || !controls.onGround || laughing)return;
     if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].some(k=>controls.keys.has(k))
       || Math.hypot(controls.joystick.x,controls.joystick.y)>.05)return;
+    stopClip();
     laughing=true;
     if(!muted)audio.prepare?.();
     syncAudio();
@@ -39,6 +66,7 @@ export function createWalker(controls, frog, audio=laughAudio()){
   function toggleView(){end();enabled=!enabled}
   function toggleSound(){
     muted=!muted;
+    if(track)track.muted=muted;
     if(laughing && !muted)audio.prepare?.();
     syncAudio();
   }
@@ -54,9 +82,11 @@ export function createWalker(controls, frog, audio=laughAudio()){
       last.copy(p);
       heading=controls.yaw+Math.PI;
       followGround=undefined;
+      framing=0;
       previousWalk=true;
       motion.pace=motion.run=motion.lean=motion.landing=0;
       airborne=false;
+      landingAge=1;
     }
     const dx=p.x-last.x,dz=p.z-last.z;
     const distance=Math.hypot(dx,dz);
@@ -70,27 +100,39 @@ export function createWalker(controls, frog, audio=laughAudio()){
     motion.run=damp(motion.run,THREE.MathUtils.smoothstep(velocity,WALK_SPEED,RUN_SPEED),12,dt);
     const landed=airborne && controls.onGround;
     airborne=!controls.onGround;
-    motion.landing=landed?1:motion.landing*Math.exp(-dt*14);
-    if(!airborne)stride+=dt*motion.pace*(12+5*motion.run);
+    landingAge=landed?0:landingAge+dt;
+    // Knees compress after contact, then recover over a longer interval.
+    motion.landing=airborne?0:THREE.MathUtils.smoothstep(landingAge,0,.072)
+      *(1-THREE.MathUtils.smoothstep(landingAge,.072,.29));
+    if(!airborne)stride+=dt*motion.pace*(8.25+4.15*motion.run);
     let turn=0;
     // Track travel even in first person. Looking around and transforming
     // never change the heading left by the last movement frame.
     if(moving){
       const diff=Math.atan2(dx,dz)-heading;
       turn=Math.atan2(Math.sin(diff),Math.cos(diff));
-      heading+=turn*(1-Math.exp(-dt*19));
+      heading+=THREE.MathUtils.clamp(turn*(1-Math.exp(-dt*16)),-8*dt,8*dt);
     }
     motion.lean=damp(motion.lean,Math.sin(turn)*motion.pace,10,dt);
-    const progress=transform.update(dt,laughing,time,stride,velocity,controls.jumpOffset,playing?audio.elapsed?.():null,motion);
+    if(clip){
+      clip.time=track.currentTime>0 && !track.paused?track.currentTime:clip.time+dt;
+      if(clip.time>=stanceDuration || track.ended)stopClip();
+    }
+    const progress=clip?1:transform.update(dt,laughing,time,stride,velocity,controls.jumpOffset,playing?audio.elapsed?.():null,motion);
     syncAudio();
     root.visible=enabled || laughing || progress>0;
     if(!root.visible)return camera;
     const ground=controls.groundHeightAt(p.x,p.z);
     root.position.set(p.x,ground+controls.jumpOffset,p.z);
-    root.rotation.y=heading;
+    const smooth=THREE.MathUtils.smoothstep;
+    const presentation=clip?smooth(clip.time,0,.59)*(1-smooth(clip.time,10.51,stanceDuration)):0;
+    root.rotation.y=heading+(clip?clip.turn*presentation:0);
+    if(clip)clip.actor.stance.play(clip.time,clip.turn/Math.PI);
 
     // Keep the logical eye at the walker. Only offset the rendering camera.
-    const closeUp=THREE.MathUtils.smoothstep(progress,.03,1);
+    const zoom=clip?presentation:smooth(progress,.03,1);
+    framing=damp(framing,zoom,12,dt);
+    const closeUp=framing;
     const pitch=THREE.MathUtils.clamp(controls.pitch-.23,-1.08,.16);
     const sx=Math.sin(controls.yaw),sz=Math.cos(controls.yaw);
     const range=(3.65-1.47*closeUp)*Math.max(1,Math.min(1.36,.53/camera.aspect));
@@ -107,7 +149,7 @@ export function createWalker(controls, frog, audio=laughAudio()){
     // Smooth small stair height changes on the lens only, never on the feet.
     if(followGround===undefined || distance>2 || Math.abs(ground-followGround)>.5)followGround=ground;
     else followGround=damp(followGround,ground,17,dt);
-    target.set(p.x,followGround+controls.jumpOffset+1.26-closeUp*.39,p.z);
+    target.set(p.x,followGround+controls.jumpOffset+(1.26-closeUp*.45),p.z);
     const x=p.x+sx*back,z=p.z+sz*back;
     const height=Math.max(target.y-Math.tan(pitch)*back,
       controls.groundHeightAt(x,z)+.44, back<requestedBack ? target.y+Math.max(0,2.25-back) : -Infinity);
@@ -119,31 +161,65 @@ export function createWalker(controls, frog, audio=laughAudio()){
     follow.updateMatrixWorld();
     return follow;
   }
-  function selectAvatar(id){
+  let selection=0;
+  const loading=new Map();
+  async function selectAvatar(id){
+    const ticket=++selection;
+    if(Object.hasOwn(companions,id) && !transform.model(id)){
+      if(!loading.has(id))loading.set(id,loadCompanion(id)
+        .then(model=>transform.add(id,model)).finally(()=>loading.delete(id)));
+      await loading.get(id);
+      if(ticket!==selection)return;
+    }
     end();
     transform.select(id);
   }
-  return {root,begin,end,update,toggleView,toggleSound,selectAvatar,
-    get avatar(){return transform.avatar},
+  return {root,toggleClip,get inClip(){return !!clip},begin,end,update,toggleView,toggleSound,selectAvatar,
+    get avatar(){return clip?.avatar??transform.avatar},
     get enabled(){return enabled},get laughing(){return laughing},get muted(){return muted}};
 }
 
 export function bindWalker(walker,controls){
+  const stance=document.querySelector('#stance');
+  stance.onclick=()=>{walker.toggleClip();refresh()};
   const laugh=document.querySelector('#laugh');
   const view=document.querySelector('#walker-view');
   const sound=document.querySelector('#laugh-sound');
   const dialog=document.querySelector('#survey');
   const avatar=document.querySelector('#avatar');
-  try {walker.selectAvatar(localStorage.getItem('campus.avatar'))} catch { /* Storage may be disabled. */ }
-  avatar.value=walker.avatar;
-  avatar.onchange=()=>{
-    walker.selectAvatar(avatar.value);
-    try {localStorage.setItem('campus.avatar',walker.avatar)} catch { /* Session only. */ }
-    avatar.blur();
+  const label=avatar.closest('.avatar-picker')?.firstChild;
+  let request=0;
+  async function choose(id){
+    const ticket=++request;
+    avatar.value=id;
+    if(label)label.textContent='加载中…';
+    try{
+      await walker.selectAvatar(id);
+      if(ticket!==request)return;
+      if(label)label.textContent='角色选择';
+      try {localStorage.setItem('campus.avatar',walker.avatar)} catch { /* Session only. */ }
+    }catch(error){
+      if(ticket!==request)return;
+      if(label)label.textContent='加载失败，请重试';
+      console.error(error);
+    }
+    avatar.value=walker.avatar;
     refresh();
+  }
+  avatar.value=walker.avatar;
+  try {
+    const stored=localStorage.getItem('campus.avatar');
+    if(stored)choose(stored);
+  }catch { /* Storage may be disabled. */ }
+  avatar.onchange=()=>{
+    choose(avatar.value);
+    avatar.blur();
   };
   let pointer=null;
   function refresh(){
+    stance.setAttribute('aria-pressed',String(walker.inClip));
+    stance.textContent=walker.inClip?'停止播放':'卡点起势';
+    stance.title=walker.inClip?'停止播放':walker.avatar==='pink'?'播放奶粉卡点起势':'播放奶蛙卡点起势';
     view.textContent=walker.enabled?'第一人称':'第三人称';
     sound.setAttribute('aria-pressed',String(!walker.muted));
     sound.textContent=walker.muted?'已静音':'有声';
@@ -161,7 +237,7 @@ export function bindWalker(walker,controls){
     if(e.code==='KeyE')walker.begin();
     if(e.code==='KeyV')walker.toggleView();
   });
-  document.addEventListener('keyup',e=>{if(e.code==='KeyE')cancel()});
+  document.addEventListener('keyup',e=>{if(e.code==='KeyE' && walker.laughing)cancel()});
   laugh.onpointerdown=e=>{
     if(e.button!==0 || pointer!==null)return;
     e.preventDefault();
@@ -181,7 +257,7 @@ export function bindWalker(walker,controls){
     }
   };
   laugh.onkeyup=e=>{if(e.key==='Enter'||e.code==='Space')cancel()};
-  laugh.onblur=cancel;
+  laugh.onblur=()=>{if(walker.laughing)cancel()};
   view.onclick=()=>{walker.toggleView();refresh()};
   sound.onclick=()=>{walker.toggleSound();refresh()};
   window.addEventListener('blur',cancel);
@@ -190,7 +266,7 @@ export function bindWalker(walker,controls){
   let lastState='';
   return dt=>{
     const active=walker.update(dt);
-    const state=[walker.enabled,walker.laughing,walker.muted,walker.root.visible].join();
+    const state=[walker.avatar,walker.inClip,walker.enabled,walker.laughing,walker.muted,walker.root.visible].join();
     if(lastState!==state){refresh();lastState=state}
     return active;
   };

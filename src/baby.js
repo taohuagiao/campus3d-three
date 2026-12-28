@@ -1,63 +1,55 @@
+import { gait, hipHeight } from './gait.js';
+import { createStance } from './stance.js';
 import { refineFrog } from './frog-detail.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { makeLaugh } from './laugh-pose.js';
+import { rigPink } from './pink-rig.js';
+import { characterScene } from './character-glb.js';
+import { rigFrog } from './frog-rig.js';
+import { laughPose } from './laugh-pose.js';
 
 export async function loadFrog(bytes) {
-  const loader=new GLTFLoader();
-  const {scene}=bytes ? await loader.parseAsync(bytes,'') : await loader.loadAsync('./models/frog.glb');
-  const part=name=>scene.getObjectByName(name);
-  // The uploaded GLB uses the full resolution grid expected by makeLaugh.
+  const scene=await characterScene('./models/frog.glb',bytes);
   refineFrog(scene);
-  const laugh=makeLaugh(scene,false);
-  const body=part('Body');
-  const limbs=['R','L'].map((id,i)=>({
-    s:2*i-1,hip:part('Hip'+id),knee:part('Knee'+id),ankle:part('Ankle'+id),
-    eye:part('Eye'+id),shoulder:part('Shoulder'+id),hand:part('Hand'+id),arm:part('Arm'+id)
-  }));
-  // Both arm positions must fit the culling bounds, even after unfolding.
-  laugh(0);
-  laugh(-1);
-  for(const {arm} of limbs){
-    const folded=arm.geometry.boundingSphere.clone();
-    arm.geometry.computeBoundingSphere();
-    arm.geometry.boundingSphere.union(folded);
+  return animate(scene,rigFrog(scene));
+}
+
+export async function loadPink(bytes) {
+  const scene=await characterScene('./models/pink.glb',bytes);
+  return animate(scene,rigPink(scene));
+}
+
+function animate(scene,{body,limbs,face:show,moveArm}){
+  function face(seconds,amount,blink,breath=false){
+    const open=amount*(.84+.1*Math.sin(16*seconds)+.05*Math.cos(13*seconds))*(breath?.58:1);
+    const closed=breath?0:Math.max(blink*(1-amount),amount);
+    show(open,closed);
   }
-  function walk(time,stride,{pace=0,run=0,lean=0,landing=0}={},jump=0){
-    laugh(-1);
-    const {sin,cos}=Math;
-    const air=Math.min(1,jump/.21),ground=pace*(1-air);
-    const step=sin(stride)*ground,breath=sin(2.9*time)*(1-pace);
+  function walk(time,stride,{pace=0,run=0,lean=0,landing=0}={},jump=0,amount=0,seconds=0){
+    const {air,ground,travel,transfer,rise}=gait(stride,pace,jump);
+    const breath=Math.sin(2.45*time)*(1-pace);
     const blink=Math.exp(-(((time%3.63-2.81)/.065)**2));
-    body.position.y=.315+.006*breath+.024*step*step+.023*air-.04*landing;
-    body.rotation.set(.043*pace+.13*run+.08*air,.08*step+.05*breath,-.045*step-.12*lean);
-    body.scale.set(1+.042*landing,1-.087*landing+.018*air+.006*breath,1+.042*landing);
-    for(const {s,hip,knee,ankle,eye,shoulder,hand} of limbs){
-      eye.scale.y=1-.93*blink;
-      const passing=Math.max(0,s*cos(stride))*ground;
-      const swing=(.47+.28*run)*s*step;
-      const flex=(.78+.16*s)*air+passing*(.47+.52*run)+landing*.45;
-      hip.rotation.x=(-.34+.29*s)*air-swing-.44*flex*(1-air);
-      hip.rotation.z=s*(.018+.282*air);
+    body.position.set(-.012*transfer,.315+.003*breath+.009*rise-.016*ground-.018*landing,0);
+    body.rotation.set(.037*ground+.067*run+.042*air,.044*travel+.021*breath,.032*transfer-.08*lean);
+    body.scale.set(1+.014*landing,1-.026*landing+.004*breath,1+.014*landing);
+    for(const limb of limbs){
+      const {s,hip,knee,ankle}=limb;
+      const passing=s*transfer>0?rise:0;
+      const swing=(.39+.17*run)*s*travel;
+      const flex=(.58+.12*s)*air+passing*(.43+.29*run)+landing*.56;
+      const upper=(-.26+.19*s)*air-swing-.48*flex*(1-air);
+      hip.rotation.set(upper,0,s*(.018+.125*air));
       knee.rotation.x=flex;
-      ankle.rotation.x=.2*air+swing+(.24*passing-.56*flex)*(1-air);
-      // Project the two GLB leg segments onto the vertical axis for foot contact.
-      const a=hip.rotation.x,b=a+flex;
-      hip.position.y=.044+.127*cos(a)+.020*sin(a)+.121*cos(b)-.013*sin(b)+.049*passing+.025*air;
-      shoulder.rotation.set(-.012+s*step*(.43+.26*run)+.12*air,0,s*(.07+.12*Math.abs(step)+.94*air+.025*breath));
-      hand.rotation.x=.17*s*step;
+      ankle.rotation.set(-upper-flex+.18*passing+.12*air,0,0);
+      hip.position.y=hipHeight(upper,flex,hip.rotation.z)+.038*passing+.013*air;
+      moveArm(limb,s*(travel-.16*transfer)*(.27+.13*run)+.06*air,
+        .067*Math.abs(travel)+.38*air+.012*breath,amount);
     }
+    const t=seconds%7.75;
+    if(amount)laughPose(body,limbs,t,amount);
+    face(t,amount,blink,t>3.25&&t<4.05);
   }
-  function pose(seconds) {
-    // Upstream frog.js applies a neutral standing pose before the additive
-    // laugh rotations. Do not let knee flex or hip offsets accumulate.
-    limbs.forEach(({hip,knee,ankle,eye},i)=>{
-      eye.scale.y=1;
-      hip.rotation.x=knee.rotation.x=ankle.rotation.x=0;
-      hip.rotation.z=(2*i-1)*.018;
-      hip.position.y=.292;
-    });
-    laugh(seconds);
+  function pose(seconds){
+    walk(0,0,{},0,seconds<0?0:1,seconds);
   }
-  pose(0);
-  return {root:scene,pose,walk};
+  walk(0,0);
+  return {root:scene,pose,walk,stance:createStance(scene,limbs,body,face,moveArm)};
 }
