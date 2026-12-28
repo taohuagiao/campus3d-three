@@ -94,3 +94,25 @@ test('奶蛙和奶粉起势时只有跳转阶段离地，落地后脚掌贴地',
     assert.ok(actor.root.position.length()<1e-6);
   }
 });
+
+test('起势：胸前收拳，掌向前上方，落地到收势前脚踝不滑动',async()=>{
+  for(const id of ['frog','pink']){
+    const bytes=readFileSync(`public/models/${id}.glb`).buffer;
+    const actor=id==='frog'?await loadFrog(bytes):await loadCompanion(id,bytes);
+    const point=name=>actor.root.getObjectByName(name).getWorldPosition(new Vector3());
+    const ankles=()=>['L','R'].map(side=>point('Ankle'+side));
+    actor.stance.play(6.05);
+    const support=ankles();
+    actor.stance.play(6);
+    assert.ok(point("HandR").y>point("HandL").y,id+" 6s");
+    for(const t of [6.12,6.4,7,8.36,9.75,10.4]){
+      actor.stance.play(t);
+      ankles().forEach((p,i)=>assert.ok(p.distanceTo(support[i])<1e-5,id+' '+t));
+      if(t<6.4)continue;
+      const palm=point('HandR'),fist=point('HandL');
+      assert.ok(palm.y>fist.y+.1 && palm.x<fist.x-.28,id);
+      const local=actor.root.getObjectByName('Body');
+      assert.ok(local.worldToLocal(palm).z>local.worldToLocal(point('ShoulderR')).z+.14);
+    }
+  }
+});

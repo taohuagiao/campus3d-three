@@ -25,16 +25,18 @@ export function createWalker(controls, frog, audio=laughAudio()){
     track?.pause();
     clip.actor.stance.reset();
     transform.select(clip.avatar);
+    controls.yaw=clip.yaw;
+    controls.pitch=clip.pitch;
     clip=null;
   }
   function toggleClip(){
     if(clip){stopClip();return}
     if(!walking() || !controls.onGround)return;
     end();
-    const yaw=controls.yaw+.14-heading;
+    const {yaw,pitch}=controls;
     const selected=transform.model(transform.avatar);
     const actor=selected?.stance?selected:frog;
-    clip={actor,avatar:transform.avatar,time:0,turn:Math.atan2(Math.sin(yaw),Math.cos(yaw))};
+    clip={actor,avatar:transform.avatar,time:0,yaw,pitch};
     transform.select(actor===frog?'frog':clip.avatar);
     transform.update(0,false,time,stride,0,0,null,motion);
     track??=new Audio('./audio/stance.mp3');
@@ -115,6 +117,9 @@ export function createWalker(controls, frog, audio=laughAudio()){
     }
     motion.lean=damp(motion.lean,Math.sin(turn)*motion.pace,10,dt);
     if(clip){
+      // Never feed a dragged or previously tilted orbit back into the shot.
+      controls.yaw=clip.yaw;
+      controls.pitch=clip.pitch;
       clip.time=track.currentTime>0 && !track.paused?track.currentTime:clip.time+dt;
       if(clip.time>=stanceDuration || track.ended)stopClip();
     }
@@ -124,18 +129,19 @@ export function createWalker(controls, frog, audio=laughAudio()){
     if(!root.visible)return camera;
     const ground=controls.groundHeightAt(p.x,p.z);
     root.position.set(p.x,ground+controls.jumpOffset,p.z);
-    const smooth=THREE.MathUtils.smoothstep;
-    const presentation=clip?smooth(clip.time,0,.59)*(1-smooth(clip.time,10.51,stanceDuration)):0;
-    root.rotation.y=heading+(clip?clip.turn*presentation:0);
-    if(clip)clip.actor.stance.play(clip.time,clip.turn/Math.PI);
+    root.rotation.y=clip ? clip.yaw-.43 : heading;
+    if(clip)clip.actor.stance.play(clip.time);
 
-    // Keep the logical eye at the walker. Only offset the rendering camera.
-    const zoom=clip?presentation:smooth(progress,.03,1);
+    // Fixed lens and subject distance throughout the take. Fit the widest
+    // stance horizontally on portrait screens, leaving headroom for the jump.
+    const zoom=clip?0:THREE.MathUtils.smoothstep(progress,.03,1);
     framing=damp(framing,zoom,12,dt);
     const closeUp=framing;
-    const pitch=THREE.MathUtils.clamp(controls.pitch-.23,-1.08,.16);
-    const sx=Math.sin(controls.yaw),sz=Math.cos(controls.yaw);
-    const range=(3.65-1.47*closeUp)*Math.max(1,Math.min(1.36,.53/camera.aspect));
+    const pitch=clip ? -.105 : THREE.MathUtils.clamp(controls.pitch-.23,-1.08,.16);
+    const yaw=clip?.yaw ?? controls.yaw;
+    const sx=Math.sin(yaw),sz=Math.cos(yaw);
+    const range=clip ? Math.max(2.49,2.28/camera.aspect) :
+      (3.65-1.47*closeUp)*Math.max(1,Math.min(1.36,.53/camera.aspect));
     let back=range*Math.cos(pitch);
     const requestedBack=back;
     for(let d=.24;d<back;d+=.22){
@@ -149,14 +155,21 @@ export function createWalker(controls, frog, audio=laughAudio()){
     // Smooth small stair height changes on the lens only, never on the feet.
     if(followGround===undefined || distance>2 || Math.abs(ground-followGround)>.5)followGround=ground;
     else followGround=damp(followGround,ground,17,dt);
-    target.set(p.x,followGround+controls.jumpOffset+(1.26-closeUp*.45),p.z);
-    const x=p.x+sx*back,z=p.z+sz*back;
+    if(clip)target.set(p.x-.045*sz,ground+.68,p.z+.045*sx);
+    else target.set(p.x,followGround+controls.jumpOffset+(1.26-closeUp*.45),p.z);
+    const x=target.x+sx*back,z=target.z+sz*back;
     const height=Math.max(target.y-Math.tan(pitch)*back,
-      controls.groundHeightAt(x,z)+.44, back<requestedBack ? target.y+Math.max(0,2.25-back) : -Infinity);
+      controls.groundHeightAt(x,z)+.44, back<requestedBack && !clip ? target.y+Math.max(0,2.25-back) : -Infinity);
     const ceiling=libraryCeiling(x,z,ground);
     follow.position.set(x,Math.min(height,ceiling-.18),z);
-    follow.projectionMatrix.copy(camera.projectionMatrix);
-    follow.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    if(clip){
+      follow.aspect=camera.aspect;
+      follow.fov=Math.max(39,THREE.MathUtils.radToDeg(2*Math.atan(.83*Math.max(1,.96/camera.aspect)/Math.max(.01,back))));
+      follow.updateProjectionMatrix();
+    }else{
+      follow.projectionMatrix.copy(camera.projectionMatrix);
+      follow.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
+    }
     follow.lookAt(target);
     follow.updateMatrixWorld();
     return follow;

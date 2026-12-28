@@ -806,3 +806,35 @@ test('智慧广场从人行道步行下场上舞台，沿原路返回，跟随�
     assert.ok(Math.hypot(camera.position.x-x,camera.position.z-z)<.01);
   }finally{c.orbit.dispose();delete globalThis.document;delete globalThis.window}
 });
+
+test('起势机位不随拖动或腾空改变，停止后恢复漫游朝向、角色和投影',async t=>{
+  const original=globalThis.Audio;
+  let track;
+  globalThis.Audio=class {constructor(){track=this} async play(){this.paused=false} pause(){this.paused=true}};
+  t.after(()=>{if(original)globalThis.Audio=original;else delete globalThis.Audio});
+  for(const aspect of [16/9,390/844]){
+    const camera=new THREE.PerspectiveCamera(62,aspect,.12,14000);
+    const c={camera,mode:'walk',keys:new Set(),onGround:true,joystick:{x:0,y:0},
+      pitch:-.79,yaw:.65,obstacles:[],groundHeightAt:()=>0,jumpOffset:0};
+    const w=createWalker(c,await loadFrog(frogBytes));
+    const tick=()=>w.update(1/60);
+    const before=tick().matrixWorld.clone();
+    w.toggleClip();
+    const fixed=tick().matrixWorld.clone();
+    for(const time of [1.04,2.3,5.9,6.12,7.8,10.9]){
+      c.pitch=.6;c.yaw=2.9;track.currentTime=time;
+      const lens=tick();
+      assert.ok(lens.matrixWorld.equals(fixed));
+      w.root.updateMatrixWorld(true);
+      for(const name of ['HandL','HandR','AnkleL','AnkleR','EyeL']){
+        const p=w.root.getObjectByName(name).getWorldPosition(new THREE.Vector3()).project(lens);
+        assert.ok(Math.abs(p.x)<.95 && Math.abs(p.y)<.96,`${name} ${time} ${aspect}`);
+      }
+    }
+    w.toggleClip();
+    const restored=tick();
+    assert.equal(w.avatar,'dragon');
+    assert.ok(restored.matrixWorld.equals(before));
+    assert.ok(restored.projectionMatrix.equals(camera.projectionMatrix));
+  }
+});

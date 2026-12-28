@@ -112,24 +112,49 @@ export function rigFrog(root){
  return {body,limbs,face,moveArm};
 }
 
+const reach=new T.Vector3(), aim=new T.Quaternion();
 function moveArm(q,swing,spread,fold,palm=0,fist=0){
   const {s,shoulder,hand}=q;
   const weight=fold+fist;
   const arc=.128*weight*(1-weight);
-  if(q.lastFold!==weight){
+  if(q.lastFold!==weight || q.lastFist!==fist){
+    q.lastFist=fist;
     q.lastFold=weight;
     for(let i=0;i<q.rest.length;i++){
       q.p.array[i]=T.MathUtils.lerp(q.rest[i],q.fold[i],weight);
       q.normal.array[i]=T.MathUtils.lerp(q.restN[i],q.foldN[i],weight);
     }
     for(let i=2;i<q.rest.length;i+=3)q.p.array[i]+=arc*(1-i/q.rest.length)**2;
+    // Carry the wrist end of the folded sleeve with the fist.
+    for(let i=0;i<q.rest.length;i+=3){
+      const w=fist*(1-T.MathUtils.smoothstep(i/q.rest.length,0,.51));
+      q.p.array[i]+=.035*w;
+      q.p.array[i+1]+=.14*w;
+      q.p.array[i+2]-=.04*w;
+    }
+
     q.p.needsUpdate=q.normal.needsUpdate=true;
   }
   hand.position.lerpVectors(q.start,q.target,weight);
   hand.position.z+=arc;
-  shoulder.rotation.set(swing-.35*fist-.28*palm,-.23*palm,s*(spread+1.82*palm));
+  // Solve the raised arm in shoulder space: forward reach, not a lateral salute.
+  shoulder.rotation.set(swing,0,s*spread);
+  if(palm){
+    reach.set(-.153,.183+spread,.279).normalize();
+    aim.setFromUnitVectors(q.start.clone().normalize(),reach);
+    shoulder.quaternion.slerp(aim,palm);
+  }
+  if(fist){
+    hand.position.x+=.035*fist;
+    hand.position.y+=.14*fist;
+    hand.position.z-=.04*fist;
+  }
   hand.rotation.set(T.MathUtils.lerp(q.rot.x,-.2,weight)-.14*fist-.27*palm,
-    q.rot.y*(1-weight),T.MathUtils.lerp(q.rot.z,-s*1.44,weight)-1.35*palm);
+    q.rot.y*(1-weight),T.MathUtils.lerp(q.rot.z,-s*1.44,weight));
+  if(palm){
+    aim.setFromAxisAngle(reach.set(0,0,1),-2.94);
+    hand.quaternion.slerp(aim.premultiply(shoulder.quaternion.clone().invert()),palm);
+  }
   hand.scale.set(1+.06*palm,1,1);
   if(s<0 || q.lastGrip===fist)return;
   q.lastGrip=fist;

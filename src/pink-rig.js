@@ -167,11 +167,11 @@ function moveArm(limb,swing,spread,fold,palm=0,fist=0){
   elbow.position.copy(upper).applyQuaternion(shoulder.quaternion).add(shoulder.position);
   hand.position.copy(lower).applyQuaternion(shoulder.quaternion).add(elbow.position);
   const wrap=fold+fist;
-  elbow.position.lerp(goal.set(s*.244,.537+.042*fist,.095),wrap);
-  hand.position.lerp(goal.set(s*(.09+.03*fist),.482+.08*fist,.215),wrap);
+  elbow.position.lerp(goal.set(s*.244,.537+.082*fist,.095),wrap);
+  hand.position.lerp(goal.set(s*(.09+.015*fist),.482+.14*fist,.215),wrap);
   hand.position.z+=.15*wrap*(1-wrap);
-  elbow.position.lerp(goal.set(s*.336,.637,.057),palm);
-  hand.position.lerp(goal.set(s*.436,.722,.133),palm);
+  elbow.position.lerp(goal.set(s*.286,.679,.119),palm);
+  hand.position.lerp(goal.set(s*.319,.771,.265),palm);
   shoulder.quaternion.setFromUnitVectors(from.copy(upper).normalize(),to.subVectors(elbow.position,shoulder.position).normalize());
   elbow.quaternion.setFromUnitVectors(from.copy(lower).normalize(),to.subVectors(hand.position,elbow.position).normalize());
   hand.quaternion.copy(elbow.quaternion);

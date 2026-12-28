@@ -62,7 +62,8 @@ test('卡点起势在跳转后分掌握拳，退出时清除位移和脚踝旋�
   frog.stance.play(5.89);
   assert.ok(frog.root.position.y>.1);
   frog.stance.play(7);
-  assert.ok(!node('Laugh').visible && node('ShoulderR').rotation.z<-1.5);
+  assert.ok(!node('Laugh').visible);
+  assert.ok(Math.abs(frog.root.rotation.y+Math.PI/4)<1e-6);
   assert.ok(node('HandL').children[1].rotation.x<-.9);
   frog.stance.reset();
   frog.walk(0,0);
