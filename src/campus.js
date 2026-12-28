@@ -3,7 +3,7 @@ import { rearFloor } from './library-rear.js';
 import { buildLibraryEntry } from './library-entry.js';
 import { buildCourts, courtFloor } from './courts.js';
 import { squareFloor } from './entry-square.js';
-import { squareTop } from './survey.js';
+import { climb, squareTop } from './survey.js';
 import { terraceHeight } from './terraces.js';
 import { buildExterior, detailKit, detailed, makeBridge, shellHeight, wallColor } from './buildings.js';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
@@ -112,7 +112,28 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
     }
     const sidewalk=['survey-entry-walk','survey-lab-walk'].includes(props.id);
     const rear={'survey-rear-yard':'clay','ground-70':'concrete','survey-rear-top':'concrete'}[props.id];
-    const map = surface(geometry, rear || (square?'square':sidewalk?'sidewalk':props.groundType), bounds);
+    const trail=props.trailFinish;
+    const map = surface(geometry, trail || rear || (square?'square':sidewalk?'sidewalk':props.groundType), bounds);
+    if(trail==='steppingStone'){
+      const r=ringToLocal(rings[0]),n=(r.length-1)/2;
+      const line=r.slice(0,n).map(([x,z],i)=>new THREE.Vector2((x+r[2*n-1-i][0])/2,(z+r[2*n-1-i][1])/2));
+      const {position,uv}=geometry.attributes;
+      const point=new THREE.Vector2();
+      const segments=line.slice(1).map((b,i)=>{
+        const a=line[i],d=b.clone().sub(a),length=d.length();
+        return {a,length,d:d.normalize()};
+      });
+      for(let i=0;i<position.count;i++){
+        let best=Infinity,offset=0;
+        for(const {a,length,d} of segments){
+          point.set(position.getX(i)-a.x,position.getZ(i)-a.y);
+          const u=THREE.MathUtils.clamp(point.dot(d),0,length);
+          const gap=point.addScaledVector(d,-u).lengthSq();
+          if(gap<best){best=gap;uv.setXY(i,.5+d.cross(point)/2.4,(offset+u)/3.3)}
+          offset+=length;
+        }
+      }
+    }
     // Keep the original width while matching pavement and height at road junctions.
     const roadPaving=style===GROUND_STYLES.road;
     const material = roadPaving ? roadMaterial : new THREE.MeshLambertMaterial(map ? {map} : {color:style.color});
@@ -334,6 +355,35 @@ export function getBaseRing(geojson) {
   return base?.geometry?.coordinates?.[0] ?? [];
 }
 
+// Two stone flights above the intermediate landing. Sample the high edge
+// of each tread so that the hillside cannot break through the walking line.
+function hillFlights(batch){
+  const [,a,b]=climb;
+  const len=Math.hypot(b.x-a.x,b.z-a.z),dx=(b.x-a.x)/len,dz=(b.z-a.z)/len;
+  const yaw=Math.atan2(dx,dz),half=2.28,run=.45;
+  const flights=[[8,32],[44,46]].map(([start,count])=>{
+    const heights=[];
+    for(let i=0;i<count;i++){
+      const d=start+(i+.5)*run,x=a.x+dx*d,z=a.z+dz*d;
+      const y=.32+Math.max(...[-half,0,half].map(w=>terraceHeight(x+dx*run/2+w*dz,z+dz*run/2-w*dx)));
+      heights.push(y);
+      batch.box(x,y-.18,z,half*2,.36,run+.001,'#c9c3b4',yaw);
+      batch.box(x-dx*.19,y+.004,z-dz*.19,half*2,.01,.065,'#f7f1df',yaw);
+    }
+    return {start,heights};
+  });
+  return (x,z)=>{
+    const u=x-a.x,v=z-a.z;
+    if(Math.abs(u*dz-v*dx)>half)return null;
+    const d=u*dx+v*dz;
+    for(const f of flights){
+      const y=f.heights[Math.floor((d-f.start)/run)];
+      if(y!=null)return y;
+    }
+    return null;
+  };
+}
+
 export function buildCampus(geojson, terrain, { editable=false }={}) {
   const group = new THREE.Group();
   group.name = 'campus';
@@ -357,6 +407,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     }
   }
 
+  const hillFloor=groundFeatures.some(f=>f.properties.id==='survey-hill-path') ? hillFlights(batch) : null;
   const wisdom=groundFeatures.some(f=>f.properties.id==='ground-64');
   const granite=wisdom?plazaStone():null;
   if(wisdom)buildWisdomPlaza(group,batch,obstacles,granite);
@@ -432,6 +483,8 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   const entry=groundFeatures.find(f=>f.properties.id==='survey-entry');
   const squareRings=entry?.geometry.coordinates.map(ringToLocal);
   function floorAt(x,z,feet) {
+    const stair=hillFloor?.(x,z);
+    if(stair!=null)return stair;
     const plaza=wisdom?plazaFloor(x,z):null;
     if(plaza!=null)return plaza;
     const rear=rearFloor(x,z);

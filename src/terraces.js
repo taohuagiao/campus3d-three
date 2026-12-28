@@ -115,5 +115,32 @@ export function terraceHeight(x,z) {
     h=mix(h,Math.max(h,raised),smoothstep(630,692,v)*(1-smoothstep(1112,1150,u)));
     h*=1-band(1088,1090,1120,1145,u)*band(735.5,736,779,785,v);
   }
-  return plazaGrade(x,z,h);
+  h=plazaGrade(x,z,h);
+  // Ease the two trail exits into the power lane without changing its crown.
+  if(u>1120 && u<1160.5 && v>420 && v<532){
+    const approach=band(1120,1137,1159,1160.5,u);
+    const fork=band(420,429,470,492,v);
+    const rampToLane=mix(5.3+3.9*ramp(439,479,v),laneGrade,ramp(1137,1159,u));
+    h=mix(h,rampToLane,approach*fork);
+    const northExit=band(1140,1150,1159,1160.5,u)*band(515,523,528,532,v);
+    h=mix(h,mix(11.6,laneGrade,ramp(1150,1159,u)),northExit);
+  }
+  // Keep the wall-side footpath on the hill, outside the sunken plaza.
+  if(u>880 && u<920 && v>402 && v<465){
+    const mask=band(889,901,909,920,u)*band(402,413,446,465,v);
+    h=mix(h,2.1+2.5*ramp(415,452,v),mask);
+  }
+  // Level the cross-section of the two flights, blending into the hill
+  // outside the pavement. The longitudinal grade still follows the survey.
+  if(u>855 && u<975 && v>565 && v<675){
+    const ax=113/sx,az=-96/sz,length=Math.hypot(ax,az);
+    const dx=ax/length,dz=az/length,px=(u-866)/sx,pz=(v-661)/sz;
+    const d=px*dx+pz*dz,side=px*dz-pz*dx;
+    const weight=(band(4,7,23,26,d)+band(40,43,65,68,d))*(1-smoothstep(2.6,6,Math.abs(side)));
+    if(weight>0 && Math.abs(side)>.00001){
+      const center=terraceHeight(x-side*dz,z+side*dx);
+      h=mix(h,center,weight);
+    }
+  }
+  return h;
 }

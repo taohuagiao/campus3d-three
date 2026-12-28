@@ -71,7 +71,7 @@ test('卫星坐标往返、实景锚点与地标模型共用位置',()=>{
   }
   const source=JSON.parse(readFileSync('public/data/campus.geojson'));
   assert.deepEqual(geo,registerCampus(source));
-  assert.equal(geo.features.filter(f=>f.properties.kind==='ground').length,172);
+  assert.equal(geo.features.filter(f=>f.properties.kind==='ground').length,179);
   assert.equal(new Set(geo.features.map(f=>f.properties.id)).size,geo.features.length);
 });
 
@@ -107,7 +107,7 @@ test('校道、步道和山径位于校界内，不穿楼、不入水',()=>{
   assert.deepEqual(conflicts,[]);
 });
 
-test('从北门可沿铺装路网到达除独立山脚步道外的全部路段',()=>{
+test('从北门可沿铺装路网到达全部路段，包括山脚花园步道',()=>{
   const pending=new Set([...routes,...polygons.filter(p=>['plaza','apron'].includes(p.groundType)||p.id==='survey-power-steps')]);
   const start=routes.find(p=>p.id==='ground-2');
   const queue=[start];
@@ -118,7 +118,33 @@ test('从北门可沿铺装路网到达除独立山脚步道外的全部路段',
       queue.push(q);
     }
   }
-  assert.deepEqual([...pending].map(p=>p.id),['survey-lower']);
+  assert.deepEqual([...pending].map(p=>p.id),[]);
+});
+
+test('山腰红砖路接四教，绕开智慧广场，三角岔口和山脚支路连通',()=>{
+  const link=(a,b)=>intersects(...[a,b].map(id=>polygons.find(p=>p.id===id)));
+  for(const id of ['ground-60','ground-61','ground-62','ground-63','ground-64','survey-lower'])
+    assert.ok(!link('survey-ridge',id),id);
+  for(const id of ['teach','summit','summit-fork','meadow','power-stone','power-ridge'])
+    assert.ok(link('survey-ridge','survey-'+id),id);
+  assert.ok(link('survey-summit','survey-summit-fork'));
+  assert.ok(link('survey-summit-library','ground-70'));
+  for(const id of ['lower-fork','lower-link','class-link'])assert.ok(link('survey-lower','survey-'+id),id);
+});
+
+test('山路中心线沿途可通行，亭基除外',()=>{
+  for(const p of routes.filter(p=>p.id.startsWith('survey-') && p.groundType==='slope' && !/circle|pad/.test(p.id))){
+    const [r]=p.rings,n=(r.length-1)/2;
+    const mid=r.slice(0,n).map(([x,z],i)=>new THREE.Vector2((x+r[2*n-1-i][0])/2,(z+r[2*n-1-i][1])/2));
+    for(let i=1;i<n;i++){
+      const a=mid[i-1],b=mid[i],steps=Math.ceil(a.distanceTo(b)/.25);
+      for(let j=0;j<=steps;j++){
+        const {x,y:z}=a.clone().lerp(b,j/steps);
+        if(Math.hypot(x-pavilion.x,z-pavilion.z)<6.2)continue;
+        assert.ok(!collides(campus.obstacles,x,z,.75),`${p.id} ${x},${z}`);
+      }
+    }
+  }
 });
 
 test('实景图中的场景编号与南校区全景索引相符',async t=>{
@@ -691,7 +717,7 @@ test('广场南端以宣传牌和花池收口，山脚步道不再接入，二�
   const plaza=polygons.find(p=>p.id==='survey-entry');
   const trail=routes.find(p=>p.id==='survey-lower');
   assert.ok(!intersects(plaza,trail));
-  assert.ok(Math.min(...trail.rings[0].map(p=>p[1]))>local(1117,435).z);
+  assert.ok(Math.min(...trail.rings[0].map(p=>p[1]))>local(1117,424).z);
   for(let u=1109;u<=1125;u+=.5){
     const p=local(u,417);
     assert.ok(collides(campus.obstacles,p.x,p.z,.15));

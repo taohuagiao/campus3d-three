@@ -95,6 +95,18 @@ export function surfaces() {
       courtBlue: [320,520,ctx=>court(ctx,true)],
       field: [512,1024,field],
       track: [1024,1792,stadium],
+      trailBrick: [256,256,ctx=>{
+        ctx.fillStyle='#916253';ctx.fillRect(0,0,256,256);
+        for(let j=0;j<16;j++)for(let i=-1;i<8;i++){
+          ctx.fillStyle=['#cd8874','#c78370','#d48d74'][(i+2*j+3)%3];
+          ctx.fillRect(i*32+(j%2)*16,16*j,31,15);
+        }
+      }],
+      steppingStone: [256,256,ctx=>{
+        ctx.fillStyle='#858968';ctx.fillRect(0,0,256,256);
+        ctx.fillStyle='#d8cfb6';
+        for(let i=0;i<6;i++)ctx.fillRect(2,256*i/6+3,252,36);
+      }],
       clay: [256,256,ctx=>{
         ctx.fillStyle='#cca892';
         ctx.fillRect(0,0,256,256);
@@ -157,7 +169,9 @@ export function surfaces() {
     const repeat = type==='courtBlue' ? Math.max(1,Math.round((maxX-minX)/19)) : 1;
     for (let i=0; i<uv.count; i++) {
       const x = position.getX(i), z = position.getZ(i);
-      if(type==='clay'||type==='concrete')uv.setXY(i,x/3.4,z/3.4);
+      if(type==='trailBrick') uv.setXY(i,x/2.4,z/2.4);
+      else if(type==='steppingStone') uv.setXY(i,x/2,z/3.3);
+      else if(type==='clay'||type==='concrete')uv.setXY(i,x/3.4,z/3.4);
       else if(type==='sidewalk') uv.setXY(i,x/5,(z-minZ)/(maxZ-minZ));
       else if(type==='square') uv.setXY(i,(x-bounds.cx)/2.75+.5,(z-bounds.cz)/2.75+.5);
       else if (type==='plaza') uv.setXY(i,(x+z)/8,(x-z)/8);
@@ -330,6 +344,19 @@ export function landscape(geo, terrain, group, batch, obstacles) {
     const woods=Math.hypot(x+56,z+97)<84 || (x>195 && z< -128);
     if (woods || rng()<0.63) tree(x,z,0.66+rng()*0.88);
     else if (rng()<0.44) site.crown(x,0.73,z,3.4,2,3.4,'#9db94e');
+  }
+  // Independent seed keeps planting outside the hill stable.
+  const plants=randomSource(979565),grove=[];
+  for(let i=0;i<550;i++){
+    const u=728+plants()*418,v=430+plants()*265;
+    const {x,z}=local(u,v);
+    if((u<892 && v<545) || Math.hypot(u-979,v-565)<22 || !vacant(x,z,3.4))continue;
+    if(grove.some(([a,b])=>Math.hypot(x-a,z-b)<5))continue;
+    grove.push([x,z]);
+    const y=terrain.heightAtLocal(x,z),h=3.2+plants()*3.1;
+    post(x,y+h/2,z,.32,h,.32,'#785742');
+    crown(x,y+h,z,5.9,h,6.1,palette[Math.floor(plants()*palette.length)],plants()*6);
+    crown(x+1.1,y+.87*h,z-.9,4.3,3.9,4.5,'#548041');
   }
   for(let i=0; i<5200;i++) {
     const x=rng()*1600-800, z=rng()*1340-670;

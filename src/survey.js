@@ -329,7 +329,8 @@ export function registerCampus(source) {
   path('class-two','二教南步道',7,[563,591],[633,591],[633,576]);
   path('class-three','三教南步道',7,[630,645],[630,677]);
   path('class-link','教学楼东侧小径',6,[660,527],[699,527],[707,510],[718,474],[733,457]);
-  path('teach','四教东侧步道',9,[723,645],[750,648],[797,648],[808,652],[814,662],[816,688],[819,700],[827,755],[827,805]);
+  const teachJunction=[723,645];
+  path('teach','四教东侧步道',9,teachJunction,[750,648],[797,648],[808,652],[814,662],[816,688],[819,700],[827,755],[827,805]);
   route(70,10,[511,662],[590,661],[613,666],[656,692],[674,701],[698,707],
     [787,708],[803,706],[819,700],[866,700],[881,703],[906,715],[919,717],[1110,717],[1129,721],[1151,734]);
   ground(70).properties.groundType='slope';
@@ -346,13 +347,25 @@ export function registerCampus(source) {
   path('lake-link','湖畔花园小径',5,[738,769],[763,789],[782,818],[801,832],[821,838]);
   trail('hill-path','好心亭登山道',9,...ascent);
   add('hill-circle','登山道平台','slope',oval(866,661,14));
-  trail('ridge','智慧广场至山腰步道',4,[787,488],[776,511],[748,536],[746,554],
-    [776,548],[830,522],[875,507],[920,493],[956,491],[1000,499],[1042,515],
-    [1080,526],[1112,518],[1132,506],[1166,504]);
-  trail('lower','山脚花园步道',4,[1110,442],[1077,449],[1037,444],[994,449],
-    [952,451],[917,449],[883,458],[859,463],[837,478],[817,509],[789,535]);
-  trail('power-ridge','配电房北侧山径',4,[1132,506],[1139,521],[1166,521]);
-  trail('summit','山腰至好心亭小径',4,[956,491],[950,510],[955,532],[971,549],[979,565]);
+  // Hand-marked oblique aerial, tied to the existing paths at both ends.
+  // The red ridge trail and the lower path behind the wall are separate.
+  const meadow=[886,508],fork=[943,519],power=[1108,521],lowerFork=[1137,439];
+  trail('ridge','四教东侧至山腰红砖路',4,teachJunction,[735,617],[760,586],[793,562],
+    [832,546],[858,537],[875,524],meadow,[902,494],[939,494],[967,495],
+    [1013,506],[1065,518],power);
+  trail('power-ridge','配电房北侧山径',4,power,[1119,525],[1150,526],[1166,526]);
+  trail('power-stone','配电房林间石板岔路',3,power,[1108,507],[1116,498],[1132,490],[1140,474],[1166,467]);
+  trail('summit','山腰至好心亭小径',4,[939,494],fork,[953,541],[969,554],landmarks[5]);
+  trail('summit-fork','好心亭三角岔路',3,[967,495],[956,501],fork);
+  trail('summit-library','好心亭至图书馆后山步道',3,landmarks[5],[969,595],[960,614],
+    [966,642],[962,667],[962,694],[974,708],[975,717]);
+  trail('meadow','草地石板支路',3,meadow,[869,515],[850,523],[847,530],[858,537]);
+  add('meadow-pad','草地小平台','slope',oval(848,527,5,7));
+  trail('lower','山脚花园步道',4,[1166,445],lowerFork,[1110,437],[1095,429],[1071,429],
+    [1038,435],[1012,433],[937,433],[911,438],[895,451],[880,456],[853,460],
+    [831,472],[817,491],[800,519],[762,543],[730,544],[699,527]);
+  trail('lower-fork','山脚球场侧岔口',3,lowerFork,[1150,429],[1166,430]);
+  trail('lower-link','山脚花园西侧岔路',3,[895,451],[901,436],[906,422],[917,400]);
 
   shape(66,[[817,779],[844,779],[844,803],[887,803],[887,816],[1090,816],
     [1090,779],[1116,779],[1116,851],[1091,866],[890,866],[872,857],[817,845]]);
@@ -392,6 +405,13 @@ export function registerCampus(source) {
   // Paths keep their pedestrian widths. Pave the links off the power lane
   // with the same surface as the lane, including its downhill branch.
   const paved=new Set(['ground-73','ground-74','survey-court-rim','survey-power','survey-power-ridge','survey-court-gate1']);
-  for(const f of geo.features)if(paved.has(f.properties.id))f.properties.paving='road';
+  const brick=new Set(['survey-ridge','survey-lower','survey-summit','survey-summit-fork','survey-summit-library']);
+  const slabs=new Set(['survey-power-stone','survey-meadow','survey-lower-fork','survey-lower-link']);
+  for(const {properties:p} of geo.features){
+    if(paved.has(p.id))p.paving='road';
+    if(brick.has(p.id))p.trailFinish='trailBrick';
+    if(slabs.has(p.id))p.trailFinish='steppingStone';
+    if(p.id==='survey-meadow-pad'||p.id==='survey-hill-circle')p.trailFinish='concrete';
+  }
   return geo;
 }
