@@ -29,7 +29,7 @@ npm run dev
 - `npm run build`：生成可部署的静态网站 `dist/`。
 - `npm run offline`：构建网站并生成单文件离线版 `exports/MMPT.html`。仓库不包含构建产物。
 
-[模型导出指南](docs/EXPORT.md) · [版本记录](docs/VERSIONS.md)
+[模型导出指南](docs/EXPORT.md)
 
 ## 数据与许可
 
