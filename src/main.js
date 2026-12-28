@@ -101,8 +101,9 @@ function setupScene(geojson, terrain) {
   const controls = new TourControls(camera, renderer.domElement, {
     terrain,
     obstacles: campus.obstacles,
+    interactiveMeshes: campus.interactiveMeshes,
     floorAt: campus.floorAt,
-    baseRingLocal: ringToLocal(baseRing),
+    baseRingLocal,
     onModeChange: handleModeChange,
   });
 
@@ -122,6 +123,9 @@ function setupScene(geojson, terrain) {
     camera.userData.overviewFov = overviewFov;
     camera.fov = controls.mode==='overview' ? overviewFov : Math.max(62,overviewFov);
     camera.updateProjectionMatrix();
+    controls.resizeOverview();
+    scene.fog.near = Math.max(850, controls.orbit.maxDistance - 250);
+    scene.fog.far = controls.orbit.maxDistance + 650;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
     renderer.setSize(window.innerWidth, window.innerHeight);
   };
@@ -213,7 +217,8 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
     advance((i+1)%tour.length);
   };
   document.addEventListener('pointerdown',e=>{if(!autoplay.contains(e.target))stopTour()});
-  document.addEventListener('wheel',stopTour,{passive:true});
+  document.addEventListener('wheel',stopTour,{capture:true,passive:true});
+  document.addEventListener('keydown',e=>{if(controls.keys.has(e.code))stopTour()});
   function togglePanel(open) {
     panel.hidden=!open;
     $('#panel-toggle').setAttribute('aria-expanded',String(open));
@@ -276,12 +281,7 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
     controls._flyTo(offset.add(target),target,0.6);
   };
   for (const [selector,factor] of [['#zoom-in',0.7],['#zoom-out',1.43]]){
-    $(selector).onclick=()=>{
-      const target=controls.orbit.target;
-      const v=camera.position.clone().sub(target);
-      v.setLength(THREE.MathUtils.clamp(v.length()*factor,7,2100));
-      controls._flyTo(v.add(target),target,0.28);
-    };
+    $(selector).onclick=()=>controls.zoomBy(factor);
   }
   $('#photo').onclick=()=>{
     renderer.render(scene,activeLens());
@@ -454,6 +454,7 @@ function canvasPointerEvents(controls, onDown, onUp) {
   const canvas = $('#scene');
   let start = null;
   canvas.addEventListener('pointerdown', (event) => {
+    if (start || event.isPrimary === false) {start=null;return}
     if (controls.mode !== 'overview' || event.button !== 0) return;
     start = { x: event.clientX, y: event.clientY };
     onDown(start);

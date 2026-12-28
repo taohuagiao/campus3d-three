@@ -1,3 +1,4 @@
+import { CampusBounds } from './camera-bounds.js';
 import { libraryBlocked, libraryCeiling } from './library-entry.js';
 import { gate } from './survey.js';
 import * as THREE from 'three';
@@ -21,13 +22,15 @@ function easeInOutCubic(t) {
 }
 
 export class TourControls {
-  constructor(camera, domElement, { terrain, floorAt, obstacles, baseRingLocal, onModeChange }) {
+  constructor(camera, domElement, { terrain, floorAt, obstacles, interactiveMeshes = [], baseRingLocal, onModeChange }) {
     this.camera = camera;
     this.domElement = domElement;
     this.terrain = terrain;
     this.floorAt = floorAt;
     this.obstacles = obstacles;
+    this.bounds = new CampusBounds(baseRingLocal, terrain, interactiveMeshes);
     this.baseRingLocal = baseRingLocal;
+    this.zoom = null;
     this.onModeChange = onModeChange || (() => {});
     this.mode = 'overview';
     this.keys = new Set();
@@ -51,10 +54,17 @@ export class TourControls {
     this.orbit = new OrbitControls(camera, domElement);
     this.orbit.enableDamping = true;
     this.orbit.dampingFactor = 0.075;
-    this.orbit.minDistance = 7;
-    this.orbit.maxDistance = 2100;
-    this.orbit.minPolarAngle = 0.16;
-    this.orbit.maxPolarAngle = Math.PI * 0.498;
+    this.orbit.mouseButtons.LEFT = THREE.MOUSE.PAN;
+    this.orbit.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
+    this.orbit.touches.ONE = THREE.TOUCH.PAN;
+    this.orbit.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
+    this.orbit.screenSpacePanning = false;
+    this.orbit.rotateSpeed = .65;
+    this.orbit.minDistance = 10;
+    this.orbit.minPolarAngle = THREE.MathUtils.degToRad(5);
+    this.manualLimit = THREE.MathUtils.degToRad(75);
+    this.orbit.maxPolarAngle = this.manualLimit;
+    this.resizeOverview();
     this.orbit.target.copy(this.overviewState.target);
     camera.position.copy(this.overviewState.position);
     this.orbit.update();
@@ -63,7 +73,102 @@ export class TourControls {
     this._bindEvents();
   }
 
+  resizeOverview() {
+    // Fit the campus outline in both axes, including perspective foreshortening.
+    const { position, target } = this.home;
+    const back = position.clone().sub(target).normalize();
+    const right = new THREE.Vector3().crossVectors(this.camera.up, back).normalize();
+    const up = new THREE.Vector3().crossVectors(back, right);
+    const h = Math.tan(THREE.MathUtils.degToRad(this.camera.userData.overviewFov ?? this.camera.fov) / 2);
+    let distance = Math.hypot(236, 600, 732);
+    for (const [x,z] of this.baseRingLocal ?? []) {
+      const p = new THREE.Vector3(x, 0, z).sub(target);
+      const span = Math.max(Math.abs(p.dot(right)) / this.camera.aspect, Math.abs(p.dot(up)));
+      distance = Math.max(distance, p.dot(back) + span * 1.08 / h);
+    }
+    const atHome = this.overviewState?.position.distanceTo(position) < .01;
+    const viewingHome = this.camera.position.distanceTo(position) < .01;
+    position.copy(target).addScaledVector(back, distance);
+    if (atHome) this.overviewState.position.copy(position);
+    if (viewingHome && this.mode === 'overview') this.camera.position.copy(position);
+    this.orbit.maxDistance = Math.max(1100, distance * 1.08);
+  }
+
+  _takeControl() {
+    this.flight = null;
+    this.orbit.enabled = true;
+    // Authored near-horizontal views (e.g. the gate) can rotate back up, not further down.
+    const offset = this.camera.position.clone().sub(this.orbit.target);
+    this.orbit.maxPolarAngle = Math.max(this.manualLimit, new THREE.Spherical().setFromVector3(offset).phi);
+  }
+
+  _anchorAt(event) {
+    const rect = this.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(2*(event.clientX-rect.left)/rect.width-1, 1-2*(event.clientY-rect.top)/rect.height);
+    const caster = new THREE.Raycaster();
+    this.camera.updateMatrixWorld();
+    caster.setFromCamera(ndc, this.camera);
+    const plane = new THREE.Plane(new THREE.Vector3(0,1,0), -this.orbit.target.y);
+    const point = caster.ray.intersectPlane(plane, new THREE.Vector3());
+    // A sky click or grazing ray must not throw the camera across campus.
+    return point && point.distanceTo(this.orbit.target) < this.orbit.getDistance()*2 ? point : this.orbit.target.clone();
+  }
+
+  zoomBy(factor, event) {
+    if (this.mode !== 'overview') return;
+    this._takeControl();
+    const distance = (this.zoom?.distance ?? this.orbit.getDistance()) * factor;
+    this.zoom = {
+      distance: clamp(distance, this.orbit.minDistance, this.orbit.maxDistance),
+      anchor: event ? this._anchorAt(event) : this.orbit.target.clone(),
+    };
+  }
+
+  _navigate(dt) {
+    const {orbit, camera, keys} = this;
+    const x = Number(keys.has('KeyD')) - Number(keys.has('KeyA'));
+    const z = Number(keys.has('KeyS')) - Number(keys.has('KeyW'));
+    if (x || z) {
+      const delta = new THREE.Vector3(x,0,z).normalize().applyAxisAngle(camera.up, orbit.getAzimuthalAngle());
+      delta.multiplyScalar(dt * orbit.getDistance() * .52);
+      camera.position.add(delta);
+      orbit.target.add(delta);
+    }
+    if (this.zoom) {
+      const {distance,anchor} = this.zoom;
+      const current = orbit.getDistance();
+      const done = Math.abs(current-distance) < .01;
+      const k = (1-distance/current) * (done ? 1 : 1-Math.exp(-19*dt));
+      camera.position.lerp(anchor,k);
+      orbit.target.lerp(anchor,k);
+      if (done) this.zoom = null;
+    }
+    orbit.dampingFactor = 1-Math.exp(-7*dt);
+    orbit.update();
+    orbit.maxPolarAngle = Math.max(this.manualLimit, Math.min(orbit.maxPolarAngle, orbit.getPolarAngle()));
+    this._clampOverview();
+  }
+
   _bindEvents() {
+    this.domElement.addEventListener('pointerdown', () => {
+      if (this.mode !== 'overview') return;
+      this.zoom = null;
+      this._takeControl();
+    }, true);
+    this.domElement.addEventListener('wheel', event => {
+      if (this.mode !== 'overview') return;
+      event.preventDefault();
+      event.stopImmediatePropagation(); // replace OrbitControls' instantaneous wheel zoom
+      const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? 800 : 1;
+      this.zoomBy(Math.exp(clamp(event.deltaY * unit * .0018, -.6, .6)), event);
+    }, {capture:true, passive:false});
+    this.domElement.addEventListener('dblclick', event => {
+      if (this.mode !== 'overview' || event.button !== 0) return;
+      const target = this._anchorAt(event);
+      const offset = this.camera.position.clone().sub(this.orbit.target);
+      offset.setLength(Math.max(this.orbit.minDistance, offset.length()*.55));
+      this._flyTo(offset.add(target), target, .4);
+    });
     this._onKeyDown = (event) => {
       const target = event.target;
       if (target?.closest?.('dialog[open]')) return;
@@ -89,7 +194,12 @@ export class TourControls {
         return;
       }
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyE', 'KeyQ', 'Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'].includes(event.code)) {
-        if (this.mode !== 'overview') event.preventDefault();
+        if (this.mode === 'overview') {
+          if (!['KeyW','KeyA','KeyS','KeyD'].includes(event.code)) return;
+          this._takeControl();
+          this.zoom = null;
+        }
+        event.preventDefault();
         this.keys.add(event.code);
       }
     };
@@ -146,6 +256,7 @@ export class TourControls {
   }
 
   _clampOverview() {
+    this.bounds.overview(this.camera.position,this.orbit.target);
     const target = this.orbit.target;
     const minTargetY = Math.max(0, this.terrain.heightAtLocal(target.x, target.z));
     if (target.y < minTargetY) target.y = minTargetY;
@@ -183,6 +294,7 @@ export class TourControls {
     }
 
     this.mode = mode;
+    this.zoom = null;
     this.keys.clear();
     this.flight = null;
     this.lookPointerId = null;
@@ -200,13 +312,14 @@ export class TourControls {
     } else {
       this.orbit.enabled = false;
       if (mode === 'walk') {
-        if (previous === 'overview' || collides(this.obstacles,this.camera.position.x,this.camera.position.z)) {
+        if (previous === 'overview' || !this.bounds.walkable(this.camera.position.x,this.camera.position.z) || collides(this.obstacles,this.camera.position.x,this.camera.position.z)) {
           this.walkTo();
         } else {
           this._anglesFromCamera();
           this.camera.position.y = this.groundHeightAt(this.camera.position.x,this.camera.position.z) + EYE_HEIGHT;
         }
       } else if (mode === 'fly') {
+        this.bounds.fly(this.camera.position);
         this._anglesFromCamera();
       }
       this._syncCameraFromAngles();
@@ -248,11 +361,20 @@ export class TourControls {
   }
 
   _flyTo(destination, target, duration = 0.8) {
+    this.zoom = null;
+    const fromPosition = this.camera.position.clone();
+    const fromTarget = this.orbit.target.clone();
+    const toPosition = destination.clone();
+    const toTarget = target.clone();
+    // Drain pending damping without carrying the old drag into the destination.
+    this.orbit.enableDamping = false;
+    this.orbit.update();
+    this.orbit.enableDamping = true;
+    this.camera.position.copy(fromPosition);
+    this.orbit.target.copy(fromTarget);
+    this.camera.lookAt(fromTarget);
     this.flight = {
-      fromPosition: this.camera.position.clone(),
-      fromTarget: this.orbit.target.clone(),
-      toPosition: destination.clone(),
-      toTarget: target.clone(),
+      fromPosition, fromTarget, toPosition, toTarget,
       elapsed: 0,
       duration,
     };
@@ -272,14 +394,12 @@ export class TourControls {
         this._clampOverview();
         this.camera.lookAt(this.orbit.target);
         if (t >= 1) {
-          this.flight = null;
-          this.orbit.enabled = true;
+          this._takeControl();
           this.orbit.update();
           this._clampOverview();
         }
       } else {
-        this.orbit.update();
-        this._clampOverview();
+        this._navigate(dt);
       }
       return;
     }
@@ -313,7 +433,7 @@ export class TourControls {
       const nextX = currentX + dx;
       const nextZ = currentZ + dz;
       const feet=this.camera.position.y-EYE_HEIGHT-this.jumpOffset;
-      const clear=(x,z)=>!libraryBlocked(x,z,feet) && !collides(this.obstacles,x,z,.75);
+      const clear=(x,z)=>this.bounds.walkable(x,z) && !libraryBlocked(x,z,feet) && !collides(this.obstacles,x,z,.75);
       if (clear(nextX,nextZ)) {
         this.camera.position.x = nextX;
         this.camera.position.z = nextZ;
@@ -355,6 +475,7 @@ export class TourControls {
         (keys.has('KeyE') || keys.has('Space') ? 1 : 0) -
         (keys.has('KeyQ') ? 1 : 0);
       this.camera.position.y += vertical * speed * 0.85;
+      this.bounds.fly(this.camera.position);
       const minY = this.groundHeightAt(this.camera.position.x, this.camera.position.z) + 1.6;
       if (this.camera.position.y < minY) this.camera.position.y = minY;
       this._syncCameraFromAngles();

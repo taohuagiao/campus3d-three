@@ -1,0 +1,82 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import { TourControls } from '../src/controls.js';
+
+function fixture(t,baseRingLocal,interactiveMeshes) {
+  const events = new EventTarget();
+  globalThis.document = globalThis.window = events;
+  const canvas = Object.assign(new EventTarget(), {
+    style: {}, getRootNode: () => events,
+    getBoundingClientRect: () => ({left:0,top:0,width:1200,height:800}),
+  });
+  const camera = new THREE.PerspectiveCamera(40,1.5,.12,14000);
+  const control = new TourControls(camera,canvas,{
+    terrain:{heightAtLocal:()=>0},floorAt:()=>0,obstacles:[],baseRingLocal,interactiveMeshes,
+  });
+  t.after(()=>{
+    control.orbit.dispose();
+    delete globalThis.document;
+    delete globalThis.window;
+  });
+  return control;
+}
+
+test('地图平移和旋转手势、指向缩放保持锚点、滚轮接管定位', t=>{
+  const c = fixture(t);
+  assert.equal(c.orbit.mouseButtons.LEFT, THREE.MOUSE.PAN);
+  assert.equal(c.orbit.mouseButtons.RIGHT, THREE.MOUSE.ROTATE);
+  assert.equal(c.orbit.touches.ONE, THREE.TOUCH.PAN);
+  assert.equal(c.orbit.touches.TWO, THREE.TOUCH.DOLLY_ROTATE);
+  const event = {clientX:810,clientY:446};
+  const anchor = c._anchorAt(event);
+  const distance = c.orbit.getDistance();
+  c.focusHome();
+  c.zoomBy(.5,event);
+  assert.ok(!c.flight && c.orbit.enabled);
+  c.update(1/60);
+  assert.ok(c.orbit.getDistance() < distance && c.orbit.getDistance() > distance*.5);
+  for(let i=0;i<60;i++) c.update(1/60);
+  assert.ok(Math.abs(c.orbit.getDistance()-distance*.5)<.001);
+  assert.ok(c._anchorAt(event).distanceTo(anchor)<.001);
+});
+
+test('双击定位、键盘平移和按钮限距', t=>{
+  const c = fixture(t);
+  c.domElement.dispatchEvent(Object.assign(new Event('dblclick'),{button:0,clientX:700,clientY:450}));
+  assert.ok(c.flight);
+  for(let i=0;i<30;i++) c.update(1/60);
+  const initial = c.orbit.target.clone();
+  c.keys.add('KeyW');
+  c.update(1/60);
+  assert.ok(c.orbit.target.distanceTo(initial)>1);
+  c.zoomBy(.001);
+  assert.equal(c.zoom.distance,10);
+  c.zoomBy(1000);
+  assert.equal(c.zoom.distance,c.orbit.maxDistance);
+});
+
+test('极窄竖屏调整默认镜头，校园四角完整可见', t=>{
+  const ring = [[-450,-300],[420,-300],[420,300],[-450,300]];
+  const c = fixture(t,ring);
+  c.camera.aspect = .42;
+  c.camera.fov = 72;
+  c.camera.updateProjectionMatrix();
+  c.resizeOverview();
+  c.update(1/60);
+  c.camera.updateMatrixWorld();
+  for (const [x,z] of ring) {
+    const p = new THREE.Vector3(x,0,z).project(c.camera);
+    assert.ok(Math.max(Math.abs(p.x),Math.abs(p.y))<1);
+  }
+});
+
+test('相机遮挡检测使用建筑网格而非步行碰撞轮廓', t=>{
+  const building = new THREE.Mesh(new THREE.BoxGeometry(4,4,4));
+  building.position.set(0,0,20);
+  const c = fixture(t,undefined,[building]);
+  const eye = new THREE.Vector3(0,0,40);
+  c.bounds.overview(eye,new THREE.Vector3());
+  assert.ok(eye.z < 18 && eye.z >= 10);
+  assert.deepEqual(c.obstacles,[]);
+});
