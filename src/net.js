@@ -1,7 +1,11 @@
 import * as THREE from 'three';
+import { loadFrog, loadPink } from './baby.js';
+import { loadCompanion, companions } from './companions.js';
+import { buildMilkDragon } from './milk-dragon.js';
+import { buildTomori } from './tomori.js';
 
-// Lightweight multiplayer presence: send local walker state, render other
-// players as simple colored figures with name tags. No external assets.
+// Multiplayer presence: send local walker state, render other players with
+// their real character models and play their laugh/stance sounds.
 
 const SEND_INTERVAL_MS = 100;
 const INTERP_RATE = 12;
@@ -53,27 +57,78 @@ function makeTag(name, color) {
   return sprite;
 }
 
-function makeFigure(avatar) {
+function makePlaceholder(avatar) {
   const color = AVATAR_COLORS[avatar] ?? AVATAR_COLORS.dragon;
   const root = new THREE.Group();
   const body = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.28, 0.62, 4, 10),
-    new THREE.MeshStandardMaterial({ color, roughness: 0.75 }),
+    new THREE.MeshStandardMaterial({ color, roughness: 0.75, transparent: true, opacity: 0.85 }),
   );
   body.position.y = 0.62;
   body.castShadow = true;
-  const head = new THREE.Mesh(
-    new THREE.SphereGeometry(0.2, 12, 10),
-    new THREE.MeshStandardMaterial({ color, roughness: 0.7 }),
-  );
-  head.position.y = 1.22;
-  const nose = new THREE.Mesh(
-    new THREE.BoxGeometry(0.1, 0.08, 0.18),
-    new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 }),
-  );
-  nose.position.set(0, 1.22, -0.2);
-  root.add(body, head, nose);
-  return { root, body, head, nose, color };
+  root.add(body);
+  return root;
+}
+
+// Build a fresh model instance for a remote player. GLB files are cached by
+// the browser; each player gets its own skeleton and animation closures.
+async function createAvatarModel(id) {
+  if (id === 'dragon' || id === 'goofy') {
+    const dragon = buildMilkDragon();
+    return {
+      root: dragon.root,
+      height: 1.55,
+      play(time, anim, stride) {
+        const laugh = anim === 'laugh';
+        const motion = anim === 'walk' || anim === 'run' ? { pace: 1, run: anim === 'run' ? 1 : 0 } : {};
+        dragon.pose(time, stride, motion, 0, laugh, laugh ? 1 : 0);
+      },
+    };
+  }
+  if (id === 'tomori') {
+    const tomori = buildTomori();
+    return {
+      root: tomori.root,
+      height: 1.5,
+      play(time, anim, stride) {
+        const motion = anim === 'walk' || anim === 'run' ? { pace: 1, run: anim === 'run' ? 1 : 0 } : {};
+        tomori.pose(time, stride, motion, 0, anim === 'laugh' ? 1 : 0);
+      },
+    };
+  }
+  if (id === 'frog' || id === 'pink') {
+    const model = id === 'frog' ? await loadFrog() : await loadPink();
+    return {
+      root: model.root,
+      height: id === 'frog' ? 1.3 : 1.34,
+      play(time, anim, stride, seconds) {
+        const motion = anim === 'walk' || anim === 'run' ? { pace: 1, run: anim === 'run' ? 1 : 0 } : {};
+        const amount = anim === 'laugh' ? 1 : 0;
+        model.walk(time, stride, motion, 0, amount, seconds);
+      },
+    };
+  }
+  if (Object.hasOwn(companions, id)) {
+    const model = await loadCompanion(id);
+    return {
+      root: model.root,
+      height: companions[id].height ?? 1.2,
+      play(time, anim, stride, seconds) {
+        const motion = anim === 'walk' || anim === 'run' ? { pace: 1, run: anim === 'run' ? 1 : 0 } : {};
+        const amount = anim === 'laugh' ? 1 : 0;
+        model.walk(time, stride, motion, 0, amount, seconds);
+      },
+    };
+  }
+  return null;
+}
+
+function soundFor(avatar, anim) {
+  if (anim === 'laugh') {
+    return avatar === 'dragon' || avatar === 'goofy' ? './audio/dragon-call.mp3' : './audio/laugh.mp3';
+  }
+  if (anim === 'clip') return './audio/stance.mp3';
+  return null;
 }
 
 export function createNet({ scene, controls, walker, camera }) {
@@ -96,25 +151,29 @@ export function createNet({ scene, controls, walker, camera }) {
   let retryTimer = 0;
   let connected = false;
   let lastSend = 0;
-  let localAnim = 'idle';
+  let muted = false;
+  let audioUnlocked = false;
+
+  // Unlock audio on the first user gesture so remote sounds can play.
+  const unlock = () => { audioUnlocked = true; };
+  window.addEventListener('pointerdown', unlock, { once: true });
+  window.addEventListener('keydown', unlock, { once: true });
 
   // Small status pill injected so index.html stays untouched.
   const pill = document.createElement('div');
   pill.id = 'net-pill';
   pill.className = 'glass';
-  pill.style.cssText = 'position:absolute;left:var(--edge);top:86px;z-index:30;padding:6px 12px;font-size:12px;color:#33506e;display:flex;gap:8px;align-items:center;pointer-events:none';
+  pill.style.cssText = ''; // styled in style.css
   const dot = document.createElement('i');
-  dot.style.cssText = 'width:8px;height:8px;border-radius:50%;background:#9aa7b5;display:inline-block';
   const text = document.createElement('span');
-  text.textContent = `联机 · 连接中 · 房间 ${room}`;
   pill.append(dot, text);
   document.querySelector('#app')?.append(pill);
 
   function refreshPill() {
-    dot.style.background = connected ? '#2fbf71' : '#e0674a';
-    text.textContent = connected
-      ? `联机 · 在线 ${players.size + 1} 人 · 房间 ${room}`
-      : `联机 · 重连中 · 房间 ${room}`;
+    dot.className = connected ? 'on' : 'off';
+    const count = players.size + 1;
+    text.textContent = connected ? `联机 · ${count} 人` : '联机 · 重连中';
+    pill.title = `房间 ${room} · 在线 ${count} 人`;
   }
   refreshPill();
 
@@ -125,21 +184,58 @@ export function createNet({ scene, controls, walker, camera }) {
 
   function addPlayer(info) {
     if (!info || info.id === socket?.playerId || players.has(info.id)) return;
-    const figure = makeFigure(info.avatar);
-    const tag = makeTag(info.name, figure.color);
-    tag.position.y = 1.55;
-    figure.root.add(tag);
-    figure.root.position.set(info.x ?? 0, info.y ?? 0, info.z ?? 0);
-    figure.root.rotation.y = info.ry ?? 0;
-    figure.target = new THREE.Vector3(info.x ?? 0, info.y ?? 0, info.z ?? 0);
-    figure.targetRy = info.ry ?? 0;
-    figure.lastSeen = performance.now();
-    figure.tag = tag;
-    figure.avatar = info.avatar;
-    figure.name = info.name;
+    const avatar = info.avatar || 'dragon';
+    const color = AVATAR_COLORS[avatar] ?? AVATAR_COLORS.dragon;
+    const figure = {
+      id: info.id,
+      name: info.name || '游客',
+      avatar,
+      color,
+      root: new THREE.Group(),
+      tag: makeTag(info.name, color),
+      placeholder: makePlaceholder(avatar),
+      model: null,
+      loading: false,
+      target: new THREE.Vector3(info.x ?? 0, info.y ?? 0, info.z ?? 0),
+      targetRy: info.ry ?? 0,
+      anim: info.anim || 'idle',
+      lastSeen: performance.now(),
+      time: 0,
+      stride: 0,
+      sound: null,
+      soundSrc: null,
+    };
+    figure.tag.position.y = 1.55;
+    figure.root.add(figure.placeholder, figure.tag);
+    figure.root.position.copy(figure.target);
+    figure.root.rotation.y = figure.targetRy;
     remoteGroup.add(figure.root);
     players.set(info.id, figure);
     refreshPill();
+    loadFigureModel(figure);
+  }
+
+  async function loadFigureModel(figure) {
+    if (figure.loading || figure.model) return;
+    figure.loading = true;
+    try {
+      const model = await createAvatarModel(figure.avatar);
+      if (!model || !players.has(figure.id)) return;
+      figure.model = model;
+      figure.root.remove(figure.placeholder);
+      figure.placeholder.traverse((node) => {
+        node.geometry?.dispose?.();
+        node.material?.dispose?.();
+      });
+      figure.root.add(model.root);
+      figure.tag.position.y = (model.height || 1.5) + 0.25;
+      figure.tag.scale.multiplyScalar(0.8);
+      figure.model.ready = true;
+    } catch (error) {
+      console.warn('[net] model load failed', figure.avatar, error?.message);
+    } finally {
+      figure.loading = false;
+    }
   }
 
   function removePlayer(id) {
@@ -152,28 +248,68 @@ export function createNet({ scene, controls, walker, camera }) {
       node.geometry?.dispose?.();
       node.material?.dispose?.();
     });
+    stopSound(figure);
     players.delete(id);
     refreshPill();
   }
 
   function updateTag(figure, name) {
     const old = figure.tag;
-    figure.root.remove(old);
+    const parent = old.parent;
+    parent?.remove(old);
     old.material.map?.dispose();
     old.material.dispose();
     figure.name = name;
     figure.tag = makeTag(name, figure.color);
-    figure.tag.position.y = 1.55;
-    figure.root.add(figure.tag);
+    figure.tag.position.copy(old.position);
+    figure.tag.scale.copy(old.scale);
+    parent?.add(figure.tag);
   }
 
-  function applyAvatar(figure, avatar) {
+  function switchAvatar(figure, avatar) {
     if (!avatar || avatar === figure.avatar) return;
     figure.avatar = avatar;
-    const color = AVATAR_COLORS[avatar] ?? AVATAR_COLORS.dragon;
-    figure.color = color;
-    figure.body.material.color.setHex(color);
-    figure.head.material.color.setHex(color);
+    figure.color = AVATAR_COLORS[avatar] ?? AVATAR_COLORS.dragon;
+    // Swap model: dispose old, reload new.
+    if (figure.model) {
+      figure.root.remove(figure.model.root);
+      figure.model = null;
+    }
+    figure.placeholder = makePlaceholder(avatar);
+    figure.root.add(figure.placeholder);
+    loadFigureModel(figure);
+  }
+
+  function stopSound(figure) {
+    if (!figure.sound) return;
+    try { figure.sound.pause(); } catch { /* ignore */ }
+    figure.sound = null;
+    figure.soundSrc = null;
+  }
+
+  function updateSound(figure, anim, dt) {
+    const wanted = soundFor(figure.avatar, anim);
+    if (!wanted) {
+      stopSound(figure);
+      return;
+    }
+    if (figure.soundSrc !== wanted) {
+      stopSound(figure);
+      if (!audioUnlocked || muted) return;
+      const audio = new Audio(wanted);
+      audio.loop = true;
+      audio.volume = 0;
+      audio.play().catch(() => {});
+      figure.sound = audio;
+      figure.soundSrc = wanted;
+    }
+    if (figure.sound) {
+      const dist = camera.position.distanceTo(figure.root.position);
+      const vol = muted ? 0 : Math.max(0, Math.min(1, 1 - dist / 45));
+      figure.sound.volume = vol * 0.7;
+      if (vol <= 0.01) figure.sound.pause();
+      else if (figure.sound.paused) figure.sound.play().catch(() => {});
+    }
   }
 
   function onMessage(event) {
@@ -210,7 +346,8 @@ export function createNet({ scene, controls, walker, camera }) {
       figure.target.set(msg.x, msg.y, msg.z);
       figure.targetRy = msg.ry;
       figure.lastSeen = performance.now();
-      applyAvatar(figure, msg.avatar);
+      figure.anim = msg.anim || 'idle';
+      switchAvatar(figure, msg.avatar);
       if (msg.name && msg.name !== figure.name) updateTag(figure, msg.name);
     }
   }
@@ -250,7 +387,8 @@ export function createNet({ scene, controls, walker, camera }) {
     const ry = walker.root.rotation.y;
     const mode = controls.mode;
     let anim = 'idle';
-    if (walker.laughing || walker.inClip) anim = 'laugh';
+    if (walker.inClip) anim = 'clip';
+    else if (walker.laughing) anim = 'laugh';
     else if (mode === 'fly') anim = 'fly';
     else if (mode === 'walk') anim = 'walk';
     return {
@@ -269,9 +407,8 @@ export function createNet({ scene, controls, walker, camera }) {
 
   function update(dt) {
     const now = performance.now();
-    if (controls.mode === 'walk' || controls.mode === 'fly' || controls.mode === 'overview') {
-      sendLocal(now);
-    }
+    muted = !!walker.muted;
+    sendLocal(now);
     const damp = 1 - Math.exp(-dt * INTERP_RATE);
     for (const [id, figure] of players) {
       if (now - figure.lastSeen > STALE_MS) {
@@ -282,6 +419,16 @@ export function createNet({ scene, controls, walker, camera }) {
       const diff = figure.targetRy - figure.root.rotation.y;
       const wrapped = Math.atan2(Math.sin(diff), Math.cos(diff));
       figure.root.rotation.y += wrapped * damp;
+
+      figure.time += dt;
+      if (figure.anim === 'walk' || figure.anim === 'run') {
+        figure.stride += dt * (figure.anim === 'run' ? 1.9 : 1);
+      }
+      if (figure.model?.ready) {
+        const seconds = figure.anim === 'laugh' ? figure.time : 0;
+        figure.model.play(figure.time, figure.anim, figure.stride, seconds);
+      }
+      updateSound(figure, figure.anim, dt);
     }
   }
 
@@ -297,6 +444,7 @@ export function createNet({ scene, controls, walker, camera }) {
       clearTimeout(retryTimer);
       socket?.close();
       pill.remove();
+      for (const id of [...players.keys()]) removePlayer(id);
     },
   };
 }
