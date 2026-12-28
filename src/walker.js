@@ -62,12 +62,14 @@ export function createWalker(controls, frog, audio=laughAudio()){
     const speed=Math.min(1,distance/(dt*3||1));
     const progress=transform.update(dt,laughing,time,stride,speed,controls.jumpOffset,playing?audio.elapsed?.():null);
     syncAudio();
+    // Track travel even in first person. Looking around and transforming
+    // never change the heading left by the last movement frame.
+    if(moving){
+      const diff=Math.atan2(dx,dz)-heading;
+      heading+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-dt*19));
+    }
     root.visible=enabled || laughing || progress>0;
     if(!root.visible)return camera;
-    const turn=THREE.MathUtils.smoothstep(progress,0,.65);
-    const desired=moving?Math.atan2(dx,dz):controls.yaw+Math.PI*(1-turn);
-    const diff=desired-heading;
-    heading+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-dt*19));
     const ground=controls.groundHeightAt(p.x,p.z);
     root.position.set(p.x,ground+controls.jumpOffset,p.z);
     root.rotation.y=heading;
@@ -78,6 +80,7 @@ export function createWalker(controls, frog, audio=laughAudio()){
     const sx=Math.sin(controls.yaw),sz=Math.cos(controls.yaw);
     const range=(3.65-1.47*closeUp)*Math.max(1,Math.min(1.36,.53/camera.aspect));
     let back=range*Math.cos(pitch);
+    const requestedBack=back;
     for(let d=.24;d<back;d+=.22){
       const px=p.x+sx*d,pz=p.z+sz*d;
       if(collides(obstacles,px,pz,.15)||libraryBlocked(px,pz,ground,.15)){
@@ -89,7 +92,7 @@ export function createWalker(controls, frog, audio=laughAudio()){
     target.set(p.x,root.position.y+1.26-closeUp*.39,p.z);
     const x=p.x+sx*back,z=p.z+sz*back;
     const height=Math.max(target.y-Math.tan(pitch)*back,
-      controls.groundHeightAt(x,z)+.44, target.y+Math.max(0,2.25-back));
+      controls.groundHeightAt(x,z)+.44, back<requestedBack ? target.y+Math.max(0,2.25-back) : -Infinity);
     const ceiling=libraryCeiling(x,z,ground);
     follow.position.set(x,Math.min(height,ceiling-.18),z);
     follow.projectionMatrix.copy(camera.projectionMatrix);

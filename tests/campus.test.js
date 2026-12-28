@@ -172,7 +172,7 @@ import { loadFrog } from '../src/baby.js';
 const frogBytes=readFileSync('public/models/frog.glb').buffer;
 import { laughAudio } from '../src/laughter.js';
 
-test('步行视角跟随角色，转身大笑时保持原落点，移动、跳跃和飞行打断动作',async ()=>{
+test('步行视角跟随角色，大笑时保持原落点与朝向，移动、跳跃和飞行打断动作',async ()=>{
   const camera=new THREE.PerspectiveCamera(62,16/9,.12,14000);
   const controls={camera,mode:'walk',keys:new Set(),onGround:true,joystick:{x:0,y:0},
     pitch:.05,yaw:Math.PI,obstacles:campus.obstacles,groundHeightAt:campus.floorAt,jumpOffset:0};
@@ -188,6 +188,7 @@ test('步行视角跟随角色，转身大笑时保持原落点，移动、跳�
     assert.ok(camera.position.equals(eye));
   }
   const initial=camera.position.clone();
+  const heading=w.root.rotation.y;
   const baby=w.root.getObjectByName('奶蛙').parent;
   const dragon=w.root.getObjectByName('奶龙');
   assert.ok(dragon.visible && !baby.visible);
@@ -202,7 +203,8 @@ test('步行视角跟随角色，转身大笑时保持原落点，移动、跳�
   for(let i=0;i<32;i++)w.update(1/60);
   assert.deepEqual(actions,['play']);
   assert.ok(baby.visible && !dragon.visible);
-  assert.ok(w.laughing && Math.cos(w.root.rotation.y)<-.99);
+  assert.ok(w.laughing);
+  assert.equal(w.root.rotation.y,heading);
   assert.ok(camera.position.equals(initial));
   camera.position.x+=.1;
   w.update(.016);
@@ -228,6 +230,39 @@ test('步行视角跟随角色，转身大笑时保持原落点，移动、跳�
   assert.equal(w.update(.016),camera);
   assert.ok(!w.root.visible && !w.laughing);
   assert.deepEqual(actions,['play','stop']);
+});
+
+test('第三人称自由环视，停止、变身、换角度观察和回变都不自动转向',async ()=>{
+  const camera=new THREE.PerspectiveCamera(62,16/9,.12,14000);
+  camera.position.set(0,1.7,0);
+  const controls={camera,mode:'walk',keys:new Set(),onGround:true,joystick:{x:0,y:0},
+    pitch:.33,yaw:0,obstacles:[],groundHeightAt:()=>0,jumpOffset:0};
+  const w=createWalker(controls,await loadFrog(frogBytes),{start(){},stop(){}});
+  const tick=()=>w.update(1/60);
+  tick();
+  for(let i=0;i<40;i++){camera.position.x+=.05;tick()}
+  const heading=w.root.rotation.y;
+  assert.ok(Math.abs(heading-Math.PI/2)<.001);
+  controls.yaw=-.8;
+  const before=tick().quaternion.clone();
+  const check=(frames,angle)=>{
+    for(let i=0;i<frames;i++){
+      const lens=tick();
+      assert.equal(w.root.rotation.y,heading);
+      assert.ok(lens.quaternion.angleTo(angle)<1e-6);
+    }
+  };
+  check(30,before);
+  w.begin();check(60,before);
+  controls.yaw=1.2;
+  const side=tick().quaternion.clone();
+  assert.ok(side.angleTo(before)>1);
+  check(30,side);
+  w.end();check(50,side);
+  camera.position.z-=.1;
+  assert.notEqual(tick(),camera);
+  assert.notEqual(w.root.rotation.y,heading);
+  assert.equal(controls.yaw,1.2);
 });
 
 test('按住 E 或触屏按钮触发，松开、失焦与切后台停止，输入框和飞行模式禁用',async ()=>{
