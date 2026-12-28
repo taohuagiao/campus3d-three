@@ -80,3 +80,18 @@ test('相机遮挡检测使用建筑网格而非步行碰撞轮廓', t=>{
   assert.ok(eye.z < 18 && eye.z >= 10);
   assert.deepEqual(c.obstacles,[]);
 });
+
+test('步行 6 m/s、跑步 13 m/s，低帧率不跨过窄边界',t=>{
+  const c=fixture(t);
+  c.setMode('walk');
+  c.camera.position.set(0,1.7,0);c.yaw=0;
+  c.keys.add('KeyW');
+  for(let i=0;i<60;i++)c.update(1/60);
+  assert.ok(Math.abs(c.camera.position.z+6)<1e-6);
+  c.keys.add('ShiftLeft');
+  for(let i=0;i<20;i++)c.update(.05);
+  assert.ok(Math.abs(c.camera.position.z+19)<1e-6);
+  c.bounds.walkable=(_,z)=>z>-19.2 || z<-19.5;
+  c.update(.05);
+  assert.ok(c.camera.position.z>-19.2);
+});

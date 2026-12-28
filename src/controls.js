@@ -7,8 +7,8 @@ import { arrival, views } from './visits.js';
 import { collides } from './campus.js';
 
 const EYE_HEIGHT = 1.7;
-const WALK_SPEED = 4.4;
-const RUN_SPEED = 9.5;
+export const WALK_SPEED = 6;
+export const RUN_SPEED = 13;
 const FLY_SPEED = 18;
 const JUMP_SPEED = 5.1;
 const GRAVITY = 15;
@@ -428,19 +428,20 @@ export class TourControls {
       const rightZ = -Math.sin(this.yaw);
       const dx = (forwardX * forwardInput + rightX * strafeInput) * speed * dt;
       const dz = (forwardZ * forwardInput + rightZ * strafeInput) * speed * dt;
-      const currentX = this.camera.position.x;
-      const currentZ = this.camera.position.z;
-      const nextX = currentX + dx;
-      const nextZ = currentZ + dz;
-      const feet=this.camera.position.y-EYE_HEIGHT-this.jumpOffset;
-      const clear=(x,z)=>this.bounds.walkable(x,z) && !libraryBlocked(x,z,feet) && !collides(this.obstacles,x,z,.75);
-      if (clear(nextX,nextZ)) {
-        this.camera.position.x = nextX;
-        this.camera.position.z = nextZ;
-      } else {
-        if (clear(nextX,currentZ)) this.camera.position.x = nextX;
-        else if (clear(currentX,nextZ)) this.camera.position.z = nextZ;
+      const clear=(x,z,feet)=>this.bounds.walkable(x,z) && !libraryBlocked(x,z,feet) && !collides(this.obstacles,x,z,.75);
+      // Keep the old collision sampling density at the faster sprint speed.
+      const steps=Math.ceil(Math.hypot(dx,dz)/.2);
+      const pos=this.camera.position;
+      for(let i=0;i<steps;i++) {
+        const x=pos.x+dx/steps,z=pos.z+dz/steps;
+        const feet=pos.y-EYE_HEIGHT-this.jumpOffset;
+        if(clear(x,z,feet)){pos.x=x;pos.z=z}
+        else if(clear(x,pos.z,feet))pos.x=x;
+        else if(clear(pos.x,z,feet))pos.z=z;
+        else break;
+        if(i+1<steps)pos.y=this.floorAt(pos.x,pos.z,feet)+EYE_HEIGHT+this.jumpOffset;
       }
+      const feet=pos.y-EYE_HEIGHT-this.jumpOffset;
 
       if (!this.onGround) {
         this.verticalVelocity -= GRAVITY * dt;

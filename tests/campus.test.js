@@ -592,22 +592,22 @@ test('图书馆侧入时步行与跟随相机保持在梯下，正面上楼可�
     camera.position.set(x+15,1.99,z+6.6);
     c.yaw=Math.PI/2;
     c.keys.add('KeyW');
-    for(let i=0;i<205;i++){
+    for(let i=0;i<150;i++){
       c.update(1/60);
       const lens=walker.update(1/60);
       assert.ok(camera.position.y<2.2 && lens.position.y<4.25);
     }
     assert.ok(Math.abs(camera.position.x-x)<.12);
     c.yaw=0;
-    for(let i=0;i<85;i++){c.update(1/60);walker.update(1/60)}
+    for(let i=0;i<62;i++){c.update(1/60);walker.update(1/60)}
     assert.ok(camera.position.z-z>1.5 && camera.position.z-z<1.75);
     assert.ok(Math.abs(camera.position.y-1.99)<.02);
     camera.position.set(x,1.9,z+20);
-    for(let i=0;i<241;i++)c.update(1/60);
+    for(let i=0;i<177;i++)c.update(1/60);
     assert.ok(Math.abs(camera.position.y-6.4)<.001);
     c.keys.clear();
     c.keys.add('KeyS');
-    for(let i=0;i<241;i++)c.update(1/60);
+    for(let i=0;i<177;i++)c.update(1/60);
     assert.ok(camera.position.y<2.2);
     c.orbit.dispose();
   }finally{delete globalThis.document;delete globalThis.window}

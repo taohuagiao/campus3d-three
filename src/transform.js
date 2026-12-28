@@ -37,7 +37,7 @@ export function createTransform(root,frog) {
     effects(0);
   }
   reset();
-  function update(dt,held,time,stride,speed,jump,audioTime) {
+  function update(dt,held,time,stride,speed,jump,audioTime,motion) {
     const fast=speed>0 || jump>0;
     progress=MathUtils.clamp(progress+dt*(held?1/.85:fast?-1/.24:-1/.6),0,1);
     if(progress<1e-8)progress=0;
@@ -54,7 +54,7 @@ export function createTransform(root,frog) {
     dragon.root.scale.set(scale/Math.sqrt(stretch),scale*stretch,scale/Math.sqrt(stretch));
     frog.root.scale.set(1/Math.sqrt(stretch),stretch,1/Math.sqrt(stretch));
     dragon.root.position.y=frog.root.position.y=lift;
-    if(dragon.root.visible) dragon.pose(time,stride,speed,jump);
+    if(dragon.root.visible) dragon.pose(time,stride,motion,jump);
     if(p===1)elapsed=audioTime ?? elapsed+dt;
     // Hold the last pose through the reverse dissolve, not frame zero.
     else if(!frog.root.visible)elapsed=0;

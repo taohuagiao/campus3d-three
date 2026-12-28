@@ -1,3 +1,4 @@
+import { WALK_SPEED, RUN_SPEED } from './controls.js';
 import { libraryBlocked, libraryCeiling } from './library-entry.js';
 import * as THREE from 'three';
 import { createTransform } from './transform.js';
@@ -13,6 +14,8 @@ export function createWalker(controls, frog, audio=laughAudio()){
   const last=new THREE.Vector3(),target=new THREE.Vector3();
   let enabled=true,muted=false,laughing=false,playing=false,stride=0;
   let heading=0,previousWalk=false,time=0;
+  const motion={pace:0,run:0,lean:0,landing:0};
+  let airborne=false;
   const walking=()=>controls.mode==='walk';
   function syncAudio() {
     const wanted=laughing && !muted && transform.progress===1;
@@ -51,6 +54,8 @@ export function createWalker(controls, frog, audio=laughAudio()){
       last.copy(p);
       heading=controls.yaw+Math.PI;
       previousWalk=true;
+      motion.pace=motion.run=motion.lean=motion.landing=0;
+      airborne=false;
     }
     const dx=p.x-last.x,dz=p.z-last.z;
     const distance=Math.hypot(dx,dz);
@@ -58,16 +63,25 @@ export function createWalker(controls, frog, audio=laughAudio()){
     if(distance>.0001 || !controls.onGround)end();
     time+=dt;
     const moving=distance>.0001;
-    stride+=Math.min(distance*3.2,dt*19);
-    const speed=Math.min(1,distance/(dt*3||1));
-    const progress=transform.update(dt,laughing,time,stride,speed,controls.jumpOffset,playing?audio.elapsed?.():null);
-    syncAudio();
+    const velocity=Math.min(RUN_SPEED,distance/Math.max(dt,.001));
+    const damp=THREE.MathUtils.damp;
+    motion.pace=damp(motion.pace,Math.min(1,velocity/WALK_SPEED),15,dt);
+    motion.run=damp(motion.run,THREE.MathUtils.smoothstep(velocity,WALK_SPEED,RUN_SPEED),12,dt);
+    const landed=airborne && controls.onGround;
+    airborne=!controls.onGround;
+    motion.landing=landed?1:motion.landing*Math.exp(-dt*14);
+    if(!airborne)stride+=dt*motion.pace*(12+5*motion.run);
+    let turn=0;
     // Track travel even in first person. Looking around and transforming
     // never change the heading left by the last movement frame.
     if(moving){
       const diff=Math.atan2(dx,dz)-heading;
-      heading+=Math.atan2(Math.sin(diff),Math.cos(diff))*(1-Math.exp(-dt*19));
+      turn=Math.atan2(Math.sin(diff),Math.cos(diff));
+      heading+=turn*(1-Math.exp(-dt*19));
     }
+    motion.lean=damp(motion.lean,Math.sin(turn)*motion.pace,10,dt);
+    const progress=transform.update(dt,laughing,time,stride,velocity,controls.jumpOffset,playing?audio.elapsed?.():null,motion);
+    syncAudio();
     root.visible=enabled || laughing || progress>0;
     if(!root.visible)return camera;
     const ground=controls.groundHeightAt(p.x,p.z);
