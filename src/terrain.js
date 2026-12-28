@@ -139,7 +139,7 @@ export async function loadTerrain({
           // Replace the former single hill with surveyed levels. The
           // original field still supplies the surrounding ridges.
           const rise=terraceHeight(x,z);
-          if(rise>0 || Math.hypot(x-hillCenter.x,z-hillCenter.z)<HILL_FINE_HALF)
+          if(rise!==0 || Math.hypot(x-hillCenter.x,z-hillCenter.z)<HILL_FINE_HALF)
             return PLATE+rise;
           return streetGrade(x,z,sampled);
         }

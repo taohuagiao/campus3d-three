@@ -699,3 +699,62 @@ test('广场南端以宣传牌和花池收口，山脚步道不再接入，二�
   for(let u=1106;u<=1117;u+=.25)assert.ok(Math.abs(walkHeight(u,410)-squareTop)<.05);
   assert.ok(campus.group.getObjectByName('广场社会主义核心价值观宣传牌'));
 });
+
+import { plazaPoint } from '../src/wisdom-plaza.js';
+import { buildTerrainMesh } from '../src/terrain.js';
+
+test('智慧广场：人行道接最高一级，三条路线向内下行 11 级，再上舞台',()=>{
+  const stairs=campus.group.getObjectByName('智慧广场 · 弧形阶梯及舞台');
+  const meshes=[stairs,campus.group.getObjectByName('校园基底'),campus.group.getObjectByName('智慧广场'),buildTerrainMesh(terrain,getBaseRing(geo))];
+  meshes.forEach(m=>m.updateMatrixWorld(true));
+  const ray=new THREE.Raycaster();
+  for(const a of [.21,.65,1.10]){
+    const sample=r=>{
+      const [x,z]=plazaPoint(r,a),floor=campus.floorAt(x,z);
+      assert.ok(!collides(campus.obstacles,x,z,.75),[r,a]);
+      ray.set(new THREE.Vector3(x,8,z),new THREE.Vector3(0,-1,0));
+      const hit=ray.intersectObjects(meshes,false)[0];
+      assert.ok(hit && Math.abs(hit.point.y-floor)<.02,[r,a,hit?.object.name,hit?.point.y,floor]);
+      return floor;
+    };
+    const walk=sample(96),upper=sample(93.4);
+    assert.ok(Math.abs(walk-upper)<.02);
+    let y=upper;
+    for(let i=1;i<=11;i++){
+      const next=sample(93.4-1.8*i);
+      assert.ok(Math.abs(y-next-.16)<.001);
+      y=next;
+    }
+    assert.ok(Math.abs(sample(69)-y-.18)<.001);
+    assert.ok(sample(65)<walk-1.5);
+  }
+  assert.ok(collides(campus.obstacles,...plazaPoint(61.3,.7)));
+});
+
+test('智慧广场从人行道步行下场上舞台，沿原路返回，跟随镜头缓冲高差',async()=>{
+  const events=new EventTarget();
+  const canvas=Object.assign(new EventTarget(),{style:{},getRootNode:()=>events});
+  globalThis.document=globalThis.window=events;
+  const camera=new THREE.PerspectiveCamera(62,16/9,.12,14000);
+  const c=new TourControls(camera,canvas,{terrain,obstacles:campus.obstacles,floorAt:campus.floorAt});
+  try{
+    const w=createWalker(c,await loadFrog(frogBytes));
+    c.setMode('walk');
+    const [x,z]=plazaPoint(96,.65);
+    camera.position.set(x,campus.floorAt(x,z)+1.7,z);
+    c.yaw=.65+Math.PI;
+    let last=w.update(1/60).position.y;
+    for(const key of ['KeyW','KeyS']){
+      c.keys.add(key);
+      for(let i=0;i<290;i++){
+        c.update(1/60);
+        const lens=w.update(1/60);
+        assert.ok(Math.abs(lens.position.y-last)<.09);
+        last=lens.position.y;
+      }
+      if(key==='KeyW')assert.ok(Math.abs(camera.position.y-.27)<.01);
+      c.keys.clear();
+    }
+    assert.ok(Math.hypot(camera.position.x-x,camera.position.z-z)<.01);
+  }finally{c.orbit.dispose();delete globalThis.document;delete globalThis.window}
+});

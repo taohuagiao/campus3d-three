@@ -10,7 +10,7 @@ export const views = {
   'scene-8': [[450,110,-95],[track.x,0,track.z]],
   'building-15': [[245,90,-6],[140,10,-105]],
   'scene-2': [[106,40,104],[26,4,66]],
-  'scene-4': [[-103,47,-100],[-170,0,-163]],
+  'scene-4': [[-184,40,-201],[-152,0,-169]],
   'scene-5': [[statue.x+5,5,statue.z+15],[statue.x,4,statue.z]],
   'scene-12': [[456,9,eastGate.z],[402,2,eastGate.z]],
   'scene-13': [[busStop.x+25,7,busStop.z+7],[busStop.x,2,busStop.z]],
@@ -36,7 +36,7 @@ export function arrival(item, obstacles) {
   const { x,z } = item.anchor;
   const positions = {
     'scene-11':[gate.x,gate.z-22], 'building-25':[libraryDoor.x,libraryDoor.z+32], 'building-27':[canteenDoor.x-18,canteenDoor.z],
-    'scene-6':[-65,-90], 'scene-8':[track.x,track.z+28], 'scene-1':[-168,129],
+    'scene-4':[-190,-150], 'scene-6':[-65,-90], 'scene-8':[track.x,track.z+28], 'scene-1':[-168,129],
     'scene-2':[71,90], 'scene-5':[statue.x,statue.z+12], 'scene-12':[440,eastGate.z],
   };
   if (positions[item.id] && !collides(obstacles,...positions[item.id],1)) return positions[item.id];

@@ -1,3 +1,4 @@
+import { oldPlazaLayer } from './wisdom-plaza.js';
 import { buildRear } from './library-rear.js';
 import { buildSquare } from './entry-square.js';
 import { terraceHeight } from './terraces.js';
@@ -223,7 +224,7 @@ export function landscape(geo, terrain, group, batch, obstacles) {
       else if (t !== 'green') blocks.push({ rings, ...bounds });
       if (t === 'road') roads.push({r,id});
       if (['road','path','plaza','slope','apron'].includes(t)) crossings.push({r,rings,...bounds});
-      if(id==='survey-rear-stair')continue;
+      if(id==='survey-rear-stair'||oldPlazaLayer(id)||id==='ground-60')continue;
       if(id==='survey-entry'){
         buildSquare(r,batch,group,obstacles);
         continue;

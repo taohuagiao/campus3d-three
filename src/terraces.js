@@ -1,3 +1,4 @@
+import { plazaGrade } from './wisdom-plaza.js';
 import { local, courts, courtBend, powerSteps } from './survey.js';
 import { smoothstep } from './terrain-field.js';
 
@@ -114,5 +115,5 @@ export function terraceHeight(x,z) {
     h=mix(h,Math.max(h,raised),smoothstep(630,692,v)*(1-smoothstep(1112,1150,u)));
     h*=1-band(1088,1090,1120,1145,u)*band(735.5,736,779,785,v);
   }
-  return h;
+  return plazaGrade(x,z,h);
 }

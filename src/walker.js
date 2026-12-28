@@ -13,7 +13,7 @@ export function createWalker(controls, frog, audio=laughAudio()){
   const follow=camera.clone();
   const last=new THREE.Vector3(),target=new THREE.Vector3();
   let enabled=true,muted=false,laughing=false,playing=false,stride=0;
-  let heading=0,previousWalk=false,time=0;
+  let heading=0,previousWalk=false,time=0,followGround;
   const motion={pace:0,run:0,lean:0,landing:0};
   let airborne=false;
   const walking=()=>controls.mode==='walk';
@@ -53,6 +53,7 @@ export function createWalker(controls, frog, audio=laughAudio()){
     if(!previousWalk) {
       last.copy(p);
       heading=controls.yaw+Math.PI;
+      followGround=undefined;
       previousWalk=true;
       motion.pace=motion.run=motion.lean=motion.landing=0;
       airborne=false;
@@ -103,7 +104,10 @@ export function createWalker(controls, frog, audio=laughAudio()){
       }
     }
     // Raise the lens if backed into a wall to avoid clipping through the head.
-    target.set(p.x,root.position.y+1.26-closeUp*.39,p.z);
+    // Smooth small stair height changes on the lens only, never on the feet.
+    if(followGround===undefined || distance>2 || Math.abs(ground-followGround)>.5)followGround=ground;
+    else followGround=damp(followGround,ground,17,dt);
+    target.set(p.x,followGround+controls.jumpOffset+1.26-closeUp*.39,p.z);
     const x=p.x+sx*back,z=p.z+sz*back;
     const height=Math.max(target.y-Math.tan(pitch)*back,
       controls.groundHeightAt(x,z)+.44, back<requestedBack ? target.y+Math.max(0,2.25-back) : -Infinity);

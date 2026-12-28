@@ -1,3 +1,4 @@
+import { plazaCutout, oldPlazaLayer, plazaFloor, plazaStone, buildWisdomPlaza } from './wisdom-plaza.js';
 import { rearFloor } from './library-rear.js';
 import { buildLibraryEntry } from './library-entry.js';
 import { buildCourts, courtFloor } from './courts.js';
@@ -82,21 +83,22 @@ function makeShape(rings) {
   return shape;
 }
 
-function makeFlatGeometry(rings) {
+function makeFlatGeometry(rings,cut) {
   const shape = makeShape(rings);
   if (!shape) return null;
+  if(cut)shape.holes.push(plazaCutout());
   const geometry = new THREE.ShapeGeometry(shape, 1);
   geometry.rotateX(-Math.PI / 2);
   return geometry;
 }
 
-function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial) {
+function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial, granite) {
   const props = feature.properties;
   const style = GROUND_STYLES[props.paving ?? props.groundType];
   if (!style || props.id==='survey-power-steps' || props.id==='survey-rear-stair' || props.id==='survey-court-stairs' || props.id.startsWith('survey-entry-steps')) return;
   const square=props.id==='survey-entry';
   for (const rings of polygonRings(feature.geometry)) {
-    let geometry = makeFlatGeometry(rings);
+    let geometry = makeFlatGeometry(rings,granite && props.groundType==='base');
     if (!geometry) continue;
     const bounds=ringBounds(ringToLocal(rings[0]));
     // The base remains below the sculpted terrain. Subdivide only local
@@ -114,6 +116,11 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial)
     // Keep the original width while matching pavement and height at road junctions.
     const roadPaving=style===GROUND_STYLES.road;
     const material = roadPaving ? roadMaterial : new THREE.MeshLambertMaterial(map ? {map} : {color:style.color});
+    if(props.id==='ground-60'){
+      const {position,uv}=geometry.attributes;
+      for(let i=0;i<position.count;i++)uv.setXY(i,position.getX(i)/6,position.getZ(i)/6);
+      material.map=granite;material.color.set('#c9ae90');
+    }
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = props.name || props.id;
     mesh.position.y = square?squareTop:style.offset + (index % 11)*0.0008;
@@ -350,9 +357,13 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     }
   }
 
+  const wisdom=groundFeatures.some(f=>f.properties.id==='ground-64');
+  const granite=wisdom?plazaStone():null;
+  if(wisdom)buildWisdomPlaza(group,batch,obstacles,granite);
   // Break depth ties at same-material road junctions and path crossings.
   for (const [index, feature] of groundFeatures.entries()) {
-    buildGroundLayer(feature, group, surface, terrain, index, roadMaterial);
+    if(wisdom && oldPlazaLayer(feature.properties.id))continue;
+    buildGroundLayer(feature, group, surface, terrain, index, roadMaterial, granite);
     if (feature.properties.groundType === 'water') {
       for (const rings of polygonRings(feature.geometry)) {
         obstacles.push(rings.map(ringToLocal));
@@ -411,6 +422,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   landscape(geojson, terrain, group, batch, obstacles);
   batch.finish();
   const ground = groundFeatures.flatMap(f => {
+    if(wisdom && oldPlazaLayer(f.properties.id))return [];
     const style=GROUND_STYLES[f.properties.paving ?? f.properties.groundType];
     return polygonRings(f.geometry).map(p => {
       const rings = p.map(ringToLocal);
@@ -420,6 +432,8 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   const entry=groundFeatures.find(f=>f.properties.id==='survey-entry');
   const squareRings=entry?.geometry.coordinates.map(ringToLocal);
   function floorAt(x,z,feet) {
+    const plaza=wisdom?plazaFloor(x,z):null;
+    if(plaza!=null)return plaza;
     const rear=rearFloor(x,z);
     if(rear!=null)return rear;
     const tread=courtFloor(x,z);
@@ -427,8 +441,9 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     const raised=squareRings && squareFloor(x,z,squareRings);
     if(raised!=null)return raised;
     const layer=ground.find(g=>x>=g.minX && x<=g.maxX && z>=g.minZ && z<=g.maxZ && pointInPolygon(x,z,g.rings));
-    const y=Math.max(0,terrain.heightAtLocal(x,z));
-    return Math.max(y, terraceHeight(x,z) + Math.max(layer?.y || 0, steps[0](x,z,feet), steps[1](x,z)));
+    const terrace=terraceHeight(x,z);
+    const y=Math.max(Math.min(0,terrace),terrain.heightAtLocal(x,z));
+    return Math.max(y, terrace + Math.max(layer?.y || 0, steps[0](x,z,feet), steps[1](x,z)));
   }
   return {
     group, items, floorAt,
