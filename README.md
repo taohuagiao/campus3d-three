@@ -35,7 +35,7 @@ npm run dev
 
 模型仅供校园展示。道路、地形和建筑细节部分依据影像估算，不作为测绘、施工或导航依据。仓库不含原始卫星影像和全景切片。
 
-校园展示参考 [DUT-Modeling](https://github.com/ruihong1109-ctrl/DUT-Modeling) 和 [zh1z-campus](https://github.com/revalue-o/zh1z-campus)。奶蛙大笑动作改编自后者，见 [MIT 许可声明](public/licenses/zh1z-campus.txt)。
+奶蛙大笑动作改编自 [zh1z-campus](https://github.com/revalue-o/zh1z-campus)，见 [MIT 许可声明](public/licenses/zh1z-campus.txt)。
 
 地形使用 [FABDEM V1-2](https://data.bris.ac.uk/data/dataset/s5hqmjcdj8yo2ibzi9b4ew3sn) 的局部裁剪，遵循 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)，须署名、非商业使用且相同方式共享。原始元数据见 `public/data/terrain.json`。
 
