@@ -11,7 +11,7 @@ const ROTATE_SPEED = .65;
 const EYE_HEIGHT = 1.7;
 export const WALK_SPEED = 6;
 export const RUN_SPEED = 13;
-const FLY_SPEED = 18;
+const FLY_SPEED = 27;
 const JUMP_SPEED = 5.1;
 const GRAVITY = 15;
 

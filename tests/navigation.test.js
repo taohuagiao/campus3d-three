@@ -22,6 +22,18 @@ function fixture(t,baseRingLocal,interactiveMeshes) {
   return control;
 }
 
+test('自由飞行每秒前进 27 米，保留加速与升降倍率', t=>{
+  const c=fixture(t);
+  c.setMode('fly');
+  c.pitch=c.yaw=0;
+  for(const [keys,dy,dz] of [[['KeyW'],0,-27],[['KeyW','ShiftLeft'],0,-56.7],[['KeyE'],22.95,0],[['KeyQ'],-22.95,0]]){
+    c.keys=new Set(keys);
+    c.camera.position.set(0,60,0);
+    for(let i=0;i<60;i++)c.update(1/60);
+    assert.ok(c.camera.position.distanceTo(new THREE.Vector3(0,60+dy,dz))<1e-6);
+  }
+});
+
 test('触屏拖动增益仅影响平移和转向，鼠标恢复原速度', t=>{
   const c=fixture(t);
   const zoom=c.orbit.zoomSpeed;
