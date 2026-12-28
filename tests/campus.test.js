@@ -1,0 +1,641 @@
+import { registerCampus, pixelToLonLat, lonLatToPixel, libraryDoor, canteenDoor } from '../src/survey.js';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import { buildCampus, collides, getBaseRing } from '../src/campus.js';
+import { ringToLocal, polygonRings } from '../src/geo.js';
+import { loadTerrain } from '../src/terrain.js';
+import { arrival, tour, panorama } from '../src/visits.js';
+
+const geo=registerCampus(JSON.parse(readFileSync('public/data/campus.geojson')));
+const urlFor = path => 'data:application/octet-stream;base64,'+readFileSync('public/data/'+path).toString('base64');
+const terrain=await loadTerrain({metaUrl:urlFor('terrain.json'),binUrl:urlFor('terrain.bin')});
+terrain.setBaseRing(ringToLocal(getBaseRing(geo)));
+terrain.setFootprints(geo.features.filter(f=>f.properties.kind==='building').flatMap(f=>polygonRings(f.geometry).map(r=>r.map(ringToLocal))));
+const context = new Proxy({}, {get:()=>()=>context});
+globalThis.document={createElement:()=>({getContext:()=>context})};
+const campus=buildCampus(geo,terrain);
+delete globalThis.document;
+
+test('44 个地点均有可行走的落点',()=>{
+  assert.equal(campus.itemMap.size,44);
+  for (const item of campus.items) {
+    const [x,z]=arrival(item,campus.obstacles);
+    assert.ok(!collides(campus.obstacles,x,z),item.name);
+    assert.ok(Number.isFinite(campus.floorAt(x,z)),item.name);
+  }
+});
+test('导览节点与实景索引均有效',()=>{
+  for (const id of tour) {
+    const item=campus.itemMap.get(id);
+    assert.ok(item);
+    assert.notEqual(panorama(item).url,panorama().url);
+  }
+});
+test('图书馆台阶逐步上升，外廊下可通行，湖面不可通行',()=>{
+  let previous=0;
+  for(let z=libraryDoor.z+18.6;z>libraryDoor.z;z-=0.2){
+    const y=campus.floorAt(libraryDoor.x,z);
+    assert.ok(y>=previous&&y-previous<=0.4);
+    previous=y;
+  }
+  assert.ok(previous>4.4);
+  assert.ok(campus.floorAt(canteenDoor.x-.2,canteenDoor.z)>4);
+  assert.equal(collides(campus.obstacles,-224,-114),false);
+  assert.equal(collides(campus.obstacles,-168,85),true);
+});
+test('顶点、纹理坐标和实例变换均为有限值',()=>{
+  const bounds=new THREE.Box3().setFromObject(campus.group);
+  assert.ok(!bounds.isEmpty());
+  campus.group.traverse(obj=>{
+    if(!obj.isMesh)return;
+    for(const attr of Object.values(obj.geometry.attributes))assert.ok(attr.array.every(Number.isFinite));
+    if(obj.isInstancedMesh)assert.ok(obj.instanceMatrix.array.every(Number.isFinite));
+  });
+});
+
+import { TourControls } from '../src/controls.js';
+import { pointInPolygon } from '../src/geo.js';
+import { views } from '../src/visits.js';
+import { gate, track, statue, pavilion, eastGate } from '../src/survey.js';
+
+test('卫星坐标往返、实景锚点与地标模型共用位置',()=>{
+  for (const [x,y] of [[0,0],[1994,1523],[1120,140],[979,566],[994,915],[1708,356],[1828,774]]) {
+    const [u,v]=lonLatToPixel(...pixelToLonLat(x,y));
+    assert.ok(Math.hypot(x-u,y-v)<1e-6);
+  }
+  for(const [id,p] of [[11,gate],[12,eastGate],[8,track],[6,pavilion],[5,statue]]){
+    const anchor=campus.itemMap.get('scene-'+id).anchor;
+    assert.ok(Math.hypot(anchor.x-p.x,anchor.z-p.z)<0.001);
+  }
+  const source=JSON.parse(readFileSync('public/data/campus.geojson'));
+  assert.deepEqual(geo,registerCampus(source));
+  assert.equal(geo.features.filter(f=>f.properties.kind==='ground').length,172);
+  assert.equal(new Set(geo.features.map(f=>f.properties.id)).size,geo.features.length);
+});
+
+function orient([x,y],[u,v],[a,b]){return (u-x)*(b-y)-(v-y)*(a-x)}
+function crosses(a,b,c,d){
+  return orient(a,b,c)*orient(a,b,d)<-1e-6 && orient(c,d,a)*orient(c,d,b)<-1e-6;
+}
+const polygons=geo.features.flatMap(f=>polygonRings(f.geometry).map(p=>({rings:p.map(ringToLocal),...f.properties})));
+test('轮廓均闭合且边界不自交',()=>{
+  for(const f of polygons)for(const ring of f.rings){
+    assert.deepEqual(ring[0],ring.at(-1));
+    for(let i=1;i<ring.length;i++)for(let j=i+2;j<ring.length;j++){
+      assert.ok(!crosses(ring[i-1],ring[i],ring[j-1],ring[j]),f.name);
+    }
+  }
+});
+
+const routes=polygons.filter(p=>['road','path','slope'].includes(p.groundType));
+function intersects(p,q){
+  const [a]=p.rings, [b]=q.rings;
+  return a.some(v=>pointInPolygon(...v,q.rings)) ||
+    b.some(v=>pointInPolygon(...v,p.rings)) ||
+    a.some((v,i)=>i&&b.some((w,j)=>j&&crosses(v,a[i-1],w,b[j-1])));
+}
+test('校道、步道和山径位于校界内，不穿楼、不入水',()=>{
+  const base=polygons.find(p=>p.groundType==='base');
+  const obstacles=polygons.filter(p=>p.kind==='building'||p.groundType==='water');
+  const conflicts=[];
+  for(const route of routes){
+    if(!route.offCampus && !route.rings[0].every(v=>pointInPolygon(...v,base.rings)))conflicts.push(route.name+' / 校界');
+    for(const obj of obstacles)if(intersects(route,obj))conflicts.push(route.name+' / '+obj.name);
+  }
+  assert.deepEqual(conflicts,[]);
+});
+
+test('从北门可沿铺装路网到达除独立山脚步道外的全部路段',()=>{
+  const pending=new Set([...routes,...polygons.filter(p=>['plaza','apron'].includes(p.groundType)||p.id==='survey-power-steps')]);
+  const start=routes.find(p=>p.id==='ground-2');
+  const queue=[start];
+  pending.delete(start);
+  for(const p of queue)for(const q of pending){
+    if(intersects(p,q)){
+      pending.delete(q);
+      queue.push(q);
+    }
+  }
+  assert.deepEqual([...pending].map(p=>p.id),['survey-lower']);
+});
+
+test('实景图中的场景编号与南校区全景索引相符',async t=>{
+  const {existsSync}=await import('node:fs');
+  const file='reference/pano-720yun/scenes.json';
+  if(!existsSync(file))return t.skip('本地全景索引未随软件包分发');
+  const source=JSON.parse(readFileSync(file));
+  for(const item of campus.items){
+    const id=new URL(panorama(item).url).searchParams.get('scene_id');
+    assert.ok(source.some(p=>p.scene_id===id && p.group.startsWith('南校区')),item.name);
+  }
+});
+
+test('真实 OrbitControls 依次飞入六个机位，切换步行、飞行后复位',()=>{
+  const events=new EventTarget();
+  const canvas=Object.assign(new EventTarget(),{style:{},getRootNode:()=>events});
+  const camera=new THREE.PerspectiveCamera(42,16/9,0.12,14000);
+  globalThis.document=events;
+  globalThis.window=events;
+  try{
+    const c=new TourControls(camera,canvas,{terrain,obstacles:campus.obstacles,floorAt:campus.floorAt});
+    const tick=()=>{for(let i=0;i<90;i++)c.update(1/60)};
+    for(const id of tour){
+      const item=campus.itemMap.get(id);
+      c.focusItem(item);
+      tick();
+      assert.ok(camera.position.distanceTo(new THREE.Vector3(...views[id][0]))<0.01,id);
+      assert.ok(!c.flight && c.orbit.enabled);
+      c.setMode('walk');
+      c.walkTo(item);
+      tick();
+      assert.ok(!collides(campus.obstacles,camera.position.x,camera.position.z));
+      const y=camera.position.y;
+      c.setMode('fly');
+      c.keys.add('KeyE');
+      tick();
+      assert.ok(camera.position.y>y);
+    }
+    c.focusHome();tick();
+    assert.ok(camera.position.distanceTo(c.home.position)<0.01);
+    c.orbit.dispose();
+  }finally{
+    delete globalThis.document;
+    delete globalThis.window;
+  }
+});
+
+import { createWalker,bindWalker } from '../src/walker.js';
+import { laughSamples } from '../src/laughter.js';
+
+test('步行视角跟随角色，转身大笑时保持原落点，移动、跳跃和飞行打断动作',()=>{
+  const camera=new THREE.PerspectiveCamera(62,16/9,.12,14000);
+  const controls={camera,mode:'walk',keys:new Set(),onGround:true,joystick:{x:0,y:0},
+    pitch:.05,yaw:Math.PI,obstacles:campus.obstacles,groundHeightAt:campus.floorAt,jumpOffset:0};
+  const actions=[];
+  const w=createWalker(controls,{start:()=>actions.push('play'),stop:()=>actions.push('stop')});
+  for(const item of campus.items){
+    const [x,z]=arrival(item,campus.obstacles);
+    camera.position.set(x,campus.floorAt(x,z)+1.7,z);
+    const eye=camera.position.clone();
+    const active=w.update(.016);
+    assert.notEqual(active,camera);
+    assert.ok(!collides(campus.obstacles,active.position.x,active.position.z,.1),item.name);
+    assert.ok(camera.position.equals(eye));
+  }
+  const initial=camera.position.clone();
+  w.begin();w.begin();
+  for(let i=0;i<45;i++)w.update(1/60);
+  assert.deepEqual(actions,['play']);
+  assert.ok(w.laughing && Math.cos(w.root.rotation.y)<-.99);
+  assert.ok(camera.position.equals(initial));
+  camera.position.x+=.1;
+  w.update(.016);
+  assert.ok(!w.laughing);
+  assert.deepEqual(actions,['play','stop']);
+  w.begin();
+  controls.onGround=false;
+  controls.jumpOffset=.24;
+  w.update(.016);
+  assert.ok(!w.laughing);
+  controls.onGround=true;
+  controls.jumpOffset=0;
+  w.toggleView();
+  assert.equal(w.update(.016),camera);
+  assert.ok(!w.root.visible);
+  w.begin();
+  assert.notEqual(w.update(.016),camera);
+  controls.mode='fly';
+  assert.equal(w.update(.016),camera);
+  assert.ok(!w.root.visible && !w.laughing);
+  assert.deepEqual(actions,['play','stop','play','stop','play','stop']);
+});
+
+test('按住 E 或触屏按钮触发，松开、失焦与切后台停止，输入框和飞行模式禁用',()=>{
+  const button=()=>Object.assign(new EventTarget(),{setAttribute(){},setPointerCapture(){},closest(){return null}});
+  const doc=button(),win=button(),laugh=button(),sound=button(),dialog=button();
+  doc.querySelector=key=>({'#laugh':laugh,'#laugh-sound':sound,'#survey':dialog}[key]||button());
+  doc.body={classList:{toggle(){}}};
+  globalThis.document=doc;globalThis.window=win;
+  try{
+    const controls={camera:new THREE.PerspectiveCamera(),mode:'walk',keys:new Set(),onGround:true,
+      joystick:{x:0,y:0},pitch:0,yaw:0,obstacles:[],groundHeightAt:()=>0,jumpOffset:0};
+    let playing=false;
+    const walker=createWalker(controls,{start(){playing=true},stop(){playing=false}});
+    const update=bindWalker(walker,controls);
+    const key=type=>doc.dispatchEvent(Object.assign(new Event(type),{code:'KeyE'}));
+    const tap={pointerId:2,button:0,preventDefault(){}};
+    update(.016);
+    key('keydown');assert.ok(playing);
+    key('keyup');assert.ok(!playing);
+    laugh.onpointerdown(tap);assert.ok(playing);
+    laugh.onlostpointercapture(tap);assert.ok(!playing);
+    laugh.onpointerdown(tap);win.dispatchEvent(new Event('blur'));assert.ok(!playing);
+    key('keydown');doc.dispatchEvent(new Event('visibilitychange'));assert.ok(!playing);
+    sound.onclick();key('keydown');assert.ok(walker.laughing && !playing);
+    sound.onclick();assert.ok(playing);
+    key('keyup');
+    doc.closest=()=>true;key('keydown');assert.ok(!playing);
+    doc.closest=()=>null;controls.mode='fly';key('keydown');assert.ok(!playing);
+  }finally{delete globalThis.document;delete globalThis.window}
+});
+
+test('合成笑声的两秒循环有呼吸间隔，首尾无突变且振幅在范围内',()=>{
+  for(const rate of [44100,48000]){
+    const s=laughSamples(rate);
+    assert.equal(s.length,rate*2);
+    assert.ok(s.every(v=>Math.abs(v)<.3));
+    assert.ok(s.some(v=>Math.abs(v)>.14));
+    assert.ok(s.slice(Math.floor(.91*rate),rate).every(v=>v===0));
+    assert.ok(s[0]===0 && s.at(-1)===0);
+  }
+});
+
+import { buildStudies } from '../src/campus.js';
+
+test('独立建筑集包含 19 栋楼和两条连廊，单体构件与浏览版一致',()=>{
+  globalThis.document={createElement:()=>({getContext:()=>context})};
+  try {
+    const models=buildStudies(geo.features);
+    const names=new Set(models.children.map(o=>o.name));
+    assert.equal(names.size,21);
+    for(const [label,n] of [['教学楼',4],['宿舍楼',14]]){
+      for(let i=1;i<=n;i++)assert.ok(names.has(i+'号'+label));
+    }
+    assert.equal([...names].filter(x=>x.includes('连廊')).length,2);
+    const layers=name=>models.getObjectByName(name).children.map(o=>o.userData.layer);
+    assert.ok(layers('图书馆').includes('入口楼梯'));
+    assert.ok(layers('图书馆').includes('玻璃幕墙'));
+    assert.ok(layers('4号教学楼').includes('弧形采光窗'));
+    assert.ok(layers('11号宿舍楼').includes('护栏与晾杆'));
+    const count=o=>o.children.reduce((sum,m)=>sum+(m.isInstancedMesh?m.count:0),0);
+    for(const obj of models.children){
+      const reference=campus.group.getObjectByName(obj.name);
+      assert.equal(count(reference),count(obj),obj.name);
+      const box=new THREE.Box3().setFromObject(obj);
+      assert.ok(box.max.y>=20 && box.max.y<35,obj.name);
+      for(const m of obj.children)if(m.isInstancedMesh){
+        const matrix=new THREE.Matrix4();
+        for(let i=0;i<m.count;i++){
+          m.getMatrixAt(i,matrix);
+          assert.ok(matrix.determinant()>0,m.name);
+        }
+      }
+    }
+  }finally{delete globalThis.document}
+});
+
+import {local} from '../src/survey.js';
+
+test('正门两侧可绕行校名石，过门岗后沿中央车道直达丁字路口',()=>{
+  const lane=routes.find(p=>p.id==='ground-2');
+  const forecourt=polygons.find(p=>p.id==='ground-65');
+  assert.equal(pointInPolygon(gate.x,gate.z,forecourt.rings),false);
+  assert.ok(collides(campus.obstacles,gate.x,gate.z));
+  for(const side of [-1,1]){
+    for(let v=104;v<=165;v++){
+      const {x,z}=local(1120+side*29,v);
+      assert.ok(pointInPolygon(x,z,forecourt.rings));
+      assert.ok(!collides(campus.obstacles,x,z,1.2));
+    }
+  }
+  for(let v=171;v<307;v++){
+    const {x,z}=local(1120,v);
+    assert.ok(pointInPolygon(x,z,lane.rings));
+    assert.ok(!collides(campus.obstacles,x,z,2));
+  }
+});
+
+import { createStaircase } from '../src/architecture.js';
+import { terraceHeight } from '../src/terraces.js';
+
+test('从正门经丁字口到配电房连续上坡，配电房屋顶接近好心亭平台',()=>{
+  const via=[[1120,177],[1120,307],[1155,307],[1155,384],[1160,409],[1166,419],[1166,535]];
+  let last=0;
+  for(let i=1;i<via.length;i++){
+    const a=local(...via[i-1]),b=local(...via[i]);
+    for(let j=0;j<=100;j++){
+      const x=a.x+(b.x-a.x)*j/100,z=a.z+(b.z-a.z)*j/100;
+      const y=campus.floorAt(x,z);
+      assert.ok(y>=last-.01 && y-last<.4);
+      last=y;
+    }
+  }
+  assert.ok(last>10);
+  const roof=campus.itemMap.get('building-31').box.max.y;
+  const top=campus.group.getObjectByName('好心亭亭子').position.y;
+  assert.ok(top>16 && Math.abs(roof-top)<1.5);
+});
+
+test('楼基、球场和湖面各自保持水平',()=>{
+  for(const p of polygons.filter(p=>p.kind==='building'||['sports','water'].includes(p.groundType))){
+    const heights=p.rings[0].map(v=>terraceHeight(...v));
+    assert.ok(Math.max(...heights)-Math.min(...heights)<.01,p.name);
+  }
+});
+
+test('道路和步道网格贴合坡度并高于地表',()=>{
+  const stairs=[createStaircase(null,true),createStaircase(null,false)];
+  const names=new Set(routes.map(p=>p.name));
+  let checked=0;
+  for(const mesh of campus.group.children){
+    if(!mesh.isMesh || !names.has(mesh.name))continue;
+    const pos=mesh.geometry.attributes.position;
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i),z=pos.getZ(i),y=pos.getY(i)+mesh.position.y;
+      assert.ok(y>terrain.heightAtLocal(x,z),mesh.name);
+      // Entrance steps locally cover the pavement.
+      if(!stairs.some(step=>step(x,z)>0))
+        assert.ok(Math.abs(y-campus.floorAt(x,z))<.4,[mesh.name,x,z,y,campus.floorAt(x,z)].join(","));
+    }
+    checked++;
+  }
+  assert.ok(checked>=routes.length);
+});
+
+import { garden, squareFlights, squareTop } from '../src/survey.js';
+
+test('北门内广场高出沿街人行道约一人半，挡墙封闭、南端封闭',()=>{
+  const sidewalk=local(1117,321), wall=local(1117,329);
+  const rise=campus.floorAt(garden.x,garden.z)-campus.floorAt(sidewalk.x,sidewalk.z);
+  assert.ok(Math.abs(rise-2.5)<.1);
+  assert.ok(collides(campus.obstacles,wall.x,wall.z));
+  for(let v=334;v<=412;v++){
+    const {x,z}=local(1117,v);
+    assert.ok(!collides(campus.obstacles,x,z));
+    assert.ok(Math.abs(campus.floorAt(x,z)-squareTop)<.05);
+  }
+});
+
+test('广场两侧踏步可逐级通行并接上同一铺面',()=>{
+  for(const {side,inner,outer,count} of squareFlights){
+    let last=squareTop;
+    for(let i=0;i<count;i++){
+      const x=inner+(outer-inner)*(i+.5)/count;
+      const y=campus.floorAt(x,garden.z);
+      assert.ok(!collides(campus.obstacles,x,garden.z));
+      assert.ok((y-last)*side>=-.001 && Math.abs(y-last)<.19);
+      last=y;
+    }
+    const road=campus.floorAt(outer+side*.1,garden.z);
+    if(side<0){
+      assert.equal(count,15);
+      assert.ok(Math.abs(squareTop-road-2.55)<.02,road);
+      assert.ok(campus.group.getObjectByName('二食堂侧广场毛石挡墙'));
+    }
+    assert.ok((road-squareTop)*side>1.3 && Math.abs(road-last)<.19);
+  }
+});
+
+import { courts } from '../src/survey.js';
+
+function walkHeight(u,v){
+  const {x,z}=local(u,v);
+  assert.ok(!collides(campus.obstacles,x,z),[u,v].join(','));
+  return campus.floorAt(x,z);
+}
+
+test('丁字路口后起坡，沿球场下边向左上坡，转过出口后沿宿舍侧下坡',()=>{
+  assert.equal(walkHeight(1155,307),walkHeight(1155,315));
+  assert.ok(walkHeight(1155,329)>walkHeight(1155,316)+1);
+  const up=[[1155,373],[1160,409],[1166,419],[1200,419],[1242,419],[1263,433]];
+  for(let i=1;i<up.length;i++)assert.ok(walkHeight(...up[i])>walkHeight(...up[i-1]));
+  assert.equal(walkHeight(1264,445),walkHeight(1264,454));
+  let last=walkHeight(1264,455);
+  for(let v=460;v<=600;v+=5){
+    const y=walkHeight(1265,v);
+    assert.ok(y<last && last-y<.2);
+    last=y;
+  }
+});
+
+test('3号运动场两层各自水平，十级台阶从两场平台通向四场平台',()=>{
+  const low=walkHeight(1213,471), high=walkHeight(1213,530);
+  assert.ok(Math.abs(high-low-1.7)<.001);
+  assert.equal(high,walkHeight(1213,585));
+  for(const x of [1178,1213,1250]){
+    let last=low;
+    for(let i=0;i<10;i++){
+      const y=walkHeight(x,496.3+i*.6);
+      assert.ok(Math.abs(y-last-.17)<.001);
+      last=y;
+    }
+    assert.ok(Math.abs(last-high)<.001);
+  }
+});
+
+test('两块草坡均阻挡横穿，坡脚可沿排水沟通行',()=>{
+  for(const x of [1195,1231]){
+    const p=local(x,499);
+    assert.ok(collides(campus.obstacles,p.x,p.z));
+    walkHeight(x,494);
+    walkHeight(x,504);
+  }
+});
+
+test('配电房路段两边路缘与中线齐平，渲染网格没有横向凹陷',()=>{
+  for(let v=436;v<=635;v++){
+    const center=walkHeight(1166,v);
+    for(let u=1161.1;u<1171;u+=.7){
+      const {x,z}=local(u,v);
+      assert.ok(Math.abs(campus.floorAt(x,z)-center)<.01,[u,v].join(','));
+    }
+  }
+  const mesh=campus.group.getObjectByName('宿舍西纵路');
+  const positions=mesh.geometry.attributes.position;
+  const {z:start}=local(1166,436),{z:end}=local(1166,635);
+  let checked=0;
+  for(let i=0;i<positions.count;i++){
+    const z=positions.getZ(i);
+    if(z<start||z>end)continue;
+    assert.ok(Math.abs(positions.getY(i)-terraceHeight(local(1166,436).x,z))<.01);
+    checked++;
+  }
+  assert.ok(checked>100);
+});
+
+test('配电房侧的实际围网网格仅在低台阶旁断开一次',()=>{
+  const mesh=campus.group.getObjectByName('3号运动场绿色菱形围网');
+  const p=mesh.geometry.attributes.position;
+  const {x}=local(1174,492);
+  const wires=[];
+  for(let i=0;i<p.count;i+=4){
+    if(Math.abs(p.getX(i)-x)<.001 && Math.abs(p.getX(i+2)-x)<.001)
+      wires.push([p.getZ(i),p.getZ(i+2)]);
+  }
+  for(let v=436.25;v<632;v+=.5){
+    const {z}=local(1174,v);
+    assert.equal(wires.some(([a,b])=>a<=z&&z<=b),v<489||v>495,'v='+v);
+  }
+});
+
+test('宿舍侧保留角门，配电房侧仅在台阶下方开门，两门均连通校道',()=>{
+  assert.ok(campus.group.getObjectByName('3号运动场绿色菱形围网'));
+  assert.deepEqual(courts.gates,[[1253,445,1264],[1174,492,1166]]);
+  assert.equal(geo.features.filter(f=>f.properties.id.startsWith('survey-court-gate')).length,2);
+  for(const [u,v,to] of courts.gates){
+    const lower=walkHeight(1178,492);
+    for(let i=-3;i<=20;i++){
+      const h=walkHeight(u+(to-u)*i/20,v);
+      assert.ok(Math.abs(h-lower)<.12,[u,v,i,h,lower].join(','));
+    }
+  }
+  for(let v=492;v<496;v+=.25)walkHeight(1178,v);
+  for(let v=445;v<=590;v++)walkHeight(1166,v);
+  for(let v=436;v<=632;v++){
+    for(const u of [1174,1253]){
+      const p=local(u,v);
+      const open=courts.gates.some(([x,y])=>u===x && Math.abs(v-y)<3);
+      assert.equal(collides(campus.obstacles,p.x,p.z,.1),!open);
+    }
+  }
+  for(const v of [436,632])for(let u=1174;u<=1253;u++){
+    const p=local(u,v);
+    assert.ok(collides(campus.obstacles,p.x,p.z,.1));
+  }
+});
+
+import { libraryFloor, libraryCeiling, libraryBlocked } from '../src/library-entry.js';
+test('图书馆两跑之间有水平休息平台，下方可从两侧到达双开门',()=>{
+  const {x,z}=libraryDoor;
+  for(const v of [10.5,11,12.25,13.2])assert.equal(libraryFloor(x,z+v),2.45);
+  for(const v of [1.8,3,4.98])assert.equal(libraryFloor(x,z+v),4.7);
+  for(const side of [-1,1]){
+    for(let k=0;k<=150;k++){
+      const px=x+side*(15-k*.1);
+      assert.ok(!libraryBlocked(px,z+6.6,.29));
+      assert.ok(!collides(campus.obstacles,px,z+6.6,.55));
+      assert.ok(campus.floorAt(px,z+6.6,.29)<.5);
+    }
+    assert.ok(libraryBlocked(x+side*5.42,z+4.68,.29));
+  }
+  assert.equal(campus.floorAt(x,z+3,.29),.29);
+  assert.ok(libraryCeiling(x,z+3,.29)>4);
+  assert.ok(libraryBlocked(x,z+1.29,.29));
+  assert.ok(!libraryBlocked(x,z+2,.29));
+  assert.ok(libraryBlocked(x+8.05,z+11.5,2.45));
+});
+
+test('图书馆侧入时步行与跟随相机保持在梯下，正面上楼可原路返回',()=>{
+  const events=new EventTarget();
+  const canvas=Object.assign(new EventTarget(),{style:{},getRootNode:()=>events});
+  const camera=new THREE.PerspectiveCamera(62,16/9,.12,14000);
+  const {x,z}=libraryDoor;
+  globalThis.document=events;
+  globalThis.window=events;
+  try{
+    const c=new TourControls(camera,canvas,{terrain,obstacles:campus.obstacles,floorAt:campus.floorAt});
+    const walker=createWalker(c);
+    c.setMode('walk');
+    c.pitch=0;
+    camera.position.set(x+15,1.99,z+6.6);
+    c.yaw=Math.PI/2;
+    c.keys.add('KeyW');
+    for(let i=0;i<205;i++){
+      c.update(1/60);
+      const lens=walker.update(1/60);
+      assert.ok(camera.position.y<2.2 && lens.position.y<4.25);
+    }
+    assert.ok(Math.abs(camera.position.x-x)<.12);
+    c.yaw=0;
+    for(let i=0;i<85;i++){c.update(1/60);walker.update(1/60)}
+    assert.ok(camera.position.z-z>1.5 && camera.position.z-z<1.75);
+    assert.ok(Math.abs(camera.position.y-1.99)<.02);
+    camera.position.set(x,1.9,z+20);
+    for(let i=0;i<241;i++)c.update(1/60);
+    assert.ok(Math.abs(camera.position.y-6.4)<.001);
+    c.keys.clear();
+    c.keys.add('KeyS');
+    for(let i=0;i<241;i++)c.update(1/60);
+    assert.ok(camera.position.y<2.2);
+    c.orbit.dispose();
+  }finally{delete globalThis.document;delete globalThis.window}
+});
+
+test('从馆后低庭院沿东北角楼梯上到林荫道，两段之间可以转身',()=>{
+  const heights=[walkHeight(1089,739)];
+  for(let i=0;i<18;i++)heights.push(walkHeight(1090+11*(i+.5)/18,739));
+  for(let u=1101;u<=1105;u++)assert.equal(walkHeight(u,739),heights.at(-1));
+  for(let i=0;i<7;i++)heights.push(walkHeight(1104,736-6*(i+.5)/7));
+  for(let i=1;i<heights.length;i++)assert.ok(Math.abs(heights[i]-heights[i-1]-.16)<.001);
+  for(let v=730;v>=717;v--)assert.ok(Math.abs(walkHeight(1104,v)-heights.at(-1))<.04);
+  assert.ok(Math.abs(heights.at(-1)-heights[0]-4)<.001);
+});
+
+test('馆后小道沿北立面保持高位，挡墙和扶手不能直接穿过',()=>{
+  for(let u=933;u<=1104;u+=3)
+    assert.ok(Math.abs(walkHeight(u,717)-4.2)<.01);
+  for(const [u,v] of [[1050,736],[1095,742],[1107,733]]){
+    const p=local(u,v);
+    assert.ok(collides(campus.obstacles,p.x,p.z));
+  }
+  assert.ok(walkHeight(1070,746)<.3);
+});
+
+test('宿舍侧弯道无楼梯或平台，护坡连续且上下道路分别可走',()=>{
+  assert.ok(!geo.features.some(f=>['survey-bend-apron','survey-bend-stairs'].includes(f.properties.id)));
+  for(const [u,v] of [[1241,641],[1241,645],[1248,645],[1255,642]]){
+    const {x,z}=local(u,v);
+    assert.ok(collides(campus.obstacles,x,z),[u,v].join(','));
+  }
+  for(let u=1237;u>=1166;u--)walkHeight(u,636);
+  for(let u=1208;u<=1250;u++)assert.ok(Math.abs(walkHeight(u,654)-6.30)<.01);
+  for(const [u,v] of [[1253,655],[1262,648],[1265,635]])walkHeight(u,v);
+  for(let v=605;v<=640;v++)assert.ok(Math.abs(walkHeight(1265,v)-6.30)<.01);
+  for(let v=640;v<649;v++){
+    const {x,z}=local(1241,v);
+    assert.ok(Math.abs(terraceHeight(x,z)-(11.45-.545*(v-639)))<.02);
+  }
+  assert.ok(campus.group.getObjectByName('球场下层道路毛石护坡'));
+});
+
+test('配电房至南端沿围网笔直，岔路下坡与普通校道共用铺面',()=>{
+  const feature=id=>geo.features.find(f=>f.properties.id===id);
+  const material=id=>campus.group.getObjectByName(feature(id).properties.name).material;
+  for(const id of ['ground-22','ground-74','survey-court-rim','survey-power','survey-power-ridge'])
+    assert.equal(material(id),material('ground-23'));
+  const r=feature('ground-22').geometry.coordinates[0].slice(0,-1);
+  for(let i=0;i<r.length/2;i++){
+    const p=lonLatToPixel(...r[i]),q=lonLatToPixel(...r.at(-1-i));
+    const u=(p[0]+q[0])/2,v=(p[1]+q[1])/2;
+    if(v>=418 && v<655)assert.ok(Math.abs(u-1166)<.001);
+  }
+  for(let u=1178;u<=1209;u++){
+    const y=walkHeight(u,654);
+    for(const v of [651,657])assert.ok(Math.abs(walkHeight(u,v)-y)<.01,[u,v].join(','));
+  }
+});
+
+test('配电房侧红砖阶梯从下层弯道直上，经平台向右接球场西侧直路',()=>{
+  assert.ok(geo.features.some(f=>f.properties.id==='survey-power-steps'));
+  let y=walkHeight(1164,657);
+  assert.ok(Math.abs(y-6.3)<.01);
+  function up(u,v){
+    const h=walkHeight(u,v);
+    assert.ok(Math.abs(h-y-4.6/27)<.002,[u,v,h,y].join(','));
+    y=h;
+  }
+  for(let i=0;i<17;i++)up(1164,656-10*(i+.5)/17);
+  for(let v=645.9;v>644;v-=.2)assert.equal(walkHeight(1164,v),y);
+  for(let i=0;i<10;i++)up(1164+2.5*(i+.5)/10,644-6*(i+.5)/10);
+  assert.ok(Math.abs(y-walkHeight(1166.5,637))<.001);
+  for(let v=638;v<=656;v+=.1)walkHeight(1164+2.5*Math.max(0,(644-v)/6),v);
+  for(let i=0;i<=30;i++)assert.ok(Math.abs(walkHeight(1169+i*.3,661-7*i/30)-6.3)<.01);
+  const road=campus.group.getObjectByName('宿舍南横步道');
+  const pos=road.geometry.attributes.position;
+  for(let i=0;i<pos.count;i++)assert.ok(Math.abs(pos.getY(i)-6)<.01,'下层道路须与梯脚齐平');
+});
+
+test('广场南端以宣传牌和花池收口，山脚步道不再接入，二饭堂侧可通行',()=>{
+  const plaza=polygons.find(p=>p.id==='survey-entry');
+  const trail=routes.find(p=>p.id==='survey-lower');
+  assert.ok(!intersects(plaza,trail));
+  assert.ok(Math.min(...trail.rings[0].map(p=>p[1]))>local(1117,435).z);
+  for(let u=1109;u<=1125;u+=.5){
+    const p=local(u,417);
+    assert.ok(collides(campus.obstacles,p.x,p.z,.15));
+  }
+  for(let u=1106;u<=1117;u+=.25)assert.ok(Math.abs(walkHeight(u,410)-squareTop)<.05);
+  assert.ok(campus.group.getObjectByName('广场社会主义核心价值观宣传牌'));
+});

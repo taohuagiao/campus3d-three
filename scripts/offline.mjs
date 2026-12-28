@@ -1,0 +1,22 @@
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { strict as assert } from 'node:assert';
+
+const read = file=>readFileSync(file,'utf8');
+const data = (file,type)=>'data:'+type+';base64,'+readFileSync('dist/'+file).toString('base64');
+const html=read('dist/index.html');
+const jsPath=html.match(/<script [^>]*src="([^"]+\.js)"/)[1];
+const cssPath=html.match(/<link [^>]*href="([^"]+\.css)"/)[1];
+let js=read('dist/'+jsPath);
+for(const name of ['terrain.bin','terrain.json','campus.geojson']){
+  const path='data/'+name;
+  assert.ok(js.includes('./'+path),path);
+  js=js.replaceAll('./'+path,data(path,'application/octet-stream'));
+}
+const views=Array.from({length:6},(_,i)=>data('views/'+(i+1)+'.webp','image/webp'));
+const boot='window.MMPT_VIEWS='+JSON.stringify(views)+';\n'+js.replaceAll('</script','<\\/script');
+const result=html.replace(/<script [^>]*src="[^"]+\.js"><\/script>/,'')
+  .replace(/<link [^>]*href="[^"]+\.css">/,()=>'<style>'+read('dist/'+cssPath)+'</style>')
+  .replace('</body>',()=>'<script type="module">'+boot+'</script>\n<!-- '+read('node_modules/three/LICENSE')+' -->\n</body>');
+mkdirSync('exports',{recursive:true});
+writeFileSync('exports/MMPT.html',result);
+console.log('exports/MMPT.html',Buffer.byteLength(result),'bytes');

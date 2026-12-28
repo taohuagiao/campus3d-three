@@ -1,3 +1,13 @@
+import { rearFloor } from './library-rear.js';
+import { buildLibraryEntry } from './library-entry.js';
+import { buildCourts, courtFloor } from './courts.js';
+import { squareFloor } from './entry-square.js';
+import { squareTop } from './survey.js';
+import { terraceHeight } from './terraces.js';
+import { buildExterior, detailKit, detailed, makeBridge, shellHeight, wallColor } from './buildings.js';
+import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
+import { alignWindows, buildingMaterials, createBatch, createStaircase, detailBuilding } from './architecture.js';
+import { landscape, surfaces } from './landscape.js';
 import * as THREE from 'three';
 import {
   pointInPolygon,
@@ -8,14 +18,16 @@ import {
 } from './geo.js';
 
 export const GROUND_STYLES = {
-  base: { color: '#3c563b', offset: 0.02 },
-  green: { color: '#31583c', offset: 0.08 },
+  base: { color: '#aaca78', offset: 0.02 },
+  green: { color: '#8bbb55', offset: 0.08 },
   plaza: { color: '#8a8475', offset: 0.14 },
-  plazaSteps: { color: '#9b9482', offset: 0.18 },
-  plazaStage: { color: '#686d6a', offset: 0.22 },
-  path: { color: '#a39578', offset: 0.26 },
-  road: { color: '#4c5254', offset: 0.3 },
-  sports: { color: '#9a5a4e', offset: 0.34 },
+  plazaSteps: { color: '#d5b79a', offset: 0.18 },
+  plazaStage: { color: '#b07c61', offset: 0.22 },
+  slope: { color: "#dbac94", offset: 0.291 },
+  path: { color: '#ddcdb2', offset: 0.26 },
+  apron: { color: '#a7a7a1', offset: 0.20 },
+  road: { color: '#879298', offset: 0.3 },
+  sports: { color: '#cd6759', offset: 0.34 },
   track: { color: '#ac5748', offset: 0.38 },
   courtGreen: { color: '#4e8c68', offset: 0.42 },
   courtBlue: { color: '#3c73a6', offset: 0.42 },
@@ -46,14 +58,6 @@ export const CATEGORY_COLORS = {
   school: '#6f9fd8',
   other: '#8d9db5',
 };
-
-function makeRng(seed) {
-  let state = seed >>> 0;
-  return () => {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 4294967296;
-  };
-}
 
 function makeShape(rings) {
   const points = ringToShapePoints(rings[0]);
@@ -86,133 +90,46 @@ function makeFlatGeometry(rings) {
   return geometry;
 }
 
-function createFacadeTexture() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 128;
-  canvas.height = 128;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#ece9e0';
-  ctx.fillRect(0, 0, 128, 128);
-
-  // subtle concrete grain
-  for (let i = 0; i < 190; i += 1) {
-    const shade = 220 + Math.floor(Math.random() * 24);
-    ctx.fillStyle = `rgba(${shade},${shade - 3},${shade - 8},0.28)`;
-    ctx.fillRect(Math.random() * 128, Math.random() * 128, 2, 2);
-  }
-
-  // floor slab lines
-  ctx.fillStyle = 'rgba(128,125,117,0.42)';
-  ctx.fillRect(0, 0, 128, 5);
-  ctx.fillStyle = 'rgba(255,255,255,0.35)';
-  ctx.fillRect(0, 5, 128, 2);
-
-  // window bay: frame + glass + mullions
-  ctx.fillStyle = '#3b4650';
-  ctx.fillRect(18, 22, 92, 84);
-  const glass = ctx.createLinearGradient(0, 26, 0, 102);
-  glass.addColorStop(0, '#7f9bab');
-  glass.addColorStop(0.55, '#486375');
-  glass.addColorStop(1, '#2f4554');
-  ctx.fillStyle = glass;
-  ctx.fillRect(23, 27, 82, 74);
-
-  ctx.fillStyle = 'rgba(230,239,242,0.38)';
-  ctx.beginPath();
-  ctx.moveTo(26, 29);
-  ctx.lineTo(60, 29);
-  ctx.lineTo(31, 99);
-  ctx.lineTo(26, 99);
-  ctx.closePath();
-  ctx.fill();
-
-  ctx.fillStyle = '#3b4650';
-  ctx.fillRect(62, 27, 4, 74);
-  ctx.fillRect(23, 62, 82, 4);
-  ctx.fillStyle = 'rgba(255,255,255,0.55)';
-  ctx.fillRect(18, 104, 92, 3);
-  ctx.fillStyle = 'rgba(40,45,48,0.25)';
-  ctx.fillRect(18, 107, 92, 3);
-
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.wrapS = THREE.RepeatWrapping;
-  texture.wrapT = THREE.RepeatWrapping;
-  texture.colorSpace = THREE.SRGBColorSpace;
-  texture.anisotropy = 4;
-  return texture;
-}
-
-function lighten(hex, amount) {
-  return new THREE.Color(hex).lerp(new THREE.Color('#ffffff'), amount);
-}
-
-function createBuildingMaterials() {
-  const facade = createFacadeTexture();
-  const walls = new Map();
-  const roofs = new Map();
-  for (const [category, hex] of Object.entries(CATEGORY_COLORS)) {
-    walls.set(
-      category,
-      new THREE.MeshStandardMaterial({
-        map: facade,
-        color: lighten(hex, 0.62),
-        roughness: 0.86,
-        metalness: 0.0,
-      }),
-    );
-    roofs.set(
-      category,
-      new THREE.MeshStandardMaterial({
-        color: new THREE.Color(hex).lerp(new THREE.Color('#706a62'), 0.68),
-        roughness: 0.92,
-        metalness: 0.0,
-      }),
-    );
-  }
-  return { walls, roofs, facade };
-}
-
-function buildGroundLayer(feature, group, waterMaterial) {
+function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial) {
   const props = feature.properties;
-  const style = GROUND_STYLES[props.groundType];
-  if (!style) return;
-  const isWater = props.groundType === 'water';
-  const material = isWater
-    ? waterMaterial
-    : new THREE.MeshStandardMaterial({
-        color: style.color,
-        roughness: 0.95,
-        metalness: 0.0,
-      });
+  const style = GROUND_STYLES[props.paving ?? props.groundType];
+  if (!style || props.id==='survey-power-steps' || props.id==='survey-rear-stair' || props.id==='survey-court-stairs' || props.id.startsWith('survey-entry-steps')) return;
+  const square=props.id==='survey-entry';
   for (const rings of polygonRings(feature.geometry)) {
-    const geometry = makeFlatGeometry(rings);
+    let geometry = makeFlatGeometry(rings);
     if (!geometry) continue;
+    const bounds=ringBounds(ringToLocal(rings[0]));
+    // The base remains below the sculpted terrain. Subdivide only local
+    // surfaces that may span more than one elevation.
+    if (!square && props.groundType!=='base' && !props.offCampus &&
+        bounds.maxX>-218 && bounds.minX<260 && bounds.minZ<46 && bounds.maxZ>-340) {
+      geometry = new TessellateModifier(1.45, 18).modify(geometry);
+      const pos=geometry.attributes.position;
+      for(let i=0;i<pos.count;i++) pos.setY(i,terraceHeight(pos.getX(i),pos.getZ(i)));
+      geometry.computeVertexNormals();
+    }
+    const sidewalk=['survey-entry-walk','survey-lab-walk'].includes(props.id);
+    const rear={'survey-rear-yard':'clay','ground-70':'concrete','survey-rear-top':'concrete'}[props.id];
+    const map = surface(geometry, rear || (square?'square':sidewalk?'sidewalk':props.groundType), bounds);
+    // Keep the original width while matching pavement and height at road junctions.
+    const roadPaving=style===GROUND_STYLES.road;
+    const material = roadPaving ? roadMaterial : new THREE.MeshLambertMaterial(map ? {map} : {color:style.color});
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = props.name || props.id;
-    mesh.position.y = style.offset;
+    mesh.position.y = square?squareTop:style.offset + (index % 11)*0.0008;
     mesh.receiveShadow = true;
     group.add(mesh);
-    if (props.groundType === 'courtGreen' || props.groundType === 'courtBlue') {
-      const edges = new THREE.EdgesGeometry(geometry, 25);
-      const lineMaterial = new THREE.LineBasicMaterial({
-        color: '#eef2ea',
-        transparent: true,
-        opacity: 0.72,
-      });
-      const lines = new THREE.LineSegments(edges, lineMaterial);
-      lines.position.y = style.offset + 0.012;
-      group.add(lines);
-    }
   }
 }
 
-function buildBuildingFeature(feature, group, materials, interactiveMeshes, obstacles, terrain) {
+function buildBuildingFeature(feature, group, materials, interactiveMeshes, obstacles, terrain, batch, editable) {
   const props = feature.properties;
   const height = Math.max(1, Number(props.height) || 12);
   const category = props.category in CATEGORY_COLORS ? props.category : 'other';
   const interactiveId = props.kind === 'building' ? props.id : props.targetId || props.id;
-  const wallMaterial = materials.walls.get(category);
-  const roofMaterial = materials.roofs.get(category);
+  const refined=detailed(props);
+  const wallMaterial = refined ? new THREE.MeshLambertMaterial({color:wallColor(props)}) : materials.walls.get(category);
+  const roofMaterial = materials.roof;
   const materialPair = [roofMaterial, wallMaterial];
   const meshGroup = new THREE.Group();
   const outerRings = [];
@@ -222,21 +139,16 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     const shape = makeShape(rings);
     if (!shape) continue;
     const geometry = new THREE.ExtrudeGeometry(shape, {
-      depth: height,
+      depth: refined ? shellHeight(props) : height,
       bevelEnabled: false,
       curveSegments: 1,
       steps: 1,
     });
     geometry.rotateX(-Math.PI / 2);
-    const uv = geometry.getAttribute('uv');
-    if (uv) {
-      for (let i = 0; i < uv.count; i += 1) {
-        uv.setXY(i, uv.getX(i) / 4.2, uv.getY(i) / 3.35);
-      }
-      uv.needsUpdate = true;
-    }
+    if(!refined)alignWindows(geometry, props.levels, height, category==='dorm');
     const mesh = new THREE.Mesh(geometry, materialPair);
-    mesh.position.y = 0.055;
+    mesh.name = props.name+' · 主体';
+    mesh.position.y = refined ? 0 : 0.055;
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     mesh.userData.itemId = interactiveId;
@@ -257,7 +169,22 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
 
   if (!outerRings.length) return null;
   const baseBounds = ringBounds(outerRings[0]);
-  const baseY = terrain ? terrain.heightAtLocal(baseBounds.cx, baseBounds.cz) : 0;
+  const baseY = terrain ? terraceHeight(baseBounds.cx, baseBounds.cz) : 0;
+  if(refined){
+    const kit=detailKit(meshGroup,editable);
+    const polygons=polygonRings(feature.geometry).map(p=>p.map(ringToLocal));
+    const widths=polygons.map(([r])=>{const b=ringBounds(r);return b.maxX-b.minX});
+    const primary=widths.indexOf(Math.max(...widths));
+    polygons.forEach((p,i)=>buildExterior(props,p,kit,meshGroup,i===primary));
+    if(props.id==='building-25')buildLibraryEntry(kit);
+    kit.finish();
+  }else{
+    const details = editable ? createBatch(meshGroup) : batch;
+    polygonRings(feature.geometry).forEach((rings,i) => {
+      detailBuilding(props, rings.map(ringToLocal), details, editable ? meshGroup : group, 0.055 + (editable ? 0 : baseY), i===0);
+    });
+    if (editable) details.finish();
+  }
   meshGroup.position.y = baseY;
   box.translate(new THREE.Vector3(0, baseY, 0));
   meshGroup.name = props.name || props.id;
@@ -270,7 +197,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     name: props.name || props.id,
     type: props.kind === 'building' ? 'building' : props.kind,
     category,
-    categoryLabel: CATEGORY_LABELS[category] || '建筑',
+    categoryLabel: props.categoryLabel || CATEGORY_LABELS[category] || '建筑',
     color: CATEGORY_COLORS[category] || '#8d9db5',
     height,
     levels: Number(props.levels) || null,
@@ -282,18 +209,18 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
 }
 
 function groundYAt(x, z, terrain) {
-  return terrain ? Math.max(0, terrain.heightAtLocal(x, z)) : 0;
+  return terrain ? Math.max(terraceHeight(x,z), terrain.heightAtLocal(x, z)) : 0;
 }
 
 function buildPavilion(terrain, x, z, group, obstacles, interactiveMeshes, itemId) {
-  const ground = terrain ? Math.max(0, terrain.heightAtLocal(x, z)) : 0;
+  const ground = terraceHeight(x,z);
   const pavilion = new THREE.Group();
   pavilion.name = '好心亭亭子';
   pavilion.position.set(x, ground, z);
 
   const stoneMat = new THREE.MeshStandardMaterial({ color: '#b8b2a4', roughness: 0.95 });
   const woodMat = new THREE.MeshStandardMaterial({ color: '#9a3f32', roughness: 0.72 });
-  const roofMat = new THREE.MeshStandardMaterial({ color: '#b98a3e', roughness: 0.7, metalness: 0.12, side: THREE.DoubleSide });
+  const roofMat = new THREE.MeshStandardMaterial({ color: '#b05d35', roughness: 0.7, metalness: 0.12, side: THREE.DoubleSide });
   const goldMat = new THREE.MeshStandardMaterial({ color: '#d8b45a', roughness: 0.45, metalness: 0.35 });
 
   // stone plinth + steps
@@ -313,46 +240,44 @@ function buildPavilion(terrain, x, z, group, obstacles, interactiveMeshes, itemI
     pavilion.add(column);
   }
 
-  // top ring beam
-  const beam = new THREE.Mesh(new THREE.TorusGeometry(4.0, 0.2, 6, 24), woodMat);
-  beam.rotation.x = Math.PI / 2;
-  beam.position.y = 4.66;
-  pavilion.add(beam);
-
-  // double-eave hip roof with upturned corners
-  const makeEave = (radius, height, radialSegments) => {
-    const geometry = new THREE.ConeGeometry(radius, height, radialSegments, 1, true);
-    const pos = geometry.attributes.position;
-    for (let i = 0; i < pos.count; i += 1) {
-      const y = pos.getY(i);
-      if (y < 0) {
-        const x = pos.getX(i);
-        const z = pos.getZ(i);
-        const r = Math.hypot(x, z);
-        const lift = (r / radius) ** 2 * 0.55;
-        pos.setY(i, y + lift);
+  // The eaves follow a raised hexagonal outline, with a curved lip at each tip.
+  const blue = new THREE.MeshStandardMaterial({color:'#226188'});
+  function eave(y,r,h) {
+    const vertices=[], indices=[];
+    const count=36;
+    for (let row=0;row<=6;row++) {
+      const t=row/6;
+      for (let k=0;k<count;k++) {
+        const a=Math.floor(k/6)*Math.PI/3+Math.PI/6, b=a+Math.PI/3, f=(k%6)/6;
+        const dx=THREE.MathUtils.lerp(Math.cos(a),Math.cos(b),f);
+        const dz=THREE.MathUtils.lerp(Math.sin(a),Math.sin(b),f);
+        const lift=h*(1-t)**2+0.85*(2*f-1)**4*t**4;
+        vertices.push(dx*r*t,y+lift,dz*r*t);
+        if (row===0) continue;
+        const i=(row-1)*count+k, j=(row-1)*count+(k+1)%count;
+        indices.push(i,j,i+count,j,j+count,i+count);
       }
     }
-    geometry.computeVertexNormals();
-    return geometry;
-  };
-  const lowerRoof = new THREE.Mesh(makeEave(6.8, 2.0, 8), roofMat);
-  lowerRoof.position.y = 5.85;
-  lowerRoof.castShadow = true;
-  pavilion.add(lowerRoof);
-  const eaveTrim = new THREE.Mesh(new THREE.TorusGeometry(6.75, 0.09, 5, 32), goldMat);
-  eaveTrim.rotation.x = Math.PI / 2;
-  eaveTrim.position.y = 4.92;
-  pavilion.add(eaveTrim);
-
-  const upperRoof = new THREE.Mesh(makeEave(4.1, 1.7, 8), roofMat);
-  upperRoof.position.y = 7.75;
-  upperRoof.castShadow = true;
-  pavilion.add(upperRoof);
-  const upperTrim = new THREE.Mesh(new THREE.TorusGeometry(4.05, 0.07, 5, 32), goldMat);
-  upperTrim.rotation.x = Math.PI / 2;
-  upperTrim.position.y = 6.93;
-  pavilion.add(upperTrim);
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const mesh=new THREE.Mesh(geo,roofMat);
+    mesh.castShadow=true;
+    pavilion.add(mesh);
+    const trim=new THREE.Mesh(geo,goldMat);
+    trim.position.y=-0.14;
+    trim.material.side=THREE.DoubleSide;
+    pavilion.add(trim);
+    const beam=new THREE.Mesh(new THREE.CylinderGeometry(r*0.75,r*0.75,0.72,6),blue);
+    beam.position.y=y-0.42;
+    pavilion.add(beam);
+  }
+  eave(5.04,6.8,2.2);
+  eave(7.05,4.25,1.75);
+  const drum=new THREE.Mesh(new THREE.CylinderGeometry(2.45,2.9,1.6,6),woodMat);
+  drum.position.y=6;
+  pavilion.add(drum);
 
   const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.85, 0.45, 8), roofMat);
   topCap.position.y = 8.7;
@@ -382,98 +307,17 @@ function buildPavilion(terrain, x, z, group, obstacles, interactiveMeshes, itemI
   return pavilion;
 }
 
-function buildTrees(groundFeatures, baseRing, terrain, group) {
-  const greenPolygons = [];
-  const blockedPolygons = [];
-  for (const feature of groundFeatures) {
-    const type = feature.properties.groundType;
-    for (const rings of polygonRings(feature.geometry)) {
-      const local = rings.map(ringToLocal);
-      if (type === 'green') greenPolygons.push(local);
-      else if (type !== 'base' && type !== 'water') blockedPolygons.push(local);
-    }
-  }
-  const baseLocal = ringToLocal(baseRing);
-  const rng = makeRng(20261228);
-  const trees = [];
-
-  function blocked(x, z) {
-    for (const rings of blockedPolygons) {
-      if (pointInPolygon(x, z, rings)) return true;
-    }
-    return false;
-  }
-
-  // trees in the two green areas
-  for (const rings of greenPolygons) {
-    const bounds = ringBounds(rings[0]);
-    let placed = 0;
-    let attempts = 0;
-    while (placed < 90 && attempts < 1800) {
-      attempts += 1;
-      const x = bounds.minX + rng() * (bounds.maxX - bounds.minX);
-      const z = bounds.minZ + rng() * (bounds.maxZ - bounds.minZ);
-      if (!pointInPolygon(x, z, rings)) continue;
-      if (blocked(x, z)) continue;
-      placed += 1;
-      trees.push({ x, y: 0, z, scale: 0.72 + rng() * 0.7, tone: rng() });
-    }
-  }
-
-  // a soft belt of trees just outside the campus boundary
-  const campusBounds = ringBounds(baseLocal);
-  let outerPlaced = 0;
-  let outerAttempts = 0;
-  while (outerPlaced < 85 && outerAttempts < 1800) {
-    outerAttempts += 1;
-    const x = campusBounds.minX - 80 + rng() * (campusBounds.maxX - campusBounds.minX + 160);
-    const z = campusBounds.minZ - 80 + rng() * (campusBounds.maxZ - campusBounds.minZ + 160);
-    if (pointInPolygon(x, z, [baseLocal])) continue;
-    const y = terrain ? terrain.heightAtLocal(x, z) : 0;
-    if (y < -0.5) continue;
-    outerPlaced += 1;
-    trees.push({ x, y, z, scale: 0.9 + rng() * 0.8, tone: rng() });
-  }
-
-  const trunkGeometry = new THREE.CylinderGeometry(0.3, 0.48, 4.2, 6);
-  trunkGeometry.translate(0, 2.1, 0);
-  const canopyGeometry = new THREE.IcosahedronGeometry(2.8, 1);
-  canopyGeometry.translate(0, 5.9, 0);
-
-  const trunkMaterial = new THREE.MeshStandardMaterial({ color: '#5b4534', roughness: 1 });
-  const canopyMaterial = new THREE.MeshStandardMaterial({
-    color: '#ffffff',
-    roughness: 0.94,
-    flatShading: true,
-  });
-
-  const trunks = new THREE.InstancedMesh(trunkGeometry, trunkMaterial, trees.length);
-  const canopies = new THREE.InstancedMesh(canopyGeometry, canopyMaterial, trees.length);
-  trunks.castShadow = true;
-  trunks.receiveShadow = true;
-  canopies.castShadow = true;
-  canopies.receiveShadow = true;
-
-  const matrix = new THREE.Matrix4();
-  const quaternion = new THREE.Quaternion();
-  const position = new THREE.Vector3();
-  const scale = new THREE.Vector3();
-  const colorA = new THREE.Color('#35613d');
-  const colorB = new THREE.Color('#59804e');
-
-  trees.forEach((tree, i) => {
-    position.set(tree.x, tree.y, tree.z);
-    quaternion.setFromAxisAngle(new THREE.Vector3(0, 1, 0), tree.tone * Math.PI * 2);
-    scale.setScalar(tree.scale);
-    matrix.compose(position, quaternion, scale);
-    trunks.setMatrixAt(i, matrix);
-    canopies.setMatrixAt(i, matrix);
-    canopies.setColorAt(i, colorA.clone().lerp(colorB, tree.tone));
-  });
-  trunks.instanceMatrix.needsUpdate = true;
-  canopies.instanceMatrix.needsUpdate = true;
-  if (canopies.instanceColor) canopies.instanceColor.needsUpdate = true;
-  group.add(trunks, canopies);
+function corridor(feature, group, editable, features) {
+  const bridge=new THREE.Group();
+  bridge.name=feature.properties.name;
+  const kit=detailKit(bridge,editable);
+  const bounds=ringBounds(ringToLocal(feature.geometry.coordinates[0]));
+  const members=features.filter(({properties:p})=>p.kind==='building' && p.group===feature.properties.group)
+    .map(f=>ringBounds(ringToLocal(f.geometry.coordinates[0]))).sort((a,b)=>a.minZ-b.minZ);
+  const spans=members.slice(1).map((next,i)=>[members[i].maxZ,next.minZ]);
+  makeBridge(feature.properties,bounds,kit,spans);
+  kit.finish();
+  group.add(bridge);
 }
 
 export function getBaseRing(geojson) {
@@ -483,10 +327,14 @@ export function getBaseRing(geojson) {
   return base?.geometry?.coordinates?.[0] ?? [];
 }
 
-export function buildCampus(geojson, terrain) {
+export function buildCampus(geojson, terrain, { editable=false }={}) {
   const group = new THREE.Group();
   group.name = 'campus';
-  const materials = createBuildingMaterials();
+  const materials = buildingMaterials(Object.keys(CATEGORY_COLORS));
+  const batch = createBatch(group);
+  const surface = surfaces();
+  const roadMaterial = new THREE.MeshLambertMaterial({color:GROUND_STYLES.road.color});
+  const steps = [createStaircase(null,true),createStaircase(batch,false)];
   const interactiveMeshes = [];
   const items = [];
   const obstacles = [];
@@ -496,21 +344,15 @@ export function buildCampus(geojson, terrain) {
   for (const feature of geojson.features) {
     const kind = feature.properties.kind;
     if (kind === 'ground') groundFeatures.push(feature);
-    else if (kind === 'building' || kind === 'corridor' || kind === 'stairs') {
+    else if (kind === 'corridor') corridor(feature,group,editable,geojson.features);
+    else if (kind === 'building') {
       buildingFeatures.push(feature);
     }
   }
 
-  const waterMaterial = new THREE.MeshStandardMaterial({
-    color: GROUND_STYLES.water.color,
-    roughness: 0.16,
-    metalness: 0.2,
-    transparent: true,
-    opacity: 0.9,
-  });
-
-  for (const feature of groundFeatures) {
-    buildGroundLayer(feature, group, waterMaterial);
+  // Break depth ties at same-material road junctions and path crossings.
+  for (const [index, feature] of groundFeatures.entries()) {
+    buildGroundLayer(feature, group, surface, terrain, index, roadMaterial);
     if (feature.properties.groundType === 'water') {
       for (const rings of polygonRings(feature.geometry)) {
         obstacles.push(rings.map(ringToLocal));
@@ -526,6 +368,8 @@ export function buildCampus(geojson, terrain) {
       interactiveMeshes,
       obstacles,
       terrain,
+      batch,
+      editable,
     );
     if (item) items.push(item);
   }
@@ -563,28 +407,31 @@ export function buildCampus(geojson, terrain) {
     buildPavilion(terrain, local[0], local[1], group, obstacles, interactiveMeshes, feature.properties.id);
   }
 
-  buildTrees(groundFeatures, getBaseRing(geojson), terrain, group);
-
-  // soft ring markers for scene points of interest
-  const ringGeometry = new THREE.RingGeometry(2.2, 3.1, 24);
-  ringGeometry.rotateX(-Math.PI / 2);
-  const ringMaterial = new THREE.MeshBasicMaterial({
-    color: '#ffe7a3',
-    transparent: true,
-    opacity: 0.72,
-    depthWrite: false,
-  });
-  for (const item of items) {
-    if (item.type !== 'scene') continue;
-    if (item.name === '好心亭') continue;
-    const ring = new THREE.Mesh(ringGeometry, ringMaterial);
-    ring.position.set(item.anchor.x, item.baseY + 0.18, item.anchor.z);
-    group.add(ring);
+  if(groundFeatures.some(f=>f.properties.id==='survey-court-stairs'))buildCourts(group,batch,obstacles);
+  landscape(geojson, terrain, group, batch, obstacles);
+  batch.finish();
+  const ground = groundFeatures.flatMap(f => {
+    const style=GROUND_STYLES[f.properties.paving ?? f.properties.groundType];
+    return polygonRings(f.geometry).map(p => {
+      const rings = p.map(ringToLocal);
+      return { ...ringBounds(rings[0]), rings, y:style.offset };
+    });
+  }).sort((a,b)=>b.y-a.y);
+  const entry=groundFeatures.find(f=>f.properties.id==='survey-entry');
+  const squareRings=entry?.geometry.coordinates.map(ringToLocal);
+  function floorAt(x,z,feet) {
+    const rear=rearFloor(x,z);
+    if(rear!=null)return rear;
+    const tread=courtFloor(x,z);
+    if(tread!=null)return tread;
+    const raised=squareRings && squareFloor(x,z,squareRings);
+    if(raised!=null)return raised;
+    const layer=ground.find(g=>x>=g.minX && x<=g.maxX && z>=g.minZ && z<=g.maxZ && pointInPolygon(x,z,g.rings));
+    const y=Math.max(0,terrain.heightAtLocal(x,z));
+    return Math.max(y, terraceHeight(x,z) + Math.max(layer?.y || 0, steps[0](x,z,feet), steps[1](x,z)));
   }
-
   return {
-    group,
-    items,
+    group, items, floorAt,
     itemMap: new Map(items.map((item) => [item.id, item])),
     obstacles,
     interactiveMeshes,
@@ -607,4 +454,17 @@ export function collides(obstacles, x, z, radius = 0.75) {
     }
   }
   return false;
+}
+
+// Construct selected architecture only, with a common zero datum and no map.
+export function buildStudies(features){
+  const group=new THREE.Group();
+  const materials=buildingMaterials([]);
+  for(const feature of features){
+    if(feature.properties.kind==='corridor')corridor(feature,group,true,features);
+    else if(feature.properties.kind==='building' && detailed(feature.properties)){
+      buildBuildingFeature(feature,group,materials,[],[],null,null,true);
+    }
+  }
+  return group;
 }

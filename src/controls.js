@@ -1,5 +1,8 @@
+import { libraryBlocked, libraryCeiling } from './library-entry.js';
+import { gate } from './survey.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { arrival, views } from './visits.js';
 import { collides } from './campus.js';
 
 const EYE_HEIGHT = 1.7;
@@ -18,10 +21,11 @@ function easeInOutCubic(t) {
 }
 
 export class TourControls {
-  constructor(camera, domElement, { terrain, obstacles, baseRingLocal, onModeChange }) {
+  constructor(camera, domElement, { terrain, floorAt, obstacles, baseRingLocal, onModeChange }) {
     this.camera = camera;
     this.domElement = domElement;
     this.terrain = terrain;
+    this.floorAt = floorAt;
     this.obstacles = obstacles;
     this.baseRingLocal = baseRingLocal;
     this.onModeChange = onModeChange || (() => {});
@@ -38,18 +42,19 @@ export class TourControls {
     this.lastLookX = 0;
     this.lastLookY = 0;
 
-    this.overviewState = {
-      position: new THREE.Vector3(320, 390, 520),
-      target: new THREE.Vector3(-10, 0, 10),
+    this.home = {
+      position: new THREE.Vector3(210, 600, 680),
+      target: new THREE.Vector3(-26, 0, -52),
     };
 
+    this.overviewState = { position: this.home.position.clone(), target: this.home.target.clone() };
     this.orbit = new OrbitControls(camera, domElement);
     this.orbit.enableDamping = true;
     this.orbit.dampingFactor = 0.075;
-    this.orbit.minDistance = 55;
+    this.orbit.minDistance = 7;
     this.orbit.maxDistance = 2100;
     this.orbit.minPolarAngle = 0.16;
-    this.orbit.maxPolarAngle = Math.PI * 0.48;
+    this.orbit.maxPolarAngle = Math.PI * 0.498;
     this.orbit.target.copy(this.overviewState.target);
     camera.position.copy(this.overviewState.position);
     this.orbit.update();
@@ -61,6 +66,7 @@ export class TourControls {
   _bindEvents() {
     this._onKeyDown = (event) => {
       const target = event.target;
+      if (target?.closest?.('dialog[open]')) return;
       if (
         target instanceof HTMLElement &&
         (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
@@ -135,7 +141,8 @@ export class TourControls {
   }
 
   groundHeightAt(x, z) {
-    return Math.max(0, this.terrain.heightAtLocal(x, z));
+    const feet=this.mode==='walk'?this.camera.position.y-EYE_HEIGHT-this.jumpOffset:Infinity;
+    return this.floorAt(x,z,feet);
   }
 
   _clampOverview() {
@@ -178,6 +185,8 @@ export class TourControls {
     this.mode = mode;
     this.keys.clear();
     this.flight = null;
+    this.lookPointerId = null;
+    this.setJoystick(0,0);
     this.jumpOffset = 0;
     this.verticalVelocity = 0;
     this.onGround = true;
@@ -191,18 +200,11 @@ export class TourControls {
     } else {
       this.orbit.enabled = false;
       if (mode === 'walk') {
-        if (previous === 'overview' || previous === 'fly') {
-          if (previous === 'overview') {
-            this.yaw = Math.PI;
-            this.pitch = -0.04;
-            const x = 10;
-            const z = -310;
-            this.camera.position.set(x, this.groundHeightAt(x, z) + EYE_HEIGHT, z);
-          } else {
-            this._anglesFromCamera();
-            const g = this.groundHeightAt(this.camera.position.x, this.camera.position.z);
-            this.camera.position.y = g + EYE_HEIGHT;
-          }
+        if (previous === 'overview' || collides(this.obstacles,this.camera.position.x,this.camera.position.z)) {
+          this.walkTo();
+        } else {
+          this._anglesFromCamera();
+          this.camera.position.y = this.groundHeightAt(this.camera.position.x,this.camera.position.z) + EYE_HEIGHT;
         }
       } else if (mode === 'fly') {
         this._anglesFromCamera();
@@ -212,40 +214,36 @@ export class TourControls {
     this.onModeChange(mode);
   }
 
-  resetCurrentMode() {
-    if (this.mode === 'overview') {
-      this.focusHome();
-      return;
-    }
-    if (this.mode === 'walk') {
-      const x = 10;
-      const z = -310;
-      this.yaw = Math.PI;
-      this.pitch = -0.04;
-      this.camera.position.set(x, this.groundHeightAt(x, z) + EYE_HEIGHT, z);
-      this._syncCameraFromAngles();
-      this.jumpOffset = 0;
-      this.verticalVelocity = 0;
-      this.onGround = true;
-    }
+  walkTo(item) {
+    const [x,z] = item ? arrival(item, this.obstacles) : [gate.x,gate.z-22];
+    this.camera.position.set(x, this.groundHeightAt(x,z)+EYE_HEIGHT, z);
+    this.yaw = item ? Math.atan2(x-item.anchor.x,z-item.anchor.z) : Math.PI;
+    this.pitch = item?.height ? 0.2 : 0.05;
+    this.jumpOffset = this.verticalVelocity = 0;
+    this.onGround = true;
+    this._syncCameraFromAngles();
   }
 
   focusHome() {
-    this._flyTo(this.overviewState.position, this.overviewState.target, 0.9);
+    this.setMode('overview');
+    this._flyTo(this.home.position, this.home.target, 0.9);
   }
 
   focusItem(item) {
+    this.setMode('overview');
+    if (views[item.id]) {
+      const [eye,look] = views[item.id];
+      this._flyTo(new THREE.Vector3(...eye), new THREE.Vector3(...look), 1.1);
+      return;
+    }
     const box = item.box;
     const center = box.getCenter(new THREE.Vector3());
     const size = box.getSize(new THREE.Vector3());
-    const target = new THREE.Vector3(center.x, Math.min(center.y, item.height ? item.height * 0.45 : 4), center.z);
+    const target = new THREE.Vector3(center.x, center.y, center.z);
     const span = Math.max(size.x, size.z, size.y || 0);
-    const distance = clamp(span * 2.3 + (item.height || 0) * 1.4, 70, 480);
+    const distance = clamp((span * 1.36 + (item.height || 0)) / Math.min(1,this.camera.aspect), 55, 480);
     const direction = new THREE.Vector3(0.58, 0.78, 1).normalize();
     const destination = target.clone().addScaledVector(direction, distance);
-    if (this.mode !== 'overview') {
-      this.setMode('overview');
-    }
     this._flyTo(destination, target, 0.85);
   }
 
@@ -269,6 +267,9 @@ export class TourControls {
         const k = easeInOutCubic(t);
         this.camera.position.lerpVectors(this.flight.fromPosition, this.flight.toPosition, k);
         this.orbit.target.lerpVectors(this.flight.fromTarget, this.flight.toTarget, k);
+        const arc = Math.min(120, this.flight.fromPosition.distanceTo(this.flight.toPosition)*0.24);
+        this.camera.position.y += Math.sin(k*Math.PI)*arc;
+        this._clampOverview();
         this.camera.lookAt(this.orbit.target);
         if (t >= 1) {
           this.flight = null;
@@ -311,12 +312,14 @@ export class TourControls {
       const currentZ = this.camera.position.z;
       const nextX = currentX + dx;
       const nextZ = currentZ + dz;
-      if (!collides(this.obstacles, nextX, nextZ, 0.75)) {
+      const feet=this.camera.position.y-EYE_HEIGHT-this.jumpOffset;
+      const clear=(x,z)=>!libraryBlocked(x,z,feet) && !collides(this.obstacles,x,z,.75);
+      if (clear(nextX,nextZ)) {
         this.camera.position.x = nextX;
         this.camera.position.z = nextZ;
       } else {
-        if (!collides(this.obstacles, nextX, currentZ, 0.75)) this.camera.position.x = nextX;
-        else if (!collides(this.obstacles, currentX, nextZ, 0.75)) this.camera.position.z = nextZ;
+        if (clear(nextX,currentZ)) this.camera.position.x = nextX;
+        else if (clear(currentX,nextZ)) this.camera.position.z = nextZ;
       }
 
       if (!this.onGround) {
@@ -328,7 +331,13 @@ export class TourControls {
           this.onGround = true;
         }
       }
-      const ground = this.groundHeightAt(this.camera.position.x, this.camera.position.z);
+      const {x,z}=this.camera.position;
+      const ground=this.floorAt(x,z,feet);
+      const jumpLimit=Math.max(0,libraryCeiling(x,z,feet)-ground-EYE_HEIGHT-.16);
+      if(this.jumpOffset>jumpLimit){
+        this.jumpOffset=jumpLimit;
+        this.verticalVelocity=Math.min(0,this.verticalVelocity);
+      }
       this.camera.position.y = ground + EYE_HEIGHT + this.jumpOffset;
       this._syncCameraFromAngles();
     } else {

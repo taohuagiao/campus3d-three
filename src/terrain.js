@@ -1,6 +1,9 @@
+import { terraceHeight } from './terraces.js';
+import { gate, streetBeds, local } from './survey.js';
 import * as THREE from 'three';
 import {
   distanceToRing,
+  distanceToSegment,
   localToLonLat,
   lonLatToLocal,
   pointInRing,
@@ -11,6 +14,7 @@ import {
   buildField,
   fieldBounds,
   sampleField,
+  smoothstep,
 } from './terrain-field.js';
 
 function clamp(value, min, max) {
@@ -18,7 +22,20 @@ function clamp(value, min, max) {
 }
 
 const HILL_FINE_HALF = 120;
-const HILL_FINE_STEP = 3;
+const HILL_FINE_STEP = 1.6;
+
+// Level only the surveyed street strips. Blend back to the DEM beyond the
+// pavement, leaving the campus boundary and surrounding hills unchanged.
+function streetGrade(x,z,h) {
+  if (z>-335 && x<380) return h;
+  let gap=Infinity;
+  for(const {a,b,radius} of streetBeds){
+    const d=distanceToSegment(x,z,a.x,a.z,b.x,b.z)-radius;
+    if(d<=0)return PLATE;
+    gap=Math.min(gap,d);
+  }
+  return PLATE+(h-PLATE)*smoothstep(0,25,gap);
+}
 
 function bilinear(data, width, height, bounds, pixelSize, lon, lat) {
   const fx = clamp((lon - bounds.west) / pixelSize - 0.5, 0, width - 1);
@@ -113,16 +130,25 @@ export async function loadTerrain({
       return this.field;
     },
     surfaceAtLocal(x, z) {
+      // Keep the approach to the north gate clear of the terrain edge blend.
+      if (z < -315 && z > -382 && Math.abs(x-gate.x) < 32) return PLATE;
       const field = this.ensureField();
       if (field) {
         const sampled = sampleField(field, x, z);
-        if (sampled !== null) return sampled;
+        if (sampled !== null) {
+          // Replace the former single hill with surveyed levels. The
+          // original field still supplies the surrounding ridges.
+          const rise=terraceHeight(x,z);
+          if(rise>0 || Math.hypot(x-hillCenter.x,z-hillCenter.z)<HILL_FINE_HALF)
+            return PLATE+rise;
+          return streetGrade(x,z,sampled);
+        }
       }
       const elevation = this.rawElevationLocal(x, z);
       if (this.baseRingLocal && pointInRing(x, z, this.baseRingLocal)) {
         return PLATE;
       }
-      return elevation;
+      return streetGrade(x,z,elevation);
     },
     heightAtLocal(x, z) {
       return this.surfaceAtLocal(x, z);
@@ -130,9 +156,9 @@ export async function loadTerrain({
   };
 }
 
-const LOW = new THREE.Color('#3e5a3d');
-const MID = new THREE.Color('#5d6f4b');
-const HIGH = new THREE.Color('#7d7d5f');
+const LOW = new THREE.Color('#8ab969');
+const MID = new THREE.Color('#82aa66');
+const HIGH = new THREE.Color('#739962');
 const WATER_TINT = new THREE.Color('#244a56');
 
 export function buildTerrainMesh(terrain, baseRing) {
@@ -160,12 +186,29 @@ export function buildTerrainMesh(terrain, baseRing) {
     out.sort((a, b) => a - b);
     return out;
   };
-  const hillMinX = hillCenter.x - HILL_FINE_HALF;
-  const hillMaxX = hillCenter.x + HILL_FINE_HALF;
-  const hillMinZ = hillCenter.z - HILL_FINE_HALF;
-  const hillMaxZ = hillCenter.z + HILL_FINE_HALF;
-  const xs = refineAxis(coarseX, hillMinX, hillMaxX);
-  const zs = refineAxis(coarseZ, hillMinZ, hillMaxZ);
+  const hillMinX = -218;
+  const hillMaxX = 260;
+  const hillMinZ = -310;
+  const hillMaxZ = 46;
+  const hillXs = refineAxis(coarseX, hillMinX, hillMaxX);
+  const xs = refineAxis(refineAxis(hillXs,390,520),-508,-470);
+  const zs = refineAxis(refineAxis(coarseZ, hillMinZ, hillMaxZ),-435,-310);
+  // Keep the triangulated embankment inside the narrow retaining wall.
+  for(const v of [735.5,736])zs.push(local(1104,v).z);
+  // Pin terrain edges to the embankment and the two road shoulders.
+  for(const u of [1160.5,1164,1168,1172.6,1174])xs.push(local(u,636).x);
+  // Match the grid diagonals to u + v = 1899 at the foot of the bank.
+  // Otherwise triangles straddling the toe poke through the stone facing.
+  function alignCorner(axis,at){
+    const first=axis.findIndex(value=>value>=at(0));
+    const after=axis.findIndex(value=>value>at(10));
+    axis.splice(first,after-first,...Array.from({length:11},(_,i)=>at(i)));
+  }
+  for(const v of [638,644,646,656])zs.push(local(1164,v).z);
+  xs.sort((a,b)=>a-b);
+  zs.sort((a,b)=>a-b);
+  alignCorner(xs,i=>local(1250+i,636).x);
+  alignCorner(zs,i=>local(1244,639+i).z);
   const cols = xs.length;
   const rows = zs.length;
   const count = cols * rows;
@@ -270,6 +313,7 @@ export function createSkyDome() {
           ? mix(midColor, topColor, smoothstep(0.18, 0.75, h))
           : mix(bottomColor, midColor, smoothstep(-0.08, 0.18, h));
         gl_FragColor = vec4(color, 1.0);
+        #include <colorspace_fragment>
       }
     `,
   });

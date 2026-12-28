@@ -1,0 +1,118 @@
+import { local, courts, courtBend, powerSteps } from './survey.js';
+import { smoothstep } from './terrain-field.js';
+
+// Approximate relative heights, metres above the entrance. FABDEM samples
+// constrain the rise, aerial photos constrain the breaks between platforms.
+// Horizontal controls are in the same north-up pixel frame as survey.js.
+const gateV=courts.gates.find(([x])=>x===courts.west)[1];
+const origin=local(0,0), end=local(1994,1523);
+const sx=1994/(end.x-origin.x), sz=1523/(end.z-origin.z);
+const mix=(a,b,t)=>a+(b-a)*t;
+const ramp=(a,b,v)=>Math.max(0,Math.min(1,(v-a)/(b-a)));
+const band=(a,b,c,d,v)=>smoothstep(a,b,v)*(1-smoothstep(c,d,v));
+
+export function terraceHeight(x,z) {
+  const u=(x-origin.x)*sx, v=(z-origin.z)*sz;
+  if(u<700 || u>1540 || v<135 || v>805)return 0;
+
+  // North labs flank a gently rising central drive. The two lab pads
+  // stay level along their entire facades.
+  const gateRise=2.1*ramp(195,302,v);
+  const labRise=2.1*smoothstep(135,185,v);
+  const north=mix(labRise,gateRise,band(1076,1090,1149,1156,u));
+  const dining=north+.9*ramp(309,341,v);
+  const northDeck=dining*smoothstep(902,926,u);
+  const eastDeck=north+3.9*ramp(285,327,v);
+  // Leave the junction level for a few metres, climb to the landing
+  // above the square, then rise again towards the basketball courts.
+  const approach=north+4.4*ramp(316,365,v)+1.65*ramp(380,419,v)
+    +2.45*ramp(419,502,v);
+  const lane=mix(approach,6,smoothstep(615,709,v));
+  let east=mix(lane,eastDeck,smoothstep(1169,1174,u));
+  // South-facing reference: the bottom road rises to the left corner.
+  // Beyond that exit the dorm-side lane descends towards the far end.
+  const {lower,upper,start,end}=courts;
+  const cross=8.15+(lower-8.15)*ramp(1166,1255,u);
+  const dormLane=mix(lower,6,ramp(455,602,v));
+  const bend=mix(cross,dormLane,smoothstep(419,433,v));
+  east=mix(east,bend,band(1166,1171,1271,1280,u)*band(405,414,620,662,v));
+  const court=mix(lower,upper,ramp(start,end,v));
+  east=mix(east,court,band(1169,1174,1254,1260,u)*band(424,435,633,667,v));
+  // Keep the power-house lane below the upper courts. Meet the lower
+  // landing before the stairs and climb gradually alongside the red wall.
+  const laneGrade=8.15+(lower-8.15)*ramp(419,gateV-5,v)
+    +(10.6-lower)*ramp(start,536,v);
+  const verge=mix(laneGrade,court,smoothstep(1172.6,1174,u));
+
+  east=mix(east,lower,band(1250,1253,1269,1275,u)*band(433,441,450,455,v));
+  east*=1-smoothstep(1426,1447,u);
+  east*=1-smoothstep(748,805,v);
+  const west=northDeck*(1-smoothstep(570,712,v));
+  const landing=band(345,366,380,402,v);
+  const blend=mix(smoothstep(1126,1155,u),ramp(1141,1150,u),landing);
+  let h=mix(west,east,blend);
+  // Lower the canteen landing only, leaving the square and street unchanged.
+  h=mix(h,2.45,band(1070,1080,1087,1093,u)*band(331,363,383,408,v));
+
+  // The pavilion, red contour walk and lower garden sit on successive
+  // benches. Extend the middle bench east to meet the transformer apron.
+  const radial=Math.hypot((u-979)/1.13,v-565);
+  const edge=mix(700,798,smoothstep(570,647,v));
+  const hill=5.8*band(edge,900,1103,1165,u)*band(416,457,635,710,v)
+    +5.2*band(edge+22,875,1090,1160,u)*band(462,492,610,690,v)
+    +6.5*(1-smoothstep(23,70,radial));
+  h=Math.max(h,hill);
+  // Keep the canteen-side entrance flush with the raised plaza.
+  h=mix(h,4.94,band(1091,1105,1127,1144,u)*band(389,406,419,459,v));
+  const plant=band(1030,1113,1160,1166,u)*band(437,515,585,662,v);
+  h=mix(h,11.6,plant);
+  // Apply the entire paved cross section after hill and building pads.
+  // Both kerbs (u=1161 and 1171) follow the same longitudinal profile.
+  const laneMask=band(1159,1160.5,1174,1175,u)*band(419,435,609,628,v);
+  h=mix(h,verge,laneMask);
+  // Dorm road wraps around the foot of the stone bank. The upper path
+  // meets the power-house lane without cutting through the court fence.
+  if(u>1150 && u<1276 && v>485 && v<668){
+    const {low,high}=courtBend;
+    const rim=mix(10.6,high,smoothstep(1172,1174,u));
+    // The three planes meet along the chamfer at the dorm-side turn.
+    const drop=Math.max(ramp(639,649,v),ramp(1253,1260,u),ramp(1892,1899,u+v));
+    const south=mix(rim,low,drop);
+    const eastBank=mix(verge,mix(dormLane,court,ramp(1260,1253,u)),smoothstep(1173,1174,u));
+    const bank=mix(eastBank,south,smoothstep(610,632,v));
+    const zone=band(1150,1156,1268,1276,u)*band(485,505,659,668,v);
+    h=mix(h,bank,zone*Math.max(smoothstep(1173,1174,u),smoothstep(605,634,v)));
+  }
+  // Lower road turns east at the foot of the stairs. The grass on
+  // both sides rises with the flights, leaving the landing horizontal.
+  if(v>600 && v<720 && u>1126 && u<1210){
+    const st=powerSteps;
+    const mid=mix(st.low,st.high,st.first/(st.first+st.second));
+    const bed=mix(st.low,mid,ramp(st.foot,st.landing,v))
+      +(st.high-mid)*ramp(st.turn,st.head,v);
+    const center=st.west-14*ramp(661,705,v);
+    const side=st.west+(st.east-st.west)*ramp(st.turn,st.head,v);
+    const cover=band(center-23,center-5,Math.max(1171.5,side+4),1173.9,u)*band(600,609,705,720,v);
+    h=mix(h,bed,cover);
+    const edge=656-7*ramp(1167,1176,u);
+    h=mix(h,st.low,band(1165,1167,1208,1210,u)*band(edge-1,edge,665,668,v));
+    // Level the path junction, easing into the higher court rim beyond it.
+    const link=mix(st.high,courts.upper,ramp(1171,1181,u));
+    h=mix(h,link,band(1169,1171,1181,1183,u)*band(632,633.4,638.6,640,v));
+  }
+  // Keep the north shore and library terrace clear of the descending road.
+  const lakeside=1-smoothstep(1090,1144,u);
+  h*=1-lakeside*smoothstep(650,730,v);
+  // Rear library terrace. The edge at v736 is faced in stone, with a
+  // recessed channel for the short upper flight at the north-east corner.
+  if(u>820 && u<1150 && v>630 && v<785){
+    const bench=3.909*smoothstep(820,930,u);
+    const bank=bench-1.52*smoothstep(724,735,v);
+    const stairBed=bench-1.42*ramp(730,736,v);
+    const profile=mix(bank,stairBed,band(1091,1100,1108,1117,u));
+    const raised=profile*(1-smoothstep(735.5,736,v));
+    h=mix(h,Math.max(h,raised),smoothstep(630,692,v)*(1-smoothstep(1112,1150,u)));
+    h*=1-band(1088,1090,1120,1145,u)*band(735.5,736,779,785,v);
+  }
+  return h;
+}

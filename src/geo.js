@@ -61,14 +61,40 @@ export function pointInPolygon(x, z, rings) {
   return true;
 }
 
-export function distanceToSegment(px, pz, ax, az, bx, bz) {
+function segmentFraction(px, pz, ax, az, bx, bz) {
   const dx = bx - ax;
   const dz = bz - az;
   const len2 = dx * dx + dz * dz;
-  if (len2 === 0) return Math.hypot(px - ax, pz - az);
-  let t = ((px - ax) * dx + (pz - az) * dz) / len2;
-  t = Math.max(0, Math.min(1, t));
-  return Math.hypot(px - (ax + t * dx), pz - (az + t * dz));
+  if (len2 === 0) return 0;
+  const t = ((px - ax) * dx + (pz - az) * dz) / len2;
+  return Math.max(0, Math.min(1, t));
+}
+
+export function distanceToSegment(px, pz, ax, az, bx, bz) {
+  const t = segmentFraction(px, pz, ax, az, bx, bz);
+  return Math.hypot(px - (ax + t * (bx - ax)), pz - (az + t * (bz - az)));
+}
+
+/** Constrain horizontal movement to a polygon plus a margin in metres. */
+export function clampToRing(position, ring, margin) {
+  const { x, z } = position;
+  if (pointInRing(x, z, ring)) return;
+  let nearest = Infinity, nearX, nearZ;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const [ax, az] = ring[j];
+    const [bx, bz] = ring[i];
+    const t = segmentFraction(x, z, ax, az, bx, bz);
+    const px = ax + t * (bx - ax), pz = az + t * (bz - az);
+    const distance = Math.hypot(x - px, z - pz);
+    if (distance <= margin) return;
+    if (distance < nearest) {
+      nearest = distance;
+      nearX = px;
+      nearZ = pz;
+    }
+  }
+  position.x = nearX + (x - nearX) * margin / nearest;
+  position.z = nearZ + (z - nearZ) * margin / nearest;
 }
 
 export function distanceToRing(px, pz, ring) {

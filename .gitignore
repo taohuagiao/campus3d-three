@@ -9,3 +9,12 @@ reference/
 
 # 手工备份（编辑前自动生成）
 *.bak.*
+
+# 本地归档、导出模型、预览和打包文件
+/.local-only/
+/exports/
+__pycache__/
+*.pyc
+.env
+.env.*
+!.env.example

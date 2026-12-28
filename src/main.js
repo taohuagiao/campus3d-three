@@ -1,6 +1,11 @@
+import { createWalker, bindWalker } from './walker.js';
+import { tour, panorama } from './visits.js';
+import { icon, pin } from './icons.js';
+import { campusPlan } from './plan.js';
+import { registerCampus } from './survey.js';
 import * as THREE from 'three';
 import './style.css';
-import { CATEGORY_COLORS, buildCampus, getBaseRing } from './campus.js';
+import { buildCampus, getBaseRing } from './campus.js';
 import { TourControls } from './controls.js';
 import { polygonRings, ringToLocal } from './geo.js';
 import { buildTerrainMesh, createSkyDome, loadTerrain } from './terrain.js';
@@ -8,8 +13,8 @@ import { buildTerrainMesh, createSkyDome, loadTerrain } from './terrain.js';
 const $ = (selector) => document.querySelector(selector);
 
 const MODE_HINTS = {
-  overview: '拖动旋转 · 滚轮缩放 · 右键平移 · 点击建筑或标签查看详情',
-  walk: 'WASD 移动 · 拖动转向 · Shift 奔跑 · 空格跳跃 · Esc 返回总览',
+  overview: '',
+  walk: 'WASD 移动 · Shift 跑 · 空格跳 · 按住 E 大笑 · V 换视角',
   fly: 'WASD 飞行 · E 上升 · Q 下降 · Shift 加速 · Esc 返回总览',
 };
 
@@ -32,21 +37,24 @@ function setupScene(geojson, terrain) {
     powerPreference: 'high-performance',
     logarithmicDepthBuffer: true,
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
+  renderer.shadowMap.autoUpdate = false;
+  renderer.shadowMap.needsUpdate = true;
+  canvas.addEventListener('webglcontextrestored',()=>{renderer.shadowMap.needsUpdate=true});
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04;
+  renderer.toneMapping = THREE.NoToneMapping;
+
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#bdd3dd');
-  scene.fog = new THREE.Fog('#c6dae1', 900, 5800);
+  scene.fog = new THREE.Fog('#deeff6', 850, 1580);
 
   const camera = new THREE.PerspectiveCamera(
-    52,
+    40,
     window.innerWidth / window.innerHeight,
-    0.5,
+    0.12,
     14000,
   );
 
@@ -54,11 +62,11 @@ function setupScene(geojson, terrain) {
   sky.frustumCulled = false;
   scene.add(sky);
 
-  const hemi = new THREE.HemisphereLight('#edf6ff', '#59664e', 1.45);
+  const hemi = new THREE.HemisphereLight('#edf6ff', '#59664e', 1.95);
   scene.add(hemi);
 
-  const sun = new THREE.DirectionalLight('#fff1d6', 2.45);
-  sun.position.set(-520, 780, -360);
+  const sun = new THREE.DirectionalLight('#fff1d6', 2.15);
+  sun.position.set(-440, 560, 340);
   sun.target.position.set(0, 0, 0);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
@@ -93,262 +101,262 @@ function setupScene(geojson, terrain) {
   const controls = new TourControls(camera, renderer.domElement, {
     terrain,
     obstacles: campus.obstacles,
+    floorAt: campus.floorAt,
     baseRingLocal: ringToLocal(baseRing),
     onModeChange: handleModeChange,
   });
 
-  setupInterface(scene, camera, controls, campus);
+  const walker = createWalker(controls);
+  scene.add(walker.root);
+  const updateWalker = bindWalker(walker, controls);
+  let lens = camera;
+  const updatePlan = setupInterface(renderer, scene, camera, controls, campus, geojson, () => lens);
 
-  window.campus3d = { scene, camera, renderer, controls, campus, terrain };
+  window.campus3d = { scene, camera, renderer, controls, campus, terrain, walker };
 
+  let redraw = true;
   const resize = () => {
+    redraw=true;
     camera.aspect = window.innerWidth / window.innerHeight;
+    const overviewFov = Math.max(39, Math.min(72, 360 / Math.PI * Math.atan(0.58 / camera.aspect)));
+    camera.userData.overviewFov = overviewFov;
+    camera.fov = controls.mode==='overview' ? overviewFov : Math.max(62,overviewFov);
     camera.updateProjectionMatrix();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
     renderer.setSize(window.innerWidth, window.innerHeight);
   };
   window.addEventListener('resize', resize);
+  resize();
 
+  // Reuse the last static frame outside animated third-person walking.
+  const lastView = new THREE.Matrix4();
+  const lastProjection = new THREE.Matrix4();
+  let lastMode, lastItem, lastLabels;
   let lastTime = performance.now();
   renderer.setAnimationLoop(() => {
     const now = performance.now();
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
-    controls.update(dt);
-    updateLabels(camera, controls);
+    if(!$('#survey').open)controls.update(dt);
+    if(lastMode!==controls.mode) {
+      const overviewFov=camera.userData.overviewFov;
+      camera.fov=controls.mode==='overview'?overviewFov:Math.max(62,overviewFov);
+      camera.updateProjectionMatrix();
+    }
+    camera.updateMatrixWorld();
+    const previousLens=lens;
+    lens=updateWalker(dt);
+    if (lens===previousLens && !walker.root.visible && lastView.equals(camera.matrixWorld) && lastProjection.equals(camera.projectionMatrix)
+      && lastMode === controls.mode && lastItem === selectedItem && lastLabels === labelsVisible
+      && !renderer.shadowMap.needsUpdate && !redraw) return;
+    redraw=false;
+    lastView.copy(camera.matrixWorld);
+    lastProjection.copy(camera.projectionMatrix);
+    lastMode=controls.mode;
+    lastItem=selectedItem;
+    lastLabels=labelsVisible;
+    updatePlan(controls);
+    updateLabels(lens, controls);
     updateCompass(controls);
-    renderer.render(scene, camera);
+    renderer.render(scene, lens);
   });
 }
 
 let labelEntries = [];
 let labelsVisible = true;
 let selectedItem = null;
-let selectionHelper = null;
 
 function handleModeChange(mode) {
   document.body.dataset.mode = mode;
-  document.querySelectorAll('.mode-switch button').forEach((button) => {
-    button.classList.toggle('active', button.dataset.mode === mode);
+  document.querySelectorAll('.mode-switch button').forEach(button=>{
+    button.classList.toggle('active',button.dataset.mode===mode);
+    button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
   });
-  const hud = $('#hud');
-  if (hud) hud.textContent = MODE_HINTS[mode] || '';
-  const joystick = $('#joystick');
-  if (joystick) {
-    const coarse = window.matchMedia('(pointer: coarse)').matches;
-    joystick.classList.toggle('is-hidden', !(mode !== 'overview' && coarse));
-  }
-  const panel = $('#panel');
-  if (panel) {
-    if (mode === 'overview' && window.matchMedia('(min-width: 901px)').matches) {
-      panel.classList.add('is-open');
-    } else if (mode !== 'overview') {
-      panel.classList.remove('is-open');
-    }
-  }
-  if (mode !== 'overview') {
-    selectedItem = null;
-    $('#info-card')?.classList.add('is-hidden');
-    document.querySelectorAll('.campus-label.selected').forEach((el) => {
-      el.classList.remove('selected');
-    });
-    document.querySelectorAll('.list-item.active').forEach((el) => {
-      el.classList.remove('active');
-    });
-    if (selectionHelper) {
-      selectionHelper.removeFromParent();
-      selectionHelper.geometry.dispose();
-      selectionHelper.material.dispose();
-      selectionHelper = null;
-    }
-  }
+  const touch=matchMedia('(pointer: coarse)').matches;
+  $('#hud').textContent=touch ? '左侧摇杆移动 · 拖动转向' : MODE_HINTS[mode];
+  $('#joystick').hidden=!(mode!=='overview' && touch);
+  $('#vertical-keys').hidden=!(mode==='fly' && touch);
 }
 
-function setupInterface(scene, camera, controls, campus) {
-  const labelsEl = $('#labels');
-  const panel = $('#panel');
-  const listEl = $('#item-list');
-  const infoCard = $('#info-card');
-  const splash = $('#splash');
-  const loading = $('#loading');
-  const searchInput = $('#search');
+function setupInterface(renderer, scene, camera, controls, campus, geojson, activeLens) {
+  const panel=$('#panel'), info=$('#info-card'), search=$('#search');
+  const directory=$('#item-list'), autoplay=$('#autoplay');
+  const items=campus.items;
+  document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon)});
 
-  const buildings = campus.items.filter((item) => item.type === 'building');
-  const scenes = campus.items.filter((item) => item.type === 'scene');
-  const items = campus.items;
-
-  // labels
-  labelEntries = items.map((item) => {
-    const el = document.createElement('button');
-    el.type = 'button';
-    el.className = `campus-label${item.type === 'scene' ? ' scene' : ''}`;
-    el.dataset.id = item.id;
-    el.style.display = 'none';
-    const dot = document.createElement('span');
-    dot.className = 'label-dot';
-    dot.style.background = item.color || CATEGORY_COLORS.scene;
-    const text = document.createElement('span');
-    text.textContent = item.name;
-    el.append(dot, text);
-    el.addEventListener('click', (event) => {
-      event.stopPropagation();
-      pickItem(item, controls.mode === 'overview');
-    });
-    labelsEl.appendChild(el);
-    return { item, el };
+  const stopNames=['北门','图书馆','西湖','好心亭','运动场','宿舍区'];
+  const stops=tour.map((id,i)=>{
+    const button=document.createElement('button');
+    button.innerHTML='<img alt="" src="'+(window.MMPT_VIEWS?.[i] || './views/'+(i+1)+'.webp')+'"><span>'+stopNames[i]+'</span>';
+    button.onclick=()=>pickItem(campus.itemMap.get(id));
+    $('#stops').append(button);
+    return button;
+  });
+  let timer=null;
+  function stopTour(){
+    clearTimeout(timer);
+    timer=null;
+    autoplay.querySelector('i').innerHTML=icon('play');
+    autoplay.querySelector('span').textContent='自动导览';
+  }
+  function advance(i){
+    if(i===tour.length){reset();return}
+    pickItem(campus.itemMap.get(tour[i]));
+    autoplay.querySelector('i').innerHTML=icon('pause');
+    autoplay.querySelector('span').textContent='暂停导览';
+    stops[i].scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
+    timer=setTimeout(()=>advance(i+1),6000);
+  }
+  autoplay.onclick=()=>{
+    if(timer!==null){stopTour();return}
+    const i=tour.indexOf(selectedItem?.id);
+    advance((i+1)%tour.length);
+  };
+  document.addEventListener('pointerdown',e=>{if(!autoplay.contains(e.target))stopTour()});
+  document.addEventListener('wheel',stopTour,{passive:true});
+  function togglePanel(open) {
+    panel.hidden=!open;
+    $('#panel-toggle').setAttribute('aria-expanded',String(open));
+    if(open){search.focus();search.select()}
+    else search.blur();
+  }
+  function updateSelected(item){
+    selectedItem=item;
+    for(const entry of labelEntries)entry.el.classList.toggle('selected',entry.item===item);
+    stops.forEach((button,i)=>button.classList.toggle('selected',tour[i]===item?.id));
+    info.hidden=!item;
+    const hash=item?'#'+item.id:'';
+    if(location.hash!==hash){
+      try { history.replaceState(null,'',location.href.split('#')[0]+hash); }
+      catch { /* The page still works in a viewer that disallows history changes. */ }
+    }
+  }
+  function pickItem(item){
+    stopTour();
+    togglePanel(false);
+    controls.focusItem(item);
+    updateSelected(item);
+    $('#info-category').textContent=item.categoryLabel;
+    $('#info-name').textContent=item.name;
+    $('#info-meta').textContent=item.height?'约 '+item.height+' 米 · '+item.levels+' 层':'';
+    $('#info-note').textContent=item.note.replace(/^[TV]\d+，?/,'');
+    const real=panorama(item);
+    $('#panorama').href=real.url;
+    $('#panorama span').textContent=real.name;
+  }
+  function reset(){
+    stopTour();togglePanel(false);updateSelected(null);controls.focusHome();
+  }
+  function enter(mode){
+    stopTour();togglePanel(false);
+    const item=selectedItem;
+    updateSelected(null);
+    controls.setMode(mode);
+    if(mode==='walk' && item)controls.walkTo(item);
+  }
+  $('#visit').onclick=()=>enter('walk');
+  $('#info-close').onclick=()=>{stopTour();updateSelected(null)};
+  $('#home-button').onclick=reset;
+  $('.mode-switch').querySelectorAll('button').forEach(button=>{
+    button.onclick=()=>button.dataset.mode==='overview'?reset():enter(button.dataset.mode);
+  });
+  $('#panel-toggle').onclick=()=>togglePanel(panel.hidden);
+  $('#panel-close').onclick=()=>togglePanel(false);
+  $('#labels-toggle').onclick=event=>{
+    labelsVisible=!labelsVisible;
+    $('#labels').hidden=!labelsVisible;
+    event.currentTarget.classList.toggle('on',labelsVisible);
+    event.currentTarget.setAttribute('aria-pressed',String(labelsVisible));
+  };
+  $('#compass').onclick=()=>{
+    if(controls.mode!=='overview'){controls.yaw=0;return}
+    const target=controls.orbit.target;
+    const offset=camera.position.clone().sub(target);
+    offset.set(0,offset.y,Math.hypot(offset.x,offset.z));
+    controls._flyTo(offset.add(target),target,0.6);
+  };
+  for (const [selector,factor] of [['#zoom-in',0.7],['#zoom-out',1.43]]){
+    $(selector).onclick=()=>{
+      const target=controls.orbit.target;
+      const v=camera.position.clone().sub(target);
+      v.setLength(THREE.MathUtils.clamp(v.length()*factor,7,2100));
+      controls._flyTo(v.add(target),target,0.28);
+    };
+  }
+  $('#photo').onclick=()=>{
+    renderer.render(scene,activeLens());
+    const a=document.createElement('a');
+    a.href=renderer.domElement.toDataURL('image/png');
+    a.download='茂职南校区-'+(selectedItem?.name||'校园漫游')+'.png';
+    a.click();
+  };
+  $('#fullscreen').hidden=!document.fullscreenEnabled;
+  $('#fullscreen').onclick=async()=>{
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    }catch{$('#fullscreen').hidden=true}
+  };
+  document.addEventListener('fullscreenchange',()=>{
+    const full=Boolean(document.fullscreenElement);
+    $('#fullscreen').innerHTML=icon(full?'collapse':'expand');
+    $('#fullscreen').title=full?'退出全屏':'全屏';
   });
 
-  // sidebar list
-  function renderList(query = '') {
-    const q = query.trim().toLowerCase();
-    const matches = (item) =>
-      !q ||
-      item.name.toLowerCase().includes(q) ||
-      item.categoryLabel.toLowerCase().includes(q);
-    listEl.replaceChildren();
-    const sections = [
-      ['建筑', buildings.filter(matches)],
-      ['场景', scenes.filter(matches)],
-    ];
-    let total = 0;
-    for (const [title, sectionItems] of sections) {
-      if (!sectionItems.length) continue;
-      total += sectionItems.length;
-      const heading = document.createElement('div');
-      heading.className = 'list-heading';
-      heading.textContent = `${title} · ${sectionItems.length}`;
-      listEl.appendChild(heading);
-      for (const item of sectionItems) {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'list-item';
-        button.dataset.id = item.id;
-        if (selectedItem?.id === item.id) button.classList.add('active');
-        const dot = document.createElement('span');
-        dot.className = 'item-dot';
-        dot.style.background = item.color;
-        const main = document.createElement('span');
-        main.className = 'item-main';
-        const name = document.createElement('strong');
-        name.textContent = item.name;
-        const meta = document.createElement('small');
-        meta.textContent = item.type === 'building'
-          ? `${item.categoryLabel} · 约 ${Math.round(item.height)} 米${item.levels ? ` · ${item.levels} 层` : ''}`
-          : item.note;
-        main.append(name, meta);
-        button.append(dot, main);
-        button.addEventListener('click', () => {
-          pickItem(item, controls.mode === 'overview');
-          if (window.matchMedia('(max-width: 900px)').matches) {
-            panel.classList.remove('is-open');
-          }
-        });
-        listEl.appendChild(button);
-      }
+  const hotspots=['building-25','scene-11','scene-8','scene-1','scene-6','building-15','scene-2','building-3','building-28','building-8','building-23','building-10'];
+  const rank=item=>hotspots.includes(item.id)?hotspots.indexOf(item.id):100;
+  labelEntries=[...items].sort((a,b)=>rank(a)-rank(b)).map(item=>{
+    const el=document.createElement('button');
+    el.hidden=true;
+    el.className='campus-label';
+    el.dataset.id=item.id;
+    el.innerHTML=pin(item);
+    el.append(item.name);
+    el.onclick=()=>pickItem(item);
+    $('#labels').append(el);
+    return {item,el,rank:rank(item)};
+  });
+  function renderList(){
+    const q=search.value.trim().toLowerCase().replaceAll('食堂','饭堂');
+    directory.replaceChildren();
+    for(const item of items) {
+      if(![item.name,item.categoryLabel,item.note].some(v=>v.toLowerCase().includes(q)))continue;
+      const button=document.createElement('button');
+      button.className='list-item';
+      button.innerHTML=pin(item);
+      button.append(item.name);
+      const meta=document.createElement('small');
+      meta.textContent=item.height?item.levels+' 层':'景点';
+      button.append(meta);
+      button.onclick=()=>pickItem(item);
+      directory.append(button);
     }
-    if (!total) {
-      const empty = document.createElement('div');
-      empty.className = 'list-empty';
-      empty.textContent = '没有找到匹配的地点';
-      listEl.appendChild(empty);
-    }
+    if(!directory.children.length)directory.textContent='没有找到这个地点';
+    directory.scrollTop=0;
   }
   renderList();
-  searchInput.addEventListener('input', () => renderList(searchInput.value));
-
-  function pickItem(item, focus) {
-    selectItem(item);
-    if (focus && controls.mode === 'overview') controls.focusItem(item);
-  }
-
-  function selectItem(item) {
-    selectedItem = item;
-    document.querySelectorAll('.campus-label').forEach((el) => {
-      el.classList.toggle('selected', el.dataset.id === item.id);
-    });
-    document.querySelectorAll('.list-item').forEach((el) => {
-      el.classList.toggle('active', el.dataset.id === item.id);
-    });
-
-    $('#info-category').textContent = item.categoryLabel;
-    $('#info-name').textContent = item.name;
-    const meta = item.type === 'building'
-      ? `约 ${Math.round(item.height)} 米${item.levels ? ` · 约 ${item.levels} 层` : ''}`
-      : '校园场景';
-    $('#info-meta').textContent = meta;
-    $('#info-note').textContent = item.note || (item.type === 'building' ? '点击“开始漫游”可步行浏览校园。' : '');
-    infoCard.classList.remove('is-hidden');
-
-    if (selectionHelper) {
-      scene.remove(selectionHelper);
-      selectionHelper.geometry.dispose();
-      selectionHelper.material.dispose();
-      selectionHelper = null;
+  search.oninput=renderList;
+  search.onkeydown=e=>{
+    if(e.key==='Enter'&&!e.isComposing)directory.querySelector('button')?.click();
+  };
+  document.addEventListener('keydown',e=>{
+    if($('#survey').open)return;
+    if(e.key==='/'&&e.target!==search){e.preventDefault();togglePanel(true)}
+    if(e.key==='Escape'){
+      stopTour();
+      if(!panel.hidden)togglePanel(false);
+      else updateSelected(null);
     }
-    if (item.type === 'building' && item.box) {
-      selectionHelper = new THREE.Box3Helper(item.box.clone().expandByScalar(1.4), 0xffdf8a);
-      selectionHelper.material.depthTest = false;
-      selectionHelper.material.transparent = true;
-      selectionHelper.material.opacity = 0.9;
-      scene.add(selectionHelper);
-    }
-    history.replaceState(null, '', `#${encodeURIComponent(item.id)}`);
+  });
+  const updatePlan=campusPlan(geojson,campus,pickItem);
+  for(const button of document.querySelectorAll('[data-key]')){
+    button.onpointerdown=e=>{
+      button.setPointerCapture(e.pointerId);
+      controls.keys.add(button.dataset.key);
+    };
+    button.onlostpointercapture=()=>controls.keys.delete(button.dataset.key);
   }
-
-  function clearSelection() {
-    selectedItem = null;
-    infoCard.classList.add('is-hidden');
-    document.querySelectorAll('.campus-label.selected').forEach((el) => {
-      el.classList.remove('selected');
-    });
-    document.querySelectorAll('.list-item.active').forEach((el) => {
-      el.classList.remove('active');
-    });
-    if (selectionHelper) {
-      scene.remove(selectionHelper);
-      selectionHelper.geometry.dispose();
-      selectionHelper.material.dispose();
-      selectionHelper = null;
-    }
-    history.replaceState(null, '', `${location.pathname}${location.search}`);
-  }
-  $('#info-close').addEventListener('click', clearSelection);
-
-  // mode buttons
-  document.querySelectorAll('.mode-switch button').forEach((button) => {
-    button.addEventListener('click', () => {
-      controls.setMode(button.dataset.mode);
-    });
-  });
-
-  $('#labels-toggle').addEventListener('click', (event) => {
-    labelsVisible = !labelsVisible;
-    labelsEl.classList.toggle('is-hidden', !labelsVisible);
-    event.currentTarget.classList.toggle('active', labelsVisible);
-  });
-
-  $('#home-button').addEventListener('click', () => {
-    if (controls.mode === 'overview') controls.focusHome();
-    else controls.setMode('overview');
-  });
-
-  $('#panel-toggle').addEventListener('click', () => panel.classList.toggle('is-open'));
-  $('#panel-close').addEventListener('click', () => panel.classList.remove('is-open'));
-
-  const isDesktop = window.matchMedia('(min-width: 901px)').matches;
-  if (isDesktop) panel.classList.add('is-open');
-
-  // splash
-  const hideSplash = () => splash.classList.add('is-hidden');
-  $('#start-walk').addEventListener('click', () => {
-    hideSplash();
-    controls.setMode('walk');
-  });
-  $('#start-overview').addEventListener('click', () => {
-    hideSplash();
-    controls.setMode('overview');
-  });
-
+  $('#scene').addEventListener('pointerdown',()=>togglePanel(false));
   // click picking in overview
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
@@ -371,7 +379,7 @@ function setupInterface(scene, camera, controls, campus) {
     const hits = raycaster.intersectObjects(campus.interactiveMeshes, false);
     if (!hits.length) return;
     const item = campus.itemMap.get(hits[0].object.userData.itemId);
-    if (item) pickItem(item, true);
+    if (item) pickItem(item);
   });
 
   // joystick
@@ -413,34 +421,33 @@ function setupInterface(scene, camera, controls, campus) {
   joystickEl.addEventListener('pointerup', resetJoystick);
   joystickEl.addEventListener('pointercancel', resetJoystick);
 
-  // deep links
-  const resolveHash = () => {
-    const raw = decodeURIComponent(location.hash.slice(1));
-    if (!raw) return null;
-    const key = raw.startsWith('visit-') ? raw.slice(6) : raw;
-    const id = DEEP_LINK_ALIASES[key] || key;
-    return campus.itemMap.get(id) || null;
-  };
-  const focusFromHash = () => {
-    const item = resolveHash();
-    if (!item) return false;
-    selectItem(item);
-    if (controls.mode === 'overview') controls.focusItem(item);
-    return true;
-  };
-  window.addEventListener('hashchange', () => {
-    if (!location.hash) return;
-    hideSplash();
-    focusFromHash();
-  });
 
-  handleModeChange(controls.mode);
-  loading.classList.add('is-hidden');
-  if (!focusFromHash()) {
-    splash.classList.remove('is-hidden');
-  } else {
-    splash.classList.add('is-hidden');
+  const courtViews={
+    'power-lane':[[46.96,12.55,-60],[46.96,11.9,-140]],
+    'square-end':[[18.6,6.9,-194],[19.7,6.55,-180]],
+    'power-stairs':[[44.5,7.95,-40],[46.2,8.76,-53]],
+    'power-downhill':[[46.5,8,-45.6],[71,7.75,-48.64]],
+    'court-gate':[[45.4,11.8,-132],[51.5,10.85,-138]],
+    'court-bend':[[101.8,8,-49],[90,9.45,-55]]
+  };
+  function focusFromHash(){
+    const key=location.hash.slice(1).replace(/^visit-/,'');
+    if(Object.hasOwn(courtViews,key)){
+      stopTour();
+      controls.setMode('overview');
+      const [eye,look]=courtViews[key];
+      controls._flyTo(new THREE.Vector3(...eye),new THREE.Vector3(...look),.85);
+      return;
+    }
+    const item=campus.itemMap.get(DEEP_LINK_ALIASES[key] || key);
+    if(item)pickItem(item);
+    else if(!key)reset();
   }
+  window.addEventListener('hashchange',focusFromHash);
+  handleModeChange(controls.mode);
+  if(location.hash)focusFromHash();
+  $('#loading').hidden=true;
+  return updatePlan;
 }
 
 function canvasPointerEvents(controls, onDown, onUp) {
@@ -461,63 +468,27 @@ function canvasPointerEvents(controls, onDown, onUp) {
   });
 }
 
-function updateLabels(camera, controls) {
-  if (!labelsVisible || !labelEntries.length) return;
-  const width = window.innerWidth;
-  const height = window.innerHeight;
-  const forward = new THREE.Vector3();
-  camera.getWorldDirection(forward);
-  const toPoint = new THREE.Vector3();
-  const projected = new THREE.Vector3();
-  const maxDistance = controls.mode === 'overview' ? 4200 : controls.mode === 'fly' ? 1600 : 460;
-  const placed = [];
 
-  const ordered = [...labelEntries].sort((a, b) => {
-    if (a.item.id === selectedItem?.id) return -1;
-    if (b.item.id === selectedItem?.id) return 1;
-    if (a.item.type === b.item.type) return 0;
-    return a.item.type === 'building' ? -1 : 1;
-  });
-
-  for (const entry of ordered) {
-    const { item, el } = entry;
-    toPoint.subVectors(item.anchor, camera.position);
-    const distance = toPoint.length();
-    const visible =
-      distance < maxDistance && toPoint.dot(forward) > 1 && distance > 2;
-    if (!visible) {
-      el.style.display = 'none';
-      continue;
-    }
-    projected.copy(item.anchor).project(camera);
-    if (projected.z < -1 || projected.z > 1) {
-      el.style.display = 'none';
-      continue;
-    }
-    const x = (projected.x * 0.5 + 0.5) * width;
-    const y = (-projected.y * 0.5 + 0.5) * height;
-    if (x < -80 || x > width + 80 || y < -30 || y > height + 30) {
-      el.style.display = 'none';
-      continue;
-    }
-    const isSelected = item.id === selectedItem?.id;
-    const labelWidth = Math.min(150, item.name.length * 11.5 + 34);
-    const rect = { x: x - labelWidth / 2, y: y - 12, w: labelWidth, h: 24 };
-    if (!isSelected && placed.some((other) => (
-      rect.x < other.x + other.w &&
-      rect.x + rect.w > other.x &&
-      rect.y < other.y + other.h &&
-      rect.y + rect.h > other.y
-    ))) {
-      el.style.display = 'none';
-      continue;
-    }
-    placed.push(rect);
-    el.style.display = 'flex';
-    el.style.transform = `translate3d(${x}px, ${y}px, 0) translate(-50%, -50%)`;
-    el.style.opacity = controls.mode === 'overview'
-      ? '1'
-      : String(Math.max(0.25, Math.min(1, 1 - (distance - 120) / 360)));
+const projected=new THREE.Vector3();
+function updateLabels(camera,controls) {
+  if(!labelsVisible)return;
+  const placed=[];
+  const narrow=innerWidth<740;
+  const overview=controls.mode==='overview';
+  const far=overview && controls.orbit.getDistance()>465;
+  for (const {item,el,rank} of labelEntries){
+    const d=item.anchor.distanceTo(camera.position);
+    const p=projected.copy(item.anchor).project(camera);
+    const x=(p.x+1)*innerWidth/2, y=(1-p.y)*innerHeight/2;
+    const w=48+item.name.length*13;
+    const clipped=p.z>1||p.z< -1||x<w/2||x>innerWidth-w/2-4||y<(narrow?166:130)||y>innerHeight-(overview?100:65);
+    const outside=far ? rank>=(narrow?6:10) : d>(overview?375:controls.mode==='fly'?480:130);
+    const covered=placed.some(r=>Math.abs(y-r.y)<59&&Math.abs(x-r.x)<(w+r.w)/2+15);
+    const hide=clipped||outside||covered||d<14||(selectedItem && item.id!==selectedItem.id);
+    el.hidden=!!hide;
+    if(hide)continue;
+    placed.push({x,y,w});
+    el.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,calc(-100% - 21px))';
   }
 }
 
@@ -535,7 +506,7 @@ async function boot() {
     loadingText.textContent = '正在生成校园场景…';
     const response = await fetch('./data/campus.geojson');
     if (!response.ok) throw new Error(`校园数据加载失败 (HTTP ${response.status})`);
-    const geojson = await response.json();
+    const geojson = registerCampus(await response.json());
     await new Promise((resolve) => requestAnimationFrame(resolve));
     setupScene(geojson, terrain);
   } catch (error) {

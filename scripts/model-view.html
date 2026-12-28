@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>南校区建筑模型 · 茂名职业技术学院</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;color:#173143;background:#f5f4f0;font:14px/1.5 "Microsoft YaHei","PingFang SC",sans-serif;display:grid;grid-template-columns:248px 1fr;height:100dvh}
+aside{background:#fff;padding:32px 22px;overflow:auto;box-shadow:2px 0 12px #1833420a;z-index:1}
+small{color:#967052;letter-spacing:.16em;font-size:11px;font-weight:bold}
+h1{font-size:20px;margin:4px 0 24px}h2{font-size:13px;color:#5e716f;margin:22px 0 10px}hr{border:0;border-top:1px solid #dae2e3;margin:25px 0 15px}
+button,select{border:1px solid #d5dfe0;border-radius:8px;background:#fff;color:inherit;font:inherit;cursor:pointer;padding:9px 12px}
+button:hover,button[aria-pressed=true]{background:#193c46;color:white}
+select{width:100%;font-weight:600}
+nav{display:flex;gap:6px;margin-top:13px}nav button{flex:1;padding:7px}nav[hidden]{display:none}#library-views button{font-size:13px;padding-inline:3px}
+label{display:flex;align-items:center;gap:8px;padding:5px 0;cursor:pointer}
+input{accent-color:#126761;width:16px;height:16px}main{min-width:0;position:relative;overflow:hidden}
+canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+footer,#badge,#error{position:absolute;pointer-events:none}
+#badge{left:26px;top:23px;font-size:20px;letter-spacing:.04em;font-weight:bold}
+footer{bottom:18px;left:26px;color:#546467;font-size:12px}#error{inset:30%;text-align:center}
+#all{font-size:12px;padding:4px 9px;float:right}#reset{width:100%;margin-top:18px}
+@media(max-width:740px){
+body{display:flex;flex-direction:column}aside{padding:14px 15px;max-height:40dvh;overflow:auto}h1,small,hr,#badge{display:none}#reset{width:auto;margin:0}nav{margin:9px 0 0}nav button{height:36px;padding:4px}
+#layers{display:flex;overflow-x:auto;white-space:nowrap;gap:9px}h2{margin:10px 0 3px}main{flex:1}footer{font-size:10px;left:12px;bottom:9px}
+}
+</style>
+<aside>
+  <small>MMPT　/　南校区</small><h1>建筑模型</h1>
+  <select id="pick" aria-label="选择建筑"></select>
+  <nav><button id="angle">斜视</button><button id="front">正面</button><button id="top">俯视</button></nav>
+  <nav id="library-views"><button id="stairs">楼梯侧面</button><button id="doors">首层玻璃门</button></nav>
+  <hr><button id="all">全选</button><h2>构件显示</h2>
+  <div id="layers"></div>
+  <nav><button id="wire" aria-pressed="false">线框</button><button id="reset">复位</button></nav>
+</aside>
+<main>
+  <canvas aria-label="建筑三维模型"></canvas>
+  <div id="badge"></div>
+  <div id="error">正在加载模型…</div>
+  <footer>拖动旋转 · 滚轮或双指缩放 · 右键平移　/　建筑尺度及部分细节为估算</footer>
+</main>
+<!-- client -->
+</html>
