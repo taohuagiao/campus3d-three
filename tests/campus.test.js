@@ -226,13 +226,14 @@ test('步行视角跟随角色，大笑时保持原落点与朝向，移动、�
   const baby=w.root.getObjectByName('奶蛙').parent;
   const dragon=w.root.getObjectByName('奶龙');
   assert.ok(dragon.visible && !baby.visible);
+  await w.selectAvatar('tomori');
   w.begin();w.begin();
   for(let i=0;i<11;i++)w.update(1/60);
   assert.ok(!dragon.visible && baby.visible && baby.position.y===0);
   assert.deepEqual(actions,[]);
-  assert.equal(w.avatar,'dragon');
+  assert.equal(w.avatar,'tomori');
   w.end();w.update(.001);
-  assert.ok(dragon.visible && !baby.visible);
+  assert.ok(w.root.getObjectByName('高松灯').visible && !baby.visible);
   w.begin();
   for(let i=0;i<32;i++)w.update(1/60);
   assert.deepEqual(actions,['play']);
@@ -245,9 +246,9 @@ test('步行视角跟随角色，大笑时保持原落点与朝向，移动、�
   assert.ok(!w.laughing);
   assert.deepEqual(actions,['play','stop']);
   for(let i=0;i<16;i++){camera.position.x+=.04;w.update(1/60)}
-  assert.ok(dragon.visible && !baby.visible);
+  assert.ok(w.root.getObjectByName('高松灯').visible && !baby.visible);
   w.begin();w.end();
-  assert.ok(dragon.visible && !baby.visible);
+  assert.ok(w.root.getObjectByName('高松灯').visible && !baby.visible);
   w.begin();
   controls.onGround=false;
   controls.jumpOffset=.24;
@@ -272,6 +273,7 @@ test('第三人称自由环视，停止、变身、换角度观察和回变都�
   const controls={camera,mode:'walk',keys:new Set(),onGround:true,joystick:{x:0,y:0},
     pitch:.33,yaw:0,obstacles:[],groundHeightAt:()=>0,jumpOffset:0};
   const w=createWalker(controls,await loadFrog(frogBytes),{start(){},stop(){}});
+  await w.selectAvatar('frog');
   const tick=()=>w.update(1/60);
   tick();
   for(let i=0;i<40;i++){camera.position.x+=.05;tick()}
@@ -311,6 +313,7 @@ test('按住 E 或触屏按钮触发，松开、失焦与切后台停止，输�
     let playing=false;
     const walker=createWalker(controls,await loadFrog(frogBytes),{start(){playing=true},stop(){playing=false}});
     const update=bindWalker(walker,controls);
+    await walker.selectAvatar('frog');
     const key=type=>doc.dispatchEvent(Object.assign(new Event(type),{code:'KeyE'}));
     const tap={pointerId:2,button:0,preventDefault(){}};
     update(.016);
@@ -837,4 +840,39 @@ test('起势机位不随拖动或腾空改变，停止后恢复漫游朝向、�
     assert.ok(restored.matrixWorld.equals(before));
     assert.ok(restored.projectionMatrix.equals(camera.projectionMatrix));
   }
+});
+
+test('奶龙边跑跳边叫，奶蛙大笑暂停键盘与摇杆输入但不清空',async()=>{
+  const frog=await loadFrog(frogBytes);
+  const events=new EventTarget();
+  globalThis.document=globalThis.window=events;
+  const camera=new THREE.PerspectiveCamera(62,1,.12,14000);
+  const canvas=Object.assign(new EventTarget(),{style:{},getRootNode:()=>events});
+  const c=new TourControls(camera,canvas,{terrain:{heightAtLocal:()=>0},floorAt:()=>0,obstacles:[]});
+  try{
+    c.setMode('walk');
+    const calls=[];
+    const w=createWalker(c,frog,{start(){calls.push('laugh')},stop(){}},{start(){calls.push('call')},stop(){calls.push('stop')}});
+    const tick=()=>{c.update(1/60);return w.update(1/60)};
+    tick();
+    c.keys.add('KeyW');c.keys.add('ShiftLeft');c.setJoystick(.5,.5);
+    for(const id of ['dragon','goofy']){
+      await w.selectAvatar(id);
+      const initial=camera.position.clone();
+      w.begin();w.begin();
+      c.onGround=false;c.verticalVelocity=5;
+      for(let i=0;i<60;i++)tick();
+      assert.ok(w.laughing && camera.position.distanceTo(initial)>12);
+      assert.ok(!frog.root.visible && w.root.getObjectByName('搞怪表情').visible);
+      w.end();tick();
+      assert.equal(w.root.getObjectByName('搞怪表情').visible,id==='goofy');
+    }
+    assert.deepEqual(calls,['call','stop','call','stop']);
+    await w.selectAvatar('frog');
+    const initial=camera.position.clone();w.begin();
+    for(let i=0;i<30;i++)tick();
+    assert.ok(w.laughing && camera.position.equals(initial));
+    assert.equal(calls.at(-1),'laugh');
+    w.end();tick();assert.ok(camera.position.distanceTo(initial)>.2);
+  }finally{c.orbit.dispose();delete globalThis.document;delete globalThis.window}
 });

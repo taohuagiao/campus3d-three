@@ -5,16 +5,16 @@ import * as THREE from 'three';
 import { createTransform } from './transform.js';
 import { collides } from './campus.js';
 import { stanceDuration } from './stance.js';
-import { laughAudio } from './laughter.js';
+import { laughAudio,dragonCall } from './laughter.js';
 
-export function createWalker(controls, frog, audio=laughAudio()){
+export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall()){
   const {camera,obstacles}=controls;
   const root=new THREE.Group();
   const transform=createTransform(root,frog);
   root.visible=false;
   const follow=camera.clone();
   const last=new THREE.Vector3(),target=new THREE.Vector3();
-  let enabled=true,muted=false,laughing=false,playing=false,stride=0;
+  let enabled=true,muted=false,laughing=false,playing=null,stride=0;
   let heading=0,previousWalk=false,time=0,followGround;
   const motion={pace:0,run:0,lean:0,landing:0};
   let airborne=false,landingAge=1;
@@ -45,31 +45,37 @@ export function createWalker(controls, frog, audio=laughAudio()){
     track.play().catch(()=>{}); // Silent playback remains available.
   }
   function syncAudio() {
-    const wanted=laughing && !muted && transform.progress===1;
+    const wanted=(!laughing || muted) ? null : transform.isDragon() ? call : transform.progress===1 ? audio : null;
     if(wanted===playing)return;
+    playing?.stop();
     playing=wanted;
-    if(playing)audio.start();
-    else audio.stop();
+    playing?.start();
   }
   function end(){
     stopClip();
+    controls.laughLocked=false;
     laughing=false;
     syncAudio();
   }
   function begin(){
-    if(!walking() || !controls.onGround || laughing)return;
-    if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].some(k=>controls.keys.has(k))
-      || Math.hypot(controls.joystick.x,controls.joystick.y)>.05)return;
+    if(!walking() || laughing)return;
     stopClip();
+    const priority=transform.avatar==='frog' || transform.avatar==='pink';
+    if(!transform.isDragon()){
+      if(!controls.onGround)return;
+      if(!priority && (['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].some(k=>controls.keys.has(k))
+        || Math.hypot(controls.joystick.x,controls.joystick.y)>.05))return;
+      if(!muted)audio.prepare?.();
+    }
+    controls.laughLocked=priority;
     laughing=true;
-    if(!muted)audio.prepare?.();
     syncAudio();
   }
   function toggleView(){end();enabled=!enabled}
   function toggleSound(){
     muted=!muted;
     if(track)track.muted=muted;
-    if(laughing && !muted)audio.prepare?.();
+    if(laughing && !muted && !transform.isDragon())audio.prepare?.();
     syncAudio();
   }
   function update(dt) {
@@ -93,7 +99,7 @@ export function createWalker(controls, frog, audio=laughAudio()){
     const dx=p.x-last.x,dz=p.z-last.z;
     const distance=Math.hypot(dx,dz);
     last.copy(p);
-    if(distance>.0001 || !controls.onGround)end();
+    if((distance>.0001 || !controls.onGround) && (clip || (laughing && !transform.isDragon() && !controls.laughLocked)))end();
     time+=dt;
     const moving=distance>.0001;
     const velocity=Math.min(RUN_SPEED,distance/Math.max(dt,.001));
@@ -123,9 +129,9 @@ export function createWalker(controls, frog, audio=laughAudio()){
       clip.time=track.currentTime>0 && !track.paused?track.currentTime:clip.time+dt;
       if(clip.time>=stanceDuration || track.ended)stopClip();
     }
-    const progress=clip?1:transform.update(dt,laughing,time,stride,velocity,controls.jumpOffset,playing?audio.elapsed?.():null,motion);
+    const progress=clip?1:transform.update(dt,laughing,time,stride,velocity,controls.jumpOffset,playing?.elapsed?.() ?? null,motion);
     syncAudio();
-    root.visible=enabled || laughing || progress>0;
+    root.visible=enabled || !!clip || (!transform.isDragon() && (laughing || progress>0));
     if(!root.visible)return camera;
     const ground=controls.groundHeightAt(p.x,p.z);
     root.position.set(p.x,ground+controls.jumpOffset,p.z);
@@ -134,7 +140,7 @@ export function createWalker(controls, frog, audio=laughAudio()){
 
     // Fixed lens and subject distance throughout the take. Fit the widest
     // stance horizontally on portrait screens, leaving headroom for the jump.
-    const zoom=clip?0:THREE.MathUtils.smoothstep(progress,.03,1);
+    const zoom=clip || transform.isDragon()?0:THREE.MathUtils.smoothstep(progress,.03,1);
     framing=damp(framing,zoom,12,dt);
     const closeUp=framing;
     const pitch=clip ? -.105 : THREE.MathUtils.clamp(controls.pitch-.23,-1.08,.16);

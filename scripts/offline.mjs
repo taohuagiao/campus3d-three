@@ -17,6 +17,8 @@ for(const id of ['frog','pink','little','mouse','bean','egg']){
   assert.ok(js.includes('./'+path),path);
   js=js.replaceAll('./'+path,data(path,'model/gltf-binary'));
 }
+assert.ok(js.includes('./audio/dragon-call.mp3'));
+js=js.replaceAll('./audio/dragon-call.mp3',data('audio/dragon-call.mp3','audio/mpeg'));
 assert.ok(js.includes('./audio/laugh.mp3'));
 js=js.replaceAll('./audio/stance.mp3',data('audio/stance.mp3','audio/mpeg'));
 js=js.replaceAll('./audio/laugh.mp3',data('audio/laugh.mp3','audio/mpeg'));

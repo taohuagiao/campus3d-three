@@ -32,3 +32,17 @@ export function laughAudio(create=()=>new AudioContext()) {
   }
   return {prepare,start,stop,elapsed};
 }
+
+// Stream the longer call instead of decoding a minute of stereo PCM on mobile.
+export function dragonCall(create=url=>new Audio(url)) {
+  let clip;
+  return {
+    start(){
+      clip??=create('./audio/dragon-call.mp3');
+      clip.loop=true;
+      clip.currentTime=0;
+      clip.play().catch(()=>{});
+    },
+    stop(){clip?.pause()}
+  };
+}

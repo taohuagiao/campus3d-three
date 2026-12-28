@@ -113,8 +113,8 @@ test('大笑第一帧切换为奶蛙，松开即恢复原角色且不改变选�
   const root=new Group(),form=createTransform(root,frog);
   const extra={root:new Group(),walk(...args){assert.equal(args[4]??0,0)}};
   form.add('extra',extra);
-  const dragon=root.getObjectByName('奶龙'),tomori=root.getObjectByName('高松灯');
-  for(const [id,selected] of [['dragon',dragon],['goofy',dragon],['tomori',tomori],['extra',extra.root]]){
+  const tomori=root.getObjectByName('高松灯');
+  for(const [id,selected] of [['tomori',tomori],['extra',extra.root]]){
     form.select(id);
     assert.ok(selected.visible && !frog.root.visible);
     form.update(1/60,true,0,0,0,0,null);

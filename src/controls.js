@@ -39,6 +39,7 @@ export class TourControls {
     this.joystick = { x: 0, y: 0 };
     this.yaw = Math.PI;
     this.pitch = -0.04;
+    this.laughLocked = false;
     this.jumpOffset = 0;
     this.verticalVelocity = 0;
     this.onGround = true;
@@ -190,7 +191,7 @@ export class TourControls {
         return;
       }
       if (event.code === 'Space' && this.mode === 'walk') {
-        if (this.onGround) {
+        if (this.onGround && !this.laughLocked) {
           this.verticalVelocity = JUMP_SPEED;
           this.onGround = false;
         }
@@ -304,6 +305,7 @@ export class TourControls {
     this.flight = null;
     this.lookPointerId = null;
     this.setJoystick(0,0);
+    this.laughLocked = false;
     this.jumpOffset = 0;
     this.verticalVelocity = 0;
     this.onGround = true;
@@ -418,6 +420,7 @@ export class TourControls {
       (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
     forwardInput += this.joystick.y;
     strafeInput += this.joystick.x;
+    if(this.mode==='walk' && this.laughLocked)forwardInput=strafeInput=0;
     const inputLength = Math.hypot(forwardInput, strafeInput);
     if (inputLength > 1) {
       forwardInput /= inputLength;
