@@ -29,7 +29,7 @@ test('高松灯的发顶、翅尖和企鹅躯干符合三视图，动作复位�
   assert.ok(home.equals(bob.matrixWorld));
 });
 
-test('奶蛙恢复三视图模型和独立五官，跑跳、大笑、起势后回到原站姿',async()=>{
+test('奶蛙保留原版 GLB 体型和五官，跑跳、大笑、起势后回到原站姿',async()=>{
   const {root,walk,pose,stance}=await loadFrog(readFileSync('public/models/frog.glb').buffer);
   walk(0,0);
   const size=bounds(root);
@@ -38,7 +38,12 @@ test('奶蛙恢复三视图模型和独立五官，跑跳、大笑、起势后�
   assert.ok(Math.abs(size.x*pixels-214)<5);
   const {position,normal}=root.getObjectByName('Silhouette').geometry.attributes;
   assert.ok(position.array.every(Number.isFinite) && normal.array.every(Number.isFinite));
-  for(let i=160;i<position.count;i+=160)assert.ok(position.getY(i)>position.getY(i-160));
+  const {characterScene}=await import('../src/character-glb.js');
+  const original=await characterScene('',readFileSync('public/models/frog.glb').buffer);
+  const raw=original.getObjectByName('Silhouette');
+  assert.deepEqual(position.array,raw.geometry.attributes.position.array);
+  assert.deepEqual(root.getObjectByName('Silhouette').geometry.attributes.color.array,raw.geometry.attributes.color.array);
+  assert.equal(root.getObjectByName('Silhouette').material.roughness,raw.material.roughness);
   assert.ok(root.getObjectByName('EyeL') && root.getObjectByName('Mouth'));
   walk(1,1,{pace:1,run:1},.3);
   pose(2);

@@ -37,20 +37,35 @@ for(const fps of [30,60,120])test(`${fps} FPS 下落地、捧腹换气、反向�
   }
 });
 
-test('近景笑脸曲面无无效法线，虹膜与手套不污染共享网格',async()=>{
+test('两种角色共用笑口、牙齿、舌头和换气节奏',async()=>{
   const {root}=await loadFrog(readFileSync('public/models/frog.glb').buffer);
+  const pink=await loadPink(readFileSync('public/models/pink.glb').buffer);
   for(const name of ['LaughMouth','Teeth','Tongue']){
-    const {position,normal,color}=root.getObjectByName(name).geometry.attributes;
-    assert.ok(position.count>700 && color.count===position.count);
+    const {position,normal}=root.getObjectByName(name).geometry.attributes;
+    const other=pink.root.getObjectByName(name).geometry.attributes.position;
+    assert.ok(position.count>700 && other.count===position.count);
+    for(let i=0;i<position.count;i++){
+      assert.equal(position.getX(i),other.getX(i));
+      assert.equal(position.getY(i),other.getY(i));
+      assert.ok(Number.isFinite(other.getZ(i)));
+    }
     for(let i=0;i<normal.count;i++){
       assert.ok(Math.abs(Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i))-1)<1e-5);
     }
   }
-  const [rim,iris]=root.getObjectByName('EyeL').children;
-  const [palm,finger]=root.getObjectByName('HandR').children;
-  assert.ok(iris.geometry.attributes.color && finger.geometry.attributes.color);
-  assert.notEqual(iris.geometry,rim.geometry);
-  assert.notEqual(finger.geometry,palm.geometry);
+  const frog=await loadFrog(readFileSync('public/models/frog.glb').buffer);
+  for(const actor of [frog,pink]){
+    const node=name=>actor.root.getObjectByName(name);
+    for(const time of [2.08,3.6,4.5,9.83]){
+      actor.pose(time);
+      assert.ok(node('Laugh').visible);
+      assert.equal(node('LidR').visible,time!==3.6);
+      assert.equal(node('LidL').visible,time!==3.6);
+      assert.equal(node('Tongue').morphTargetInfluences[0],0);
+    }
+    actor.walk(0,0);
+    assert.ok(!node('Laugh').visible);
+  }
 });
 
 test('卡点起势在跳转后分掌握拳，退出时清除位移和脚踝旋转',async()=>{

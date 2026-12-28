@@ -1,6 +1,5 @@
 import { gait, hipHeight } from './gait.js';
 import { createStance } from './stance.js';
-import { refineFrog } from './frog-detail.js';
 import { rigPink } from './pink-rig.js';
 import { characterScene } from './character-glb.js';
 import { rigFrog } from './frog-rig.js';
@@ -8,7 +7,6 @@ import { laughPose } from './laugh-pose.js';
 
 export async function loadFrog(bytes) {
   const scene=await characterScene('./models/frog.glb',bytes);
-  refineFrog(scene);
   return animate(scene,rigFrog(scene));
 }
 
@@ -45,7 +43,8 @@ function animate(scene,{body,limbs,face:show,moveArm}){
     }
     const t=seconds%7.75;
     if(amount)laughPose(body,limbs,t,amount);
-    face(t,amount,blink,t>3.25&&t<4.05);
+    const resting=t>3.25 && t<4.05;
+    show(amount,resting?0:Math.max(blink*(1-amount),amount));
   }
   function pose(seconds){
     walk(0,0,{},0,seconds<0?0:1,seconds);

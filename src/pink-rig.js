@@ -1,3 +1,4 @@
+import { laughFace } from './laugh-face.js';
 import * as T from 'three';
 
 const {smoothstep:smooth,lerp}=T.MathUtils;
@@ -147,14 +148,14 @@ export function rigPink(scene){
   mesh.boundingSphere.radius+=.27;
   const mouth=features.children.find(node=>node.name.includes('Mouth'));
   const eyes=features.children.filter(node=>node!==mouth);
-  function face(open,blink){
-    for(const eye of eyes){
-      eye.scale.y=1-.9*blink;
-      eye.position.y=1.87*(1-eye.scale.y);
-    }
-    mouth.scale.y=1+2*open;
-    mouth.position.y=1.76*(1-mouth.scale.y)-.012*open;
+  // Front profile sampled from the pink sculpt in unscaled torso coordinates.
+  const front=[.134,.140,.148,.158,.163,.165,.164,.159];
+  function depth(x,y){
+    const row=T.MathUtils.clamp((y-.8)/.02,0,front.length-1);
+    const z=lerp(front[Math.floor(row)],front[Math.ceil(row)],row%1);
+    return z-.117+Math.sqrt(Math.max(0,.117**2-x*x));
   }
+  const face=laughFace(pear,depth,[mouth],eyes,true);
   return {body,limbs,face,moveArm};
 }
 
