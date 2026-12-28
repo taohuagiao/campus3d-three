@@ -71,7 +71,7 @@ test('卫星坐标往返、实景锚点与地标模型共用位置',()=>{
   }
   const source=JSON.parse(readFileSync('public/data/campus.geojson'));
   assert.deepEqual(geo,registerCampus(source));
-  assert.equal(geo.features.filter(f=>f.properties.kind==='ground').length,179);
+  assert.equal(geo.features.filter(f=>f.properties.kind==='ground').length,178);
   assert.equal(new Set(geo.features.map(f=>f.properties.id)).size,geo.features.length);
 });
 
@@ -520,6 +520,19 @@ test('两块草坡均阻挡横穿，坡脚可沿排水沟通行',()=>{
   }
 });
 
+test('配电房屋顶中央只有主体一层面，南侧短路恢复绿地',()=>{
+  const {x,z}=local(1138,555);
+  campus.group.updateMatrixWorld(true);
+  const ray=new THREE.Raycaster(new THREE.Vector3(x,50,z),new THREE.Vector3(0,-1,0));
+  const hits=ray.intersectObject(campus.group,true);
+  assert.equal(hits[0].object.name,'总配电房 · 主体');
+  assert.equal(hits.filter(h=>Math.abs(h.point.y-hits[0].point.y)<.01).length,1);
+  for(const u of [1138,1146,1156]){
+    const p=local(u,578);
+    assert.ok(!routes.some(r=>pointInPolygon(p.x,p.z,r.rings)));
+  }
+});
+
 test('配电房路段两边路缘与中线齐平，渲染网格没有横向凹陷',()=>{
   for(let v=436;v<=635;v++){
     const center=walkHeight(1166,v);
@@ -679,7 +692,8 @@ test('宿舍侧弯道无楼梯或平台，护坡连续且上下道路分别可�
 test('配电房至南端沿围网笔直，岔路下坡与普通校道共用铺面',()=>{
   const feature=id=>geo.features.find(f=>f.properties.id===id);
   const material=id=>campus.group.getObjectByName(feature(id).properties.name).material;
-  for(const id of ['ground-22','ground-74','survey-court-rim','survey-power','survey-power-ridge'])
+  assert.equal(feature('survey-power'),undefined);
+  for(const id of ['ground-22','ground-74','survey-court-rim','survey-power-ridge'])
     assert.equal(material(id),material('ground-23'));
   const r=feature('ground-22').geometry.coordinates[0].slice(0,-1);
   for(let i=0;i<r.length/2;i++){

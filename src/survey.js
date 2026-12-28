@@ -276,7 +276,6 @@ export function registerCampus(source) {
   path('dorm-ne','宿舍东北步道',7,[1329,307],[1329,348],[1336,360],[1419,360]);
   path('dorm-west','宿舍楼间连通步道',6,[1265,517],[1273,525],[1273,582],[1265,593]);
   path('dorm-se','宿舍东南步道',7,[1332,751],[1340,730],[1358,716],[1392,706],[1419,709]);
-  path('power','配电房南步道',6,[1166,578],[1138,578],[1138,565]);
   path('east-garden','东湖花园步道',5,[1248,877],[1256,852],[1248,841],[1255,828],
     [1277,821],[1289,829],[1314,820],[1329,803],[1352,798],[1375,804]);
 
@@ -404,7 +403,7 @@ export function registerCampus(source) {
   fit(50,59,[264,900,414,1070],[270,905,413,1073]);
   // Paths keep their pedestrian widths. Pave the links off the power lane
   // with the same surface as the lane, including its downhill branch.
-  const paved=new Set(['ground-73','ground-74','survey-court-rim','survey-power','survey-power-ridge','survey-court-gate1']);
+  const paved=new Set(['ground-73','ground-74','survey-court-rim','survey-power-ridge','survey-court-gate1']);
   const brick=new Set(['survey-ridge','survey-lower','survey-summit','survey-summit-fork','survey-summit-library']);
   const slabs=new Set(['survey-power-stone','survey-meadow','survey-lower-fork','survey-lower-link']);
   for(const {properties:p} of geo.features){

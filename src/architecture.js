@@ -145,7 +145,6 @@ export function detailBuilding(props, rings, batch, group, base, first) {
   if(id==='building-31'){
     const w=maxX-minX,d=maxZ-minZ;
     box(cx,base-.65,cz,w+.12,1.4,d+.12,'#80796d');
-    box(cx,base+h/2,cz,w+.1,h,d+.1,'#c88372');
     for(const y of [h*.55,h*.8])for(let j=1;j<=5;j++){
       const z=minZ+j*d/6;
       box(maxX+.08,base+y,z,.1,.98,1.47,'#493d37');

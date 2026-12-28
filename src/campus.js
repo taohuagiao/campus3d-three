@@ -156,7 +156,9 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
   const category = props.category in CATEGORY_COLORS ? props.category : 'other';
   const interactiveId = props.kind === 'building' ? props.id : props.targetId || props.id;
   const refined=detailed(props);
-  const wallMaterial = refined ? new THREE.MeshLambertMaterial({color:wallColor(props)}) : materials.walls.get(category);
+  // Colour the actual utility walls without a second box sharing the roof plane.
+  const wallMaterial = props.id==='building-31' ? new THREE.MeshLambertMaterial({color:'#c88372'}) :
+    refined ? new THREE.MeshLambertMaterial({color:wallColor(props)}) : materials.walls.get(category);
   const roofMaterial = materials.roof;
   const materialPair = [roofMaterial, wallMaterial];
   const meshGroup = new THREE.Group();
