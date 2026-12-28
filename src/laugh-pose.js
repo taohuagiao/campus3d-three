@@ -22,22 +22,45 @@ export function makeLaugh(root,compact){
     const f=(y-skin.getY(i-cols))/(skin.getY(i)-skin.getY(i-cols));
     const at=j=>T.MathUtils.lerp(skin.getZ(j-cols),skin.getZ(j),f);
     const front=at(i),r=(front-at(i+cols/2))*.5;
-    return front-r+sqrt(max(0,r*r-x*x))
+    // Cross sections are elliptical, with more samples around the bib.
+    let w=0;
+    for(let j=i;j<i+cols/2;j++)w=max(w,T.MathUtils.lerp(skin.getX(j-cols),skin.getX(j),f));
+    return front-r+r*sqrt(max(0,1-(x/w)**2))
  }
- const dark=new T.MeshBasicMaterial({color:0x401928,side:T.DoubleSide});
- // Wrap the smile, tooth line and tongue onto the curved face.
+ const dark=new T.MeshStandardMaterial({color:0x351722,roughness:.58});
+ // Curved tooth edge, shaded mouth interior and a domed tongue.
  for(let layer=0;layer<3;layer++){
-    const n=compact?12:32,g=new T.PlaneGeometry(1,1,n,4),p=g.attributes.position;
-    for(let j=0;j<=4;j++)for(let i=0;i<=n;i++){
-       const u=i/n*2-1,k=[1,.87,.72][layer],x=.068*u*k;
-       const top=.883+.007*u*u,bottom=top-.076*sqrt(max(0,1-u*u*k*k))*(1-.18*u*u);
-       const cap=(1-u*u)**.45;
-       const a=layer===2?bottom+.021*cap:top,b=layer===1?top-.014*cap:bottom;
-       const y=T.MathUtils.lerp(a,b,j/4);
-       p.setXYZ(j*(n+1)+i,x,y,depth(x,y)+.002+layer*.001)
+    const n=compact?16:64,rows=compact?5:12;
+    const g=new T.PlaneGeometry(1,1,n,rows),p=g.attributes.position;
+    const colors=new Float32Array(p.count*3);
+    for(let j=0;j<=rows;j++)for(let i=0;i<=n;i++){
+       const u=i/n*2-1,k=[1,.87,.72][layer],x=.068*u*k,v=j/rows;
+       const top=.883+.007*(u*k)**2,bottom=top-.076*sqrt(max(0,1-u*u*k*k))*(1-.18*u*u);
+       const cap=(1-u*u)**.55;
+       const a=layer===2?bottom+.023*cap-.002* Math.exp(-100*u*u):top;
+       const b=layer===1?top-.014*cap:bottom;
+       const y=T.MathUtils.lerp(a,b,v),bulge=cap*sin(PI*v);
+       const index=j*(n+1)+i;
+       const z=depth(x,y)+.0016+layer*.0014+bulge*[0,.001,.0028][layer];
+       p.setXYZ(index,x,y,z);
+       let color;
+       if(layer===0)color=new T.Color(0x280f1c).lerp(new T.Color(0x923747),v*v*cap);
+       if(layer===1)color=new T.Color(0xe6c3a4).lerp(new T.Color(0xfff9eb),.35+.65*cap*sqrt(v));
+       if(layer===2)color=new T.Color(0xc44665).lerp(new T.Color(0xff96a0),bulge);
+       color.toArray(colors,index*3);
     }
-    const mat=layer?new T.MeshBasicMaterial({color:layer===1?0xfff8dc:0xf37783,side:T.DoubleSide}):dark;
-    grin.add(new T.Mesh(g,mat))
+    g.setAttribute('color',new T.BufferAttribute(colors,3));
+    g.computeVertexNormals();
+    // At the two closed corners the top and bottom rows meet. Borrow the
+    // adjacent normal instead of leaving a zero vector at the seam.
+    const normals=g.attributes.normal;
+    for(let j=0;j<=rows;j++){
+       const start=j*(n+1);
+       normals.copyAt(start,normals,start+1);
+       normals.copyAt(start+n,normals,start+n-1);
+    }
+    const mat=new T.MeshStandardMaterial({vertexColors:true,roughness:[.82,.39,.48][layer],side:T.DoubleSide});
+    const mesh=new T.Mesh(g,mat);mesh.name=['LaughMouth','Teeth','Tongue'][layer];grin.add(mesh);
  }
  for(const s of [-1,1]){
     const key=s>0?'L':'R',eye=node('Eye'+key),arm=node('Arm'+key),wrist=node('Hand'+key);
@@ -59,7 +82,14 @@ export function makeLaugh(root,compact){
           p.setXYZ(i*around+j,a.x+sn*b.x+cs*v.x,a.y+sn*b.y+cs*v.y,a.z+sn*b.z+cs*v.z)
        }
     }
+    // Smooth the elbow along the path, without changing the wrist anchors.
+    const raw=p.array.slice();
+    for(let i=1;i<rows;i++)for(let j=0;j<around*3;j++){
+       const step=around*3,index=i*step+j;
+       p.array[index]=.25*raw[index-step]+.5*raw[index]+.25*raw[index+step];
+    }
     g.computeVertexNormals();
+    g.computeBoundingSphere();
     parts.push({s,eye,lid,shoulder,wrist,p,normal,rest,restN,fold:p.array.slice(),foldN:normal.array.slice(),
        hand:hand.sub(shoulder.position),start:wrist.position.clone(),rot:wrist.rotation.clone(),
        leg:node('Hip'+key),knee:node('Knee'+key),ankle:node('Ankle'+key)})

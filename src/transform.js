@@ -29,8 +29,9 @@ export function createTransform(root,frog) {
   const mix={value:0};
   dissolve(dragon.root,mix,false);
   dissolve(frog.root,mix,true);
-  let progress=0,elapsed=0;
+  let progress=0,elapsed=0,interrupted=false;
   function reset(){
+    interrupted=false;
     progress=elapsed=mix.value=0;
     dragon.root.visible=true;
     frog.root.visible=false;
@@ -38,12 +39,14 @@ export function createTransform(root,frog) {
   }
   reset();
   function update(dt,held,time,stride,speed,jump,audioTime,motion) {
-    const fast=speed>0 || jump>0;
-    progress=MathUtils.clamp(progress+dt*(held?1/.85:fast?-1/.24:-1/.6),0,1);
+    // A single movement frame should still complete the fast return.
+    interrupted=!held && progress>0 && (interrupted || speed>0 || jump>0);
+    const duration=held ? .35 : interrupted ? .15 : .25;
+    progress=MathUtils.clamp(progress+(held?dt:-dt)/duration,0,1);
     if(progress<1e-8)progress=0;
     if(progress>1-1e-8)progress=1;
     const p=progress;
-    const lift=.31*Math.sin(Math.PI*smooth(p,.16,.86));
+    const lift=.22*Math.sin(Math.PI*smooth(p,.16,.86));
     const squeeze=.14*smooth(p,0,.16)*(1-smooth(p,.16,.3))
       +.11*smooth(p,.76,.86)*(1-smooth(p,.86,1));
     const stretch=1-squeeze+.08*Math.sin(Math.PI*smooth(p,.17,.48));

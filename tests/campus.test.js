@@ -193,8 +193,8 @@ test('步行视角跟随角色，大笑时保持原落点与朝向，移动、�
   const dragon=w.root.getObjectByName('奶龙');
   assert.ok(dragon.visible && !baby.visible);
   w.begin();w.begin();
-  for(let i=0;i<26;i++)w.update(1/60);
-  assert.ok(dragon.visible && baby.visible && dragon.position.y>.25);
+  for(let i=0;i<11;i++)w.update(1/60);
+  assert.ok(dragon.visible && baby.visible && dragon.position.y>.19);
   assert.deepEqual(actions,[]);
   const lift=dragon.position.y;
   w.end();w.update(.001);
