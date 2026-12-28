@@ -41,10 +41,10 @@ export function createTransform(root,frog) {
     if(progress>1-1e-8)progress=1;
     const p=progress;
     const amount=MathUtils.smoothstep(p,0,1);
-    const active=held?'frog':avatar;
+    const active=held && avatar!=='pink' ? 'frog' : avatar;
     show(active);
     const model=models.get(active);
-    if(model===frog){
+    if(model===frog || active==='pink'){
       // Keep the final laugh pose during release so the torso unfolds
       // from its current bend instead of snapping to frame zero.
       if(p===1)elapsed=audioTime ?? elapsed+dt;

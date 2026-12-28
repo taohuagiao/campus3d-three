@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Group, Box3 } from 'three';
-import { loadFrog } from '../src/baby.js';
+import { loadFrog, loadPink } from '../src/baby.js';
 import { createTransform } from '../src/transform.js';
 
 for(const fps of [30,60,120])test(`${fps} FPS 下落地、捧腹换气、反向过渡与复位`, async()=>{
@@ -110,5 +110,25 @@ test('大笑第一帧切换为奶蛙，松开即恢复原角色且不改变选�
     form.update(1/60,false,0,0,0,0,null);
     assert.ok(selected.visible && !frog.root.visible);
     assert.equal(form.avatar,id);
+  }
+});
+
+
+test('奶粉按住大笑、松开和移动打断均不切换奶蛙',async()=>{
+  const frog=await loadFrog(readFileSync('public/models/frog.glb').buffer);
+  const pink=await loadPink(readFileSync('public/models/pink.glb').buffer);
+  const form=createTransform(new Group(),frog);
+  form.add('pink',pink);
+  form.select('pink');
+  const body=pink.root.getObjectByName('Body');
+  for(const speed of [0,6]){
+    for(let i=0;i<45;i++){
+      form.update(1/60,i<25,0,0,i<25?0:speed,0,2.08);
+      assert.ok(pink.root.visible && !frog.root.visible);
+      assert.equal(form.avatar,'pink');
+      if(i===24)assert.ok(body.rotation.x>.45);
+    }
+    assert.equal(form.progress,0);
+    assert.ok(Math.abs(body.rotation.x)<.01);
   }
 });
