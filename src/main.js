@@ -10,6 +10,7 @@ import { buildCampus, getBaseRing } from './campus.js';
 import { TourControls } from './controls.js';
 import { polygonRings, ringToLocal } from './geo.js';
 import { buildTerrainMesh, createSkyDome, loadTerrain } from './terrain.js';
+import { createNet } from './net.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -114,7 +115,8 @@ function setupScene(geojson, terrain, frog) {
   let lens = camera;
   const updatePlan = setupInterface(renderer, scene, camera, controls, campus, geojson, () => lens);
 
-  window.campus3d = { scene, camera, renderer, controls, campus, terrain, walker };
+  const net = createNet({ scene, controls, walker, camera });
+  window.campus3d = { scene, camera, renderer, controls, campus, terrain, walker, net };
 
   let redraw = true;
   const resize = () => {
@@ -143,6 +145,8 @@ function setupScene(geojson, terrain, frog) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
     if(!$('#survey').open)controls.update(dt);
+    net.update(dt);
+    if(net.count) redraw = true;
     if(lastMode!==controls.mode) {
       const overviewFov=camera.userData.overviewFov;
       camera.fov=controls.mode==='overview'?overviewFov:Math.max(62,overviewFov);
