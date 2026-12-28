@@ -24,8 +24,8 @@ function fixture(t,baseRingLocal,interactiveMeshes) {
 
 test('地图平移和旋转手势、指向缩放保持锚点、滚轮接管定位', t=>{
   const c = fixture(t);
-  assert.equal(c.orbit.mouseButtons.LEFT, THREE.MOUSE.PAN);
-  assert.equal(c.orbit.mouseButtons.RIGHT, THREE.MOUSE.ROTATE);
+  assert.equal(c.orbit.mouseButtons.LEFT, THREE.MOUSE.ROTATE);
+  assert.equal(c.orbit.mouseButtons.RIGHT, THREE.MOUSE.PAN);
   assert.equal(c.orbit.touches.ONE, THREE.TOUCH.PAN);
   assert.equal(c.orbit.touches.TWO, THREE.TOUCH.DOLLY_ROTATE);
   const event = {clientX:810,clientY:446};

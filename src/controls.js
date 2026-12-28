@@ -54,8 +54,8 @@ export class TourControls {
     this.orbit = new OrbitControls(camera, domElement);
     this.orbit.enableDamping = true;
     this.orbit.dampingFactor = 0.075;
-    this.orbit.mouseButtons.LEFT = THREE.MOUSE.PAN;
-    this.orbit.mouseButtons.RIGHT = THREE.MOUSE.ROTATE;
+    this.orbit.mouseButtons.LEFT = THREE.MOUSE.ROTATE;
+    this.orbit.mouseButtons.RIGHT = THREE.MOUSE.PAN;
     this.orbit.touches.ONE = THREE.TOUCH.PAN;
     this.orbit.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
     this.orbit.screenSpacePanning = false;
