@@ -20,7 +20,7 @@ const views=Array.from({length:6},(_,i)=>data('views/'+(i+1)+'.webp','image/webp
 const boot='window.MMPT_VIEWS='+JSON.stringify(views)+';\n'+js.replaceAll('</script','<\\/script');
 const result=html.replace(/<script [^>]*src="[^"]+\.js"><\/script>/,'')
   .replace(/<link [^>]*href="[^"]+\.css">/,()=>'<style>'+read('dist/'+cssPath)+'</style>')
-  .replace('</body>',()=>'<script type="module">'+boot+'</script>\n<!-- '+read('node_modules/three/LICENSE')+' -->\n</body>');
+  .replace('</body>',()=>'<script type="module">'+boot+'</script>\n<!-- '+read('node_modules/three/LICENSE')+'\n'+read('public/licenses/zh1z-campus.txt')+' -->\n</body>');
 mkdirSync('exports',{recursive:true});
 writeFileSync('exports/MMPT.html',result);
 console.log('exports/MMPT.html',Buffer.byteLength(result),'bytes');

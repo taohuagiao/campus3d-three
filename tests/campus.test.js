@@ -189,19 +189,19 @@ test('步行视角跟随角色，转身大笑时保持原落点，移动、跳�
   }
   const initial=camera.position.clone();
   const baby=w.root.getObjectByName('奶蛙').parent;
-  const student=w.root.getObjectByName('小芽 · 校服同学');
-  assert.ok(student.visible && !baby.visible);
+  const dragon=w.root.getObjectByName('奶龙');
+  assert.ok(dragon.visible && !baby.visible);
   w.begin();w.begin();
   for(let i=0;i<26;i++)w.update(1/60);
-  assert.ok(student.visible && baby.visible && student.position.y>.25);
+  assert.ok(dragon.visible && baby.visible && dragon.position.y>.25);
   assert.deepEqual(actions,[]);
-  const lift=student.position.y;
+  const lift=dragon.position.y;
   w.end();w.update(.001);
-  assert.ok(Math.abs(student.position.y-lift)<.01);
+  assert.ok(Math.abs(dragon.position.y-lift)<.01);
   w.begin();
   for(let i=0;i<32;i++)w.update(1/60);
   assert.deepEqual(actions,['play']);
-  assert.ok(baby.visible && !student.visible);
+  assert.ok(baby.visible && !dragon.visible);
   assert.ok(w.laughing && Math.cos(w.root.rotation.y)<-.99);
   assert.ok(camera.position.equals(initial));
   camera.position.x+=.1;
@@ -209,9 +209,9 @@ test('步行视角跟随角色，转身大笑时保持原落点，移动、跳�
   assert.ok(!w.laughing);
   assert.deepEqual(actions,['play','stop']);
   for(let i=0;i<16;i++){camera.position.x+=.04;w.update(1/60)}
-  assert.ok(student.visible && !baby.visible);
+  assert.ok(dragon.visible && !baby.visible);
   w.begin();w.end();
-  assert.ok(student.visible && !baby.visible);
+  assert.ok(dragon.visible && !baby.visible);
   w.begin();
   controls.onGround=false;
   controls.jumpOffset=.24;
@@ -260,20 +260,20 @@ test('按住 E 或触屏按钮触发，松开、失焦与切后台停止，输�
   }finally{delete globalThis.document;delete globalThis.window}
 });
 
-test('笑声延迟解码可取消、循环不叠播、实时读取音量',async t=>{
+test('笑声延迟解码可取消、循环不叠播、读取播放时间',async t=>{
   const original=globalThis.fetch;
   t.after(()=>{globalThis.fetch=original});
   globalThis.fetch=async url=>{assert.equal(url,'./audio/laugh.mp3');return {arrayBuffer:()=>new ArrayBuffer(8)}};
   let plays=0,stops=0;
-  const audio=laughAudio(()=>({state:'running',decodeAudioData:()=>({}),
-    createAnalyser:()=>({connect(){},getFloatTimeDomainData(a){a.fill(.1)}}),
+  let clock=2;
+  const audio=laughAudio(()=>({state:'running',get currentTime(){return clock},decodeAudioData:()=>({}),
     createBufferSource:()=>({connect(){},disconnect(){},start(){assert.ok(this.loop);plays++},stop(){stops++}})
   }));
   audio.prepare();const pending=audio.start();audio.stop();await pending;
   assert.equal(plays,0);
   await audio.start();await audio.start();
-  assert.equal(plays,1);assert.ok(Math.abs(audio.level()-.7)<.001);
-  audio.stop();assert.equal(stops,1);assert.equal(audio.level(),null);
+  assert.equal(plays,1);clock+=3.5;assert.equal(audio.elapsed(),3.5);
+  audio.stop();assert.equal(stops,1);assert.equal(audio.elapsed(),null);
   await audio.start();assert.equal(plays,2);
 });
 

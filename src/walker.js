@@ -60,7 +60,7 @@ export function createWalker(controls, frog, audio=laughAudio()){
     const moving=distance>.0001;
     stride+=Math.min(distance*3.2,dt*19);
     const speed=Math.min(1,distance/(dt*3||1));
-    const progress=transform.update(dt,laughing,time,stride,speed,controls.jumpOffset,playing?audio.level?.():null);
+    const progress=transform.update(dt,laughing,time,stride,speed,controls.jumpOffset,playing?audio.elapsed?.():null);
     syncAudio();
     root.visible=enabled || laughing || progress>0;
     if(!root.visible)return camera;
