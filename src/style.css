@@ -169,6 +169,13 @@ body[data-mode=overview] :is(#hud,#crosshair),body:not([data-mode=overview]) :is
 body[data-mode=walk] #walk-actions{display:flex}
 body[data-mode=walk] .aerial,body.following #crosshair{display:none}
 #walk-actions button{height:42px;padding:0 10px;font-size:13px;border-radius:12px;font-weight:600;touch-action:none;white-space:nowrap}
+#avatar{height:38px;min-width:100px;border:1px solid #c7dce6;border-radius:10px;padding:0 7px;color:#14516b;background:#eff8ff;font:600 13px system-ui;cursor:pointer}
+#avatar:focus-visible{outline:2px solid #007c75}
+@media(max-width:560px),(max-height:570px){
+  #walk-actions{flex-wrap:wrap;justify-content:center;width:148px}
+  #avatar,#walk-actions #laugh{width:100%}
+  #walk-actions button{padding:0 6px;font-size:12px}
+}
 #laugh{background:#007c75;color:white;-webkit-touch-callout:none;user-select:none}
 #laugh[aria-pressed=true]{background:#ffb648;color:#402b0c;box-shadow:inset 0 2px 4px #b05d2444}
 #laugh-sound[aria-pressed=false]{color:#74849c}

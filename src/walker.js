@@ -119,7 +119,12 @@ export function createWalker(controls, frog, audio=laughAudio()){
     follow.updateMatrixWorld();
     return follow;
   }
-  return {root,begin,end,update,toggleView,toggleSound,
+  function selectAvatar(id){
+    end();
+    transform.select(id);
+  }
+  return {root,begin,end,update,toggleView,toggleSound,selectAvatar,
+    get avatar(){return transform.avatar},
     get enabled(){return enabled},get laughing(){return laughing},get muted(){return muted}};
 }
 
@@ -128,6 +133,15 @@ export function bindWalker(walker,controls){
   const view=document.querySelector('#walker-view');
   const sound=document.querySelector('#laugh-sound');
   const dialog=document.querySelector('#survey');
+  const avatar=document.querySelector('#avatar');
+  try {walker.selectAvatar(localStorage.getItem('campus.avatar'))} catch { /* Storage may be disabled. */ }
+  avatar.value=walker.avatar;
+  avatar.onchange=()=>{
+    walker.selectAvatar(avatar.value);
+    try {localStorage.setItem('campus.avatar',walker.avatar)} catch { /* Session only. */ }
+    avatar.blur();
+    refresh();
+  };
   let pointer=null;
   function refresh(){
     view.textContent=walker.enabled?'第一人称':'第三人称';
@@ -143,7 +157,7 @@ export function bindWalker(walker,controls){
   }
   document.addEventListener('keydown',e=>{
     if(controls.mode!=='walk' || e.repeat || e.isComposing || e.ctrlKey || e.altKey || e.metaKey ||
-        dialog.open || e.target.closest?.('input,textarea,[contenteditable]'))return;
+        dialog.open || e.target.closest?.('input,textarea,select,[contenteditable]'))return;
     if(e.code==='KeyE')walker.begin();
     if(e.code==='KeyV')walker.toggleView();
   });
