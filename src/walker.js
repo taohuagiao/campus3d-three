@@ -1,12 +1,16 @@
 import { libraryBlocked, libraryCeiling } from './library-entry.js';
 import * as THREE from 'three';
-import { buildDragon } from './dragon.js';
+import { buildBaby } from './baby.js';
+import { buildStudent } from './student.js';
 import { collides } from './campus.js';
 import { laughAudio } from './laughter.js';
 
 export function createWalker(controls, audio= laughAudio()){
   const {camera,obstacles}=controls;
-  const {root,pose}=buildDragon();
+  const root=new THREE.Group();
+  const student=buildStudent(),baby=buildBaby();
+  root.add(student.root,baby.root);
+  baby.root.visible=false;
   root.visible=false;
   const follow=camera.clone();
   const last=new THREE.Vector3(),target=new THREE.Vector3();
@@ -16,12 +20,16 @@ export function createWalker(controls, audio= laughAudio()){
   function end(){
     if(laughing)audio.stop();
     laughing=false;
+    baby.root.visible=false;
+    student.root.visible=true;
   }
   function begin(){
     if(!walking() || !controls.onGround || laughing)return;
     if(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].some(k=>controls.keys.has(k))
       || Math.hypot(controls.joystick.x,controls.joystick.y)>.05)return;
     laughing=true;
+    student.root.visible=false;
+    baby.root.visible=true;
     elapsed=0;
     if(!muted)audio.start();
   }
@@ -60,7 +68,13 @@ export function createWalker(controls, audio= laughAudio()){
     root.position.set(p.x,ground+controls.jumpOffset,p.z);
     root.rotation.y=heading;
     stride+=Math.min(distance*3.2,dt*19);
-    pose(laughing?elapsed:time,stride,Math.min(1,distance/(dt*3||1)),controls.jumpOffset,laughing);
+    if(laughing) {
+      // Pop into the smaller form around the same foot position.
+      baby.root.scale.setScalar(.84+.18*Math.sin(20*elapsed)*Math.exp(-7*elapsed));
+      baby.pose(elapsed,0,0,0,true);
+    } else {
+      student.pose(time,stride,Math.min(1,distance/(dt*3||1)),controls.jumpOffset);
+    }
 
     // Keep the logical eye at the walker. Only offset the rendering camera.
     closeUp+=((laughing?1:0)-closeUp)*(1-Math.exp(-dt*8));
@@ -99,7 +113,7 @@ export function bindWalker(walker,controls){
   const dialog=document.querySelector('#survey');
   let pointer=null;
   function refresh(){
-    view.textContent=walker.enabled?'第一人称':'小青龙';
+    view.textContent=walker.enabled?'第一人称':'第三人称';
     sound.setAttribute('aria-pressed',String(!walker.muted));
     sound.textContent=walker.muted?'已静音':'有声';
     laugh.setAttribute('aria-pressed',String(walker.laughing));

@@ -139,7 +139,8 @@ test('真实 OrbitControls 依次飞入六个机位，切换步行、飞行后�
   globalThis.document=events;
   globalThis.window=events;
   try{
-    const c=new TourControls(camera,canvas,{terrain,obstacles:campus.obstacles,floorAt:campus.floorAt});
+    const c=new TourControls(camera,canvas,{terrain,baseRingLocal:terrain.baseRingLocal,interactiveMeshes:campus.interactiveMeshes,obstacles:campus.obstacles,floorAt:campus.floorAt});
+    for(const item of campus.items) assert.ok(c.bounds.walkable(...arrival(item,campus.obstacles)),item.id);
     const tick=()=>{for(let i=0;i<90;i++)c.update(1/60)};
     for(const id of tour){
       const item=campus.itemMap.get(id);
@@ -167,7 +168,7 @@ test('真实 OrbitControls 依次飞入六个机位，切换步行、飞行后�
 });
 
 import { createWalker,bindWalker } from '../src/walker.js';
-import { laughSamples } from '../src/laughter.js';
+import { laughAudio } from '../src/laughter.js';
 
 test('步行视角跟随角色，转身大笑时保持原落点，移动、跳跃和飞行打断动作',()=>{
   const camera=new THREE.PerspectiveCamera(62,16/9,.12,14000);
@@ -185,15 +186,22 @@ test('步行视角跟随角色，转身大笑时保持原落点，移动、跳�
     assert.ok(camera.position.equals(eye));
   }
   const initial=camera.position.clone();
+  const baby=w.root.getObjectByName('奶娃 · 薄荷糖');
+  const student=w.root.getObjectByName('小芽 · 校服同学');
+  assert.ok(student.visible && !baby.visible);
   w.begin();w.begin();
   for(let i=0;i<45;i++)w.update(1/60);
   assert.deepEqual(actions,['play']);
+  assert.ok(baby.visible && !student.visible);
   assert.ok(w.laughing && Math.cos(w.root.rotation.y)<-.99);
   assert.ok(camera.position.equals(initial));
   camera.position.x+=.1;
   w.update(.016);
   assert.ok(!w.laughing);
   assert.deepEqual(actions,['play','stop']);
+  assert.ok(student.visible && !baby.visible);
+  w.begin();w.end();
+  assert.ok(student.visible && !baby.visible);
   w.begin();
   controls.onGround=false;
   controls.jumpOffset=.24;
@@ -209,7 +217,7 @@ test('步行视角跟随角色，转身大笑时保持原落点，移动、跳�
   controls.mode='fly';
   assert.equal(w.update(.016),camera);
   assert.ok(!w.root.visible && !w.laughing);
-  assert.deepEqual(actions,['play','stop','play','stop','play','stop']);
+  assert.deepEqual(actions,['play','stop','play','stop','play','stop','play','stop']);
 });
 
 test('按住 E 或触屏按钮触发，松开、失焦与切后台停止，输入框和飞行模式禁用',()=>{
@@ -241,15 +249,17 @@ test('按住 E 或触屏按钮触发，松开、失焦与切后台停止，输�
   }finally{delete globalThis.document;delete globalThis.window}
 });
 
-test('合成笑声的两秒循环有呼吸间隔，首尾无突变且振幅在范围内',()=>{
-  for(const rate of [44100,48000]){
-    const s=laughSamples(rate);
-    assert.equal(s.length,rate*2);
-    assert.ok(s.every(v=>Math.abs(v)<.3));
-    assert.ok(s.some(v=>Math.abs(v)>.14));
-    assert.ok(s.slice(Math.floor(.91*rate),rate).every(v=>v===0));
-    assert.ok(s[0]===0 && s.at(-1)===0);
-  }
+test('上传的笑声按住循环，重复触发不叠播，松开后从头再播',()=>{
+  let plays=0;
+  const clip={paused:true,async play(){this.paused=false;plays++},pause(){this.paused=true}};
+  const audio=laughAudio(url=>{assert.equal(url,'./audio/laugh.mp3');return clip});
+  audio.start();audio.start();
+  assert.equal(plays,1);
+  assert.ok(clip.loop);
+  clip.currentTime=2;
+  audio.stop();assert.ok(clip.paused);
+  audio.start();assert.equal(clip.currentTime,0);
+  assert.equal(plays,2);
 });
 
 import { buildStudies } from '../src/campus.js';
