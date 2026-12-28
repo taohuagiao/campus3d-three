@@ -8,7 +8,7 @@
 2. **同一时间只允许一个写入者**改同一目录，避免互相覆盖。只读侦察（scout）不限。
 3. **改代码前备份**需要覆盖的文件：`cp 文件 文件.bak.$(date +%Y%m%d-%H%M%S)`（`.bak.*` 已进 `.gitignore`）。
 4. **提交粒度**：一个任务一次或几次提交，提交信息写清「改了什么 / 为什么 / 怎么验证」。
-5. **完成后**：跑 `npm run build`，把结果写进 `docs/VERSIONS.md`，合并到 `main` 并打标签。
+5. **完成后**：跑 `npm run build`，把结果写进 `docs/VERSIONS.md`，合并到 `main` 并打标签，然后**立即 push**（`git push origin main --tags`）；任务分支也随时 `git push -u origin <分支>`，保证远端与本地一致。
 6. `reference/` 是本地参考照片，**不入库**（已在 `.gitignore`），不要删除。
 
 ## 子代理派单模板
@@ -19,7 +19,7 @@
 - 允许改的文件白名单
 - 验收命令（至少 `npm run build`）
 - 完成后必须：提交到该分支、在 `docs/VERSIONS.md` 追加一条、汇报 diff 与构建结果
-- 禁止：直接提交 `main`、改 `reference/`、动其他任务分支
+- 禁止：直接提交 `main`、改 `reference/`、动其他任务分支；**push 只由主会话在合并/验收后执行**（worker 不自行 push）
 
 ## 回滚
 
