@@ -147,3 +147,19 @@ test('奶粉按住大笑、松开和移动打断均不切换奶蛙',async()=>{
     assert.ok(Math.abs(body.rotation.x)<.01);
   }
 });
+
+test('原角色叫声、大笑及松开不触发光效，临时变身及回变仍有光效',async()=>{
+  const root=new Group();
+  const form=createTransform(root,await loadFrog(readFileSync('public/models/frog.glb').buffer));
+  form.add('pink',await loadPink(readFileSync('public/models/pink.glb').buffer));
+  const fx=root.children.find(group=>group.children.some(item=>item.isSprite));
+  for(const id of ['tomori','frog','pink','goofy','dragon']){
+    form.select(id);
+    for(const held of [true,true,false]){
+      form.update(.18,held,0,0,0,0,null);
+      assert.equal(fx.visible,id==='tomori',id);
+    }
+    form.update(.25,false,0,0,0,0,null);
+    assert.equal(fx.visible,false);
+  }
+});
