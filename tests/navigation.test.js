@@ -22,6 +22,30 @@ function fixture(t,baseRingLocal,interactiveMeshes) {
   return control;
 }
 
+test('触屏拖动增益仅影响平移和转向，鼠标恢复原速度', t=>{
+  const c=fixture(t);
+  const zoom=c.orbit.zoomSpeed;
+  const send=(type,pointerType,x=0)=>c.domElement.dispatchEvent(Object.assign(new Event(type),{
+    pointerType,pointerId:1,button:0,clientX:x,clientY:x,pageX:x,pageY:x
+  }));
+  c.domElement.setPointerCapture=c.domElement.releasePointerCapture=()=>{};
+  for(const [input,gain] of [['touch',1.25],['mouse',1]]){
+    c.setMode('overview');
+    send('pointerdown',input);
+    assert.equal(c.orbit.panSpeed,gain);
+    assert.equal(c.orbit.rotateSpeed,.65*gain);
+    assert.equal(c.orbit.zoomSpeed,zoom);
+    send('pointerup',input);
+    for(const mode of ['walk','fly']){
+      c.setMode(mode);
+      const {yaw,pitch}=c;
+      send('pointerdown',input);send('pointermove',input,100);send('pointerup',input);
+      assert.ok(Math.abs(yaw-c.yaw-.26*gain)<1e-6);
+      assert.ok(Math.abs(pitch-c.pitch-.22*gain)<1e-6);
+    }
+  }
+});
+
 test('地图平移和旋转手势、指向缩放保持锚点、滚轮接管定位', t=>{
   const c = fixture(t);
   assert.equal(c.orbit.mouseButtons.LEFT, THREE.MOUSE.ROTATE);

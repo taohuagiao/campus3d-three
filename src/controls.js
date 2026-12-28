@@ -6,6 +6,8 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { arrival, views } from './visits.js';
 import { collides } from './campus.js';
 
+const dragGain = event => event.pointerType === 'touch' ? 1.25 : 1;
+const ROTATE_SPEED = .65;
 const EYE_HEIGHT = 1.7;
 export const WALK_SPEED = 6;
 export const RUN_SPEED = 13;
@@ -59,7 +61,7 @@ export class TourControls {
     this.orbit.touches.ONE = THREE.TOUCH.PAN;
     this.orbit.touches.TWO = THREE.TOUCH.DOLLY_ROTATE;
     this.orbit.screenSpacePanning = false;
-    this.orbit.rotateSpeed = .65;
+    this.orbit.rotateSpeed = ROTATE_SPEED;
     this.orbit.minDistance = 10;
     this.orbit.minPolarAngle = THREE.MathUtils.degToRad(5);
     this.manualLimit = THREE.MathUtils.degToRad(75);
@@ -150,8 +152,10 @@ export class TourControls {
   }
 
   _bindEvents() {
-    this.domElement.addEventListener('pointerdown', () => {
+    this.domElement.addEventListener('pointerdown', event => {
       if (this.mode !== 'overview') return;
+      this.orbit.panSpeed = dragGain(event);
+      this.orbit.rotateSpeed = ROTATE_SPEED * dragGain(event);
       this.zoom = null;
       this._takeControl();
     }, true);
@@ -232,8 +236,9 @@ export class TourControls {
       const dy = event.clientY - this.lastLookY;
       this.lastLookX = event.clientX;
       this.lastLookY = event.clientY;
-      this.yaw -= dx * 0.0026;
-      this.pitch = clamp(this.pitch - dy * 0.0022, -1.15, 1.15);
+      const gain = dragGain(event);
+      this.yaw -= dx * 0.0026 * gain;
+      this.pitch = clamp(this.pitch - dy * 0.0022 * gain, -1.15, 1.15);
     };
     this._onPointerUp = (event) => {
       if (this.lookPointerId !== event.pointerId) return;
