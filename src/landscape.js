@@ -364,6 +364,35 @@ export function landscape(geo, terrain, group, batch, obstacles) {
     tree(x,z,1.05+rng()*1.65,true);
   }
 
+  // Low-poly distant groves: one instanced canopy batch, no shadow pass.
+  const forest=randomSource(2319);
+  const crowns=[];
+  const tint=new THREE.Color();
+  for(let i=0;i<42000;i++){
+    const x=(forest()-.5)*4200,z=(forest()-.5)*4200;
+    const radius=Math.hypot(x,z);
+    if(radius>2100 || (Math.abs(x)<800 && Math.abs(z)<670))continue;
+    const density=.68+.21*Math.sin(x/93+z/71)+.19*Math.cos(z/54-x/65);
+    if(forest()>density*(1-THREE.MathUtils.smoothstep(radius,1770,2100)))continue;
+    if(terrain.rawElevationLocal(x,z)+terrain.referenceElevation<=0)continue;
+    const size=6+forest()*6;
+    const y=terrain.surfaceAtLocal(x,z);
+    crowns.push([x,y+size*.32,z,size,forest(),forest()]);
+  }
+  const distant=new THREE.InstancedMesh(new THREE.OctahedronGeometry(1),
+    new THREE.MeshLambertMaterial({flatShading:true}),crowns.length);
+  distant.name='远景林带';
+  const treePose=new THREE.Object3D();
+  crowns.forEach(([x,y,z,size,angle,tone],i)=>{
+    treePose.position.set(x,y,z);
+    treePose.scale.set(size,size*(.86+tone*.55),size*.94);
+    treePose.rotation.y=angle*Math.PI;
+    treePose.updateMatrix();
+    distant.setMatrixAt(i,treePose.matrix);
+    distant.setColorAt(i,tint.set(palette[Math.floor(tone*palette.length)]).multiplyScalar(.86+angle*.22));
+  });
+  group.add(distant);
+
   // Trees in the narrow verge between the lane and fence, clear of the gate.
   for(const v of [451,464,477,506,519,532,545,558,571,584]){
     const {x,z}=local(1172.4,v);

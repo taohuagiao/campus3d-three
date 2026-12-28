@@ -27,6 +27,9 @@ const HILL_FINE_STEP = 1.6;
 // Level only the surveyed street strips. Blend back to the DEM beyond the
 // pavement, leaving the campus boundary and surrounding hills unchanged.
 function streetGrade(x,z,h) {
+  // Increase relief only beyond the campus and fade it out on the shoreline.
+  const blend=smoothstep(650,1150,Math.hypot(x,z))*smoothstep(-12,0,h);
+  if(blend>0)h+=blend*(13*Math.sin(x/159+z/211)+8*Math.cos(z/83-x/127)+5*Math.sin(x/67+z/54));
   if (z>-335 && x<380) return h;
   let gap=Infinity;
   for(const {a,b,radius} of streetBeds){
