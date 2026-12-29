@@ -235,7 +235,7 @@ export function createStaircase(batch, librarySteps) {
     if(batch)buildLibraryEntry({layer:()=>batch});
     return libraryFloor;
   }
-  const width=13.3, depth=12.7, x=canteenDoor.x-depth, z=canteenDoor.z;
+  const width=8, depth=12.7, x=canteenDoor.x-depth, z=canteenDoor.z;
   const rise=4.2, count=24, run=depth;
   const step = run/count;
   const heightAt = (px,pz) => {
@@ -254,13 +254,13 @@ export function createStaircase(batch, librarySteps) {
     at(0, h/2, v, width, h, step+0.01, '#cbb7a7');
     at(0, h, v-step/2, width, 0.04, 0.07, white);
     for (const s of [-1,1]) {
-      at(s*(width/2-1.6), h/2+0.25, v, 2.7, h+0.5, step, stone);
-      at(s*(width/2-1.6), h+0.53, v, 2.1, 0.35, step, '#65963e');
-      at(s*(width/2-3.2), h+0.56, v, 0.09, 1.1, 0.09, white);
+      at(s*(width/2-.6), h/2+0.25, v, 1, h+0.5, step, stone);
+      at(s*(width/2-.6), h+0.53, v, .8, 0.35, step, '#65963e');
+      at(s*(width/2-1.2), h+0.56, v, 0.09, 1.1, 0.09, white);
     }
   }
   for (const s of [-1,1]) {
-    const u = s*(width/2-3.2);
+    const u = s*(width/2-1.2);
     box(x+run/2, 1.4+rise/2, z+u,
       0.14, 0.14, Math.hypot(run,rise), white, yaw, Math.atan2(rise,run));
   }

@@ -35,7 +35,11 @@ export function entryPlan(props,parts,base){
   while(!fits()&&d>6)d-=.5;
   const court=id===5?ringBounds(main[1]):null;
   if(court)d=z-court.maxZ;
-  return {id,court,main,x,z,nx,nz,yaw,at,across,outward,deck,base,height,w,d,solids:[]};
+  const doors=id===27?[[cx-4,minZ,0,-1],[maxX,minZ+14,1,0],[minX,minZ+13,-1,0],[minX,maxZ-2,-1,0]].map(([a,b,i,j])=>({
+    x:a,z:b,nx:i,nz:j,yaw:Math.atan2(i,j),deck:deck-4.25,base,
+    across:(u,v)=>j*(u-a)-i*(v-b),outward:(u,v)=>i*(u-a)+j*(v-b),at:(u,v)=>[a+j*u+i*v,b-i*u+j*v]
+  })):[];
+  return {doors,id,court,main,x,z,nx,nz,yaw,at,across,outward,deck,base,height,w,d,solids:[]};
 }
 
 // Subdivide just the wall quad that contains the doorway. Interpolate the
@@ -51,6 +55,7 @@ export function openHall(geo,solid,p,offset){
   if(across(...ring[i])>0)cut.reverse();
   ring.splice(i+1,0,...cut.map(c=>at(...c)));
   cutQuad(geo,p,offset);
+  for(const door of p.doors)cutQuad(geo,door,offset);
   if(p.court)cutQuad(geo,{...p,outward:(x,z)=>outward(x,z)+d},offset);
 }
 
@@ -88,6 +93,7 @@ function cutQuad(geo,p,offset){
 // Cut plinths, existing door leaves and trim in the same local coordinates.
 export function trimEntry(batch,p,base){
   if(!p)return batch;
+  for(const door of p.doors??[])batch=trimEntry(batch,door,base);
   return {...batch,box(x,y,z,w,h,d,c,yaw=0,...rest){
     const u=p.across(x,z),v=p.outward(x,z);
     const along=Math.abs(Math.cos(yaw-p.yaw))>.5;
@@ -109,6 +115,7 @@ export function trimEntry(batch,p,base){
 
 const white=0xf2f1e9,steel=0x526069,wood=0xc68c52,blue=0x214b69;
 export function buildHall(p,props,parent){
+  if(p.id===27)return;
   const {box,finish}=builder(),{id,w,d,height:H,deck,base,solids}=p;
   const block=(x,y,z,a,b,c,color)=>{
     solids.push([x,z,a/2,c/2]);
@@ -158,23 +165,7 @@ export function buildHall(p,props,parent){
   if(props.category==='dorm')dormRoom(data,id===24);
   else if(gym)sportsHall(data);
   else if(props.category==='lab'){ /* Unfurnished entrance bay. */ }
-  else if(id===27){
-    for(const s of [-1,1])for(let j=0;j<6;j++){
-      const z=-3-j*2.57;
-      block(3.8*s,.77,z,3.9,.11,.85,wood);
-      for(const k of [-1,1]){
-        block(3.8*s,.43,z+k*.86,3.86,.08,.35,wood);
-        box(s*3.8+k*1.53,.37,z,.095,.73,1.82,steel);
-      }
-    }
-    for(let i=-1;i<=1;i++){
-      block(i*4.25,.57,-19,4.16,1.14,1.12,wood);
-      box(i*4.25,2.5,-19,4.16,.18,1.42,white);
-      text(i*4.25,2.43,-18.24,4.15,.61,['面食','自选餐','饮品'][i+1]);
-      for(const s of [-1,1])box(i*4.25+s*1.96,1.76,-18.52,.07,1.45,.07,steel);
-      for(let j=-2;j<=2;j++)box(i*4.25+j*.72,1.18,-19,.62,.096,.76,0xbabfba);
-    }
-  }else if(id===31){
+  else if(id===31){
     for(const s of [-1,1])for(let j=0;j<6;j++){
       const z=-2-j*1.12;
       block(s*3.36,1.25,z,1.31,2.5,1.09,0x838f91);

@@ -1,3 +1,4 @@
+import {secondDining} from './second-dining.js';
 import * as T from 'three';
 import clip from 'polygon-clipping';
 import {ringBounds,pointInPolygon} from './geo.js';
@@ -186,15 +187,18 @@ export function createStoreys(item,hall){
   const {x,z}=lib?libraryDoor:p;
   const reserve=lib?[rect(x-30,z-13.5,x+30,z+.2),rect(x-11.5,z-24,x+11.5,z)]:
     [rect(...p.at(-p.w,0),...p.at(p.w,-p.d))];
-  const outline=clip.difference(main,...reserve);
+  const food=id===27;
+  const blocks=[],kit=builder();
+  const dining=food?secondDining(p,bounds,H,kit.box,blocks):null;
+  const outline=food?[main]:clip.difference(main,...reserve);
   const lab=item.category==='lab'?labPlan(p,bounds):null;
-  const rooms=lab?lab.rooms.filter(r=>r.side!=='entry'):bays(outline,dorm?5.05:6.85);
+  const rooms=dining?.rooms??(lab?lab.rooms.filter(r=>r.side!=='entry'):bays(outline,dorm?5.05:6.85));
   if(id===31){
     for(const offset of [-6,0,6])rooms.push({x:x+offset,z:bounds.minZ+1.7,w:5.7,d:5.4});
   }
   rooms.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));
-  const stair=lab?lab.stairs[0]:levels>1?rooms.shift():null;
-  const flights=lab?.stairs??(stair?[stair]:[]);
+  const stair=food?dining.flights[0]:lab?lab.stairs[0]:levels>1?rooms.shift():null;
+  const flights=dining?.flights??lab?.stairs??(stair?[stair]:[]);
   const run=3.75,end=5.5,N=13;
   const slots=flights.map(s=>rect(s.x-2,s.z,s.x+2,s.z+end));
   const kind=i=>dorm?(id===24?'上床下桌':'八人间'):lib?(i%2?'书库':'阅览室'):
@@ -202,7 +206,6 @@ export function createStoreys(item,hall){
   const root=new T.Group();
   root.name='楼层与房间';
   item.group.add(root);
-  const blocks=[],kit=builder();
   const fits=new Map();
   function labFloor(l){
     const key=l===4?1:l;
@@ -218,11 +221,11 @@ export function createStoreys(item,hall){
     return fits.get(key);
   }
   if(lab)for(let l=0;l<levels;l++)labFloor(l);
-  else rooms.forEach((r,i)=>furnish(kit.box,blocks,r,H,kind(i),i));
+  else if(!food)rooms.forEach((r,i)=>furnish(kit.box,blocks,r,H,kind(i),i));
   const repeated=kit.finish();
   const atrium=lib||gym;
   const upperBlocks=[],upperKit=builder();
-  const extra=lab||atrium||levels===1?[]:bays(reserve,dorm?5.05:6.85);
+  const extra=food||lab||atrium||levels===1?[]:bays(reserve,dorm?5.05:6.85);
   extra.forEach((r,i)=>furnish(upperKit.box,upperBlocks,r,H,kind(i),i));
   const upper=upperKit.finish();
   upper.position.y=entry===0?H:0;
@@ -259,7 +262,7 @@ export function createStoreys(item,hall){
   }
   // Line the shell and atrium walls from inside, leaving the original
   // furnished lobby and its exits open at entrance height.
-  for(const polygon of outline)for(const ring of polygon)for(let i=1;i<ring.length;i++){
+  if(!food)for(const polygon of outline)for(const ring of polygon)for(let i=1;i<ring.length;i++){
     const [a,b]=ring[i-1],[c,d]=ring[i];
     const u=(a+c)/2,v=(b+d)/2;
     const side=lib?Math.abs(u-x)<=30.01&&v>=z-24.01:
@@ -273,7 +276,23 @@ export function createStoreys(item,hall){
       if(start<H*levels)box(u,(H*levels+start)/2,v,w,H*levels-start,depth,wall);
     }
   }
-  if(!atrium){
+  if(food){
+    for(const door of [p,...p.doors]){
+      const y=door.deck-ground;
+      for(const s of [-1,1]){
+        const [u,v]=door.at(s*1.68,0);
+        box(u,y+1.46,v,.16,2.92,.16,steel);
+      }
+      box(door.x,y+3,door.z,3.55,.18,.34,steel,undefined,0,door.yaw);
+    }
+    const {minX:a,maxZ:b}=bounds;
+    box(a-5,-.08,b-1,10,.16,5,wall);
+    box(a-5,3.88,b-1,10,.2,5,wall);
+    for(const v of [b-3.5,b+1.5])box(a-5,1.9,v,10,3.8,.14,wall);
+    box(a-10,1.9,b-1,.14,3.8,5,wall);
+    box(a-5,.47,b+.7,6,.94,1,steel);
+    for(let i=0;i<5;i++)box(a-7+i,.95,b+.7,.85,.04,.7,0x394652);
+  }else if(!atrium){
     const [a,b]=p.at(0,0);
     for(let l=0;l<levels;l++)if(l!==entry){
       box(a,(l+.5)*H,b,p.nz?2*p.w:.08,H,p.nz?.08:2*p.w,wall);
@@ -310,7 +329,7 @@ export function createStoreys(item,hall){
   root.position.y=ground-base;
   root.visible=false;
   const index=y=>Number.isFinite(y)?clamp(Math.round((y-ground)/H),levels-1):entry;
-  const near=(a,b)=>a>=bounds.minX-1&&a<=bounds.maxX+1&&b>=bounds.minZ-1&&b<=bounds.maxZ+1;
+  const near=(a,b)=>a>=bounds.minX-(food?11:1)&&a<=bounds.maxX+1&&b>=bounds.minZ-1&&b<=bounds.maxZ+(food?2:1);
   const inside=(a,b)=>pointInPolygon(a,b,main);
   const reserved=(a,b)=>reserve.some(r=>pointInPolygon(a,b,r));
   function stairs(a,b,y){
@@ -322,7 +341,10 @@ export function createStoreys(item,hall){
     const rise=(a<stair.x?n:2*N-n)*H/(2*N);
     return ground+rise+H*clamp(Math.round(((Number.isFinite(y)?y:deck)-ground-rise)/H),levels-2);
   }
+  const annex=(a,b)=>food&&a<bounds.minX&&a>=bounds.minX-10&&b>=bounds.maxZ-3.5&&b<=bounds.maxZ+1.5;
   function floor(a,b,y){
+    if(annex(a,b))return ground;
+    if(food&&index(y)===0&&p.doors.some(d=>Math.abs(d.across(a,b))<1.65&&Math.abs(d.outward(a,b))<.3))return ground;
     if(!near(a,b))return;
     if(index(y)===entry){
       const old=hall.floor(a,b,y);
@@ -335,11 +357,13 @@ export function createStoreys(item,hall){
     blocked(a,b,r,y){
       if(!near(a,b))return false;
       const first=index(y)===entry;
-      if(first&&hall.blocked(a,b,r,y))return true;
+      if(annex(a,b))return a<bounds.minX-10+r||Math.abs(b-bounds.maxZ+1)>2.5-r||Math.abs(a-bounds.minX+5)<3+r&&b>bounds.maxZ+.2-r;
+      if(!food&&first&&hall.blocked(a,b,r,y))return true;
       const opening=first&&(lib?Math.abs(a-x)<2.55-r&&Math.abs(b-z)<1:
         Math.abs(p.across(a,b))<1.62-r&&Math.abs(p.outward(a,b))<1);
       const court=first&&p.court&&Math.abs(p.across(a,b))<1.5-r&&Math.abs(p.outward(a,b)+p.d)<1;
-      if(!opening&&!court&&hits(edges,a,b,r))return true;
+      const lower=food&&index(y)===0&&p.doors.some(d=>Math.abs(d.across(a,b))<1.62-r&&Math.abs(d.outward(a,b))<1);
+      if(!lower&&!opening&&!court&&hits(edges,a,b,r))return true;
       if(!inside(a,b))return false;
       if(!first&&(atrium?reserved(a,b):hits(upperBlocks,a,b,r)))return true;
       const step=stairs(a,b,y);
@@ -364,6 +388,13 @@ export function createStoreys(item,hall){
       upper.visible=l!==entry;
       repeated.position.y=l*H;
       upper.position.y=l===entry?(entry===0?H:0):l*H;
+      if(food){
+        if(annex(pos.x,pos.z))return '第二食堂 · 洗碗间';
+        if(!inside(pos.x,pos.z))return '';
+        const room=rooms.find(r=>Math.abs(pos.x-r.x)<r.w/2&&pos.z>=r.z);
+        const zone=room?.name??(stairs(pos.x,pos.z,y)!=null?'楼梯间':pos.z>dining.front-3?'打饭窗口':'用餐区');
+        return '第二食堂 · '+(l+1)+' 层 · '+zone;
+      }
       if(l===entry){
         const label=hall.update(pos,y);
         if(label)return label;
