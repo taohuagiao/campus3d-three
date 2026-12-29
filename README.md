@@ -31,6 +31,8 @@ npm run dev
 - `npm run build`：生成可部署的静态网站 `dist/`。
 - `npm run offline`：构建网站并生成单文件离线版 `exports/MMPT.html`。仓库不包含构建产物。
 
+推送 `main` 或发起 PR 时，GitHub Actions（`.github/workflows/pages.yml`）会自动执行测试与构建；`main` 构建成功后发布到 GitHub Pages：<https://taohuagiao.github.io/campus3d-three/>。每次运行的 `dist/` 也会作为 artifact 保留 7 天，可在 Actions 页面下载。
+
 [模型导出指南](docs/EXPORT.md)
 
 ## 联机与语音
