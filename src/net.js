@@ -1,8 +1,6 @@
 import * as THREE from 'three';
 import { loadFrog, loadPink } from './baby.js';
-import { loadCompanion, companions } from './companions.js';
 import { buildMilkDragon } from './milk-dragon.js';
-import { buildTomori } from './tomori.js';
 
 // Multiplayer presence: send local walker state, render other players with
 // their real character models and play their laugh/stance sounds.
@@ -12,14 +10,8 @@ const INTERP_RATE = 12;
 const STALE_MS = 15000;
 const AVATAR_COLORS = {
   dragon: 0xf2a33c,
-  goofy: 0xff7a3c,
   frog: 0x4bbf6b,
   pink: 0xf58fb5,
-  little: 0x7ad67c,
-  mouse: 0xb9a48f,
-  bean: 0xe6c35c,
-  egg: 0xf3ead2,
-  tomori: 0x7d8cff,
 };
 
 function cleanRoom(value) {
@@ -73,27 +65,15 @@ function makePlaceholder(avatar) {
 // Build a fresh model instance for a remote player. GLB files are cached by
 // the browser; each player gets its own skeleton and animation closures.
 async function createAvatarModel(id) {
-  if (id === 'dragon' || id === 'goofy') {
+  if (id === 'dragon') {
     const dragon = buildMilkDragon();
     return {
       root: dragon.root,
       height: 1.55,
       play(time, anim, stride) {
-        const goofy = id === 'goofy';
-        const action = anim === 'laugh' ? 1 : 0;
+        const goofy = anim === 'laugh';
         const motion = anim === 'walk' || anim === 'run' ? { pace: 1, run: anim === 'run' ? 1 : 0 } : {};
-        dragon.pose(time, stride, motion, 0, goofy, action);
-      },
-    };
-  }
-  if (id === 'tomori') {
-    const tomori = buildTomori();
-    return {
-      root: tomori.root,
-      height: 1.5,
-      play(time, anim, stride) {
-        const motion = anim === 'walk' || anim === 'run' ? { pace: 1, run: anim === 'run' ? 1 : 0 } : {};
-        tomori.pose(time, stride, motion, 0, anim === 'laugh' ? 1 : 0);
+        dragon.pose(time, stride, motion, 0, goofy, goofy ? 1 : 0);
       },
     };
   }
@@ -109,24 +89,12 @@ async function createAvatarModel(id) {
       },
     };
   }
-  if (Object.hasOwn(companions, id)) {
-    const model = await loadCompanion(id);
-    return {
-      root: model.root,
-      height: companions[id].height ?? 1.2,
-      play(time, anim, stride, seconds) {
-        const motion = anim === 'walk' || anim === 'run' ? { pace: 1, run: anim === 'run' ? 1 : 0 } : {};
-        const amount = anim === 'laugh' ? 1 : 0;
-        model.walk(time, stride, motion, 0, amount, seconds);
-      },
-    };
-  }
   return null;
 }
 
 function soundFor(avatar, anim) {
   if (anim === 'laugh') {
-    return avatar === 'dragon' || avatar === 'goofy' ? './audio/dragon-call.mp3' : './audio/laugh.mp3';
+    return avatar === 'dragon' ? './audio/dragon-call.mp3' : './audio/laugh.mp3';
   }
   if (anim === 'clip') return './audio/stance.mp3';
   return null;

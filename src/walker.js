@@ -1,4 +1,4 @@
-import { companions,loadCompanion,characterModels } from './companions.js';
+import { companions,loadCompanion } from './companions.js';
 import { preloadCharacters } from './character-glb.js';
 import { WALK_SPEED, RUN_SPEED } from './controls.js';
 import { libraryBlocked, libraryCeiling } from './library-entry.js';
@@ -65,14 +65,11 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   function begin(){
     if(!walking() || laughing)return;
     stopClip();
-    const priority=transform.avatar==='frog' || transform.avatar==='pink';
     if(!transform.isDragon()){
       if(!controls.onGround)return;
-      if(!priority && (['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowLeft','ArrowDown','ArrowRight'].some(k=>controls.keys.has(k))
-        || Math.hypot(controls.joystick.x,controls.joystick.y)>.05))return;
       if(!muted)audio.prepare?.();
     }
-    controls.laughLocked=priority;
+    controls.laughLocked=!transform.isDragon();
     laughing=true;
     syncAudio();
   }
@@ -295,6 +292,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     }));
   }
   async function selectAvatar(id){
+    if(!['frog','pink','dragon'].includes(id))return;
     const ticket=++selection;
     if(Object.hasOwn(companions,id) && !transform.model(id)){
       if(!loading.has(id))loading.set(id,loadCompanion(id)

@@ -108,26 +108,20 @@ test('大笑松开时从当前姿势平顺恢复，手腕和身体不跳帧',asy
   assert.ok(Math.abs(body.rotation.x)<.001);
 });
 
-test('大笑第一帧切换为奶蛙，松开即恢复原角色且不改变选择',async()=>{
-  const frog=await loadFrog(readFileSync('public/models/frog.glb').buffer);
-  const root=new Group(),form=createTransform(root,frog);
-  const extra={root:new Group(),walk(...args){assert.equal(args[4]??0,0)}};
-  form.add('extra',extra);
-  const tomori=root.getObjectByName('高松灯');
-  for(const [id,selected] of [['tomori',tomori],['extra',extra.root]]){
+test('奶龙按住大笑即搞怪，松手恢复，旧角色不可选',async()=>{
+  const root=new Group();
+  const form=createTransform(root,await loadFrog(readFileSync('public/models/frog.glb').buffer));
+  form.select('dragon');
+  for(const id of ['goofy','tomori','little','bean','mouse','egg']){
     form.select(id);
-    assert.ok(selected.visible && !frog.root.visible);
-    form.update(1/60,true,0,0,0,0,null);
-    assert.ok(frog.root.visible && !selected.visible);
-    form.update(.35,true,0,0,0,0,2.08);
-    assert.ok(frog.root.getObjectByName('Laugh').visible);
-    assert.equal(form.avatar,id);
-    form.update(1/60,false,0,0,0,0,null);
-    assert.ok(selected.visible && !frog.root.visible);
-    assert.equal(form.avatar,id);
+    assert.equal(form.avatar,'dragon');
+  }
+  for(const held of [false,true,true,false]){
+    form.update(1/60,held,0,0,0,0,null);
+    assert.equal(root.getObjectByName('搞怪表情').visible,held);
+    assert.equal(form.avatar,'dragon');
   }
 });
-
 
 test('奶粉按住大笑、松开和移动打断均不切换奶蛙',async()=>{
   const frog=await loadFrog(readFileSync('public/models/frog.glb').buffer);
@@ -145,21 +139,5 @@ test('奶粉按住大笑、松开和移动打断均不切换奶蛙',async()=>{
     }
     assert.equal(form.progress,0);
     assert.ok(Math.abs(body.rotation.x)<.01);
-  }
-});
-
-test('原角色叫声、大笑及松开不触发光效，临时变身及回变仍有光效',async()=>{
-  const root=new Group();
-  const form=createTransform(root,await loadFrog(readFileSync('public/models/frog.glb').buffer));
-  form.add('pink',await loadPink(readFileSync('public/models/pink.glb').buffer));
-  const fx=root.children.find(group=>group.children.some(item=>item.isSprite));
-  for(const id of ['tomori','frog','pink','goofy','dragon']){
-    form.select(id);
-    for(const held of [true,true,false]){
-      form.update(.18,held,0,0,0,0,null);
-      assert.equal(fx.visible,id==='tomori',id);
-    }
-    form.update(.25,false,0,0,0,0,null);
-    assert.equal(fx.visible,false);
   }
 });
