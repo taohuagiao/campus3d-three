@@ -202,16 +202,9 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     outerRings.push(localRing);
     const solid=rings.map(ringToLocal);
     if(parts[index]===plan?.main)openHall(geometry,solid,plan,refined?0:.055);
-    if(category==='lab'&&parts[index]===plan?.main&&solid[1]){
-      // The lab uses a fitted glazed facade around the original roof.
+    if(parts[index]===plan?.main&&(plan.id===27||(category==='lab'&&solid[1]))){
+      // Storeys supplies the glazed facade around the original roof.
       geometry.groups[1].count=0;
-    }
-    if(plan?.id===27){
-      // Share the cut facade so the inside face has exactly the same doorways.
-      const lining=new THREE.Mesh(geometry,new THREE.MeshLambertMaterial({color:0xf2f1e9,side:THREE.BackSide}));
-      lining.position.copy(mesh.position);
-      lining.name='第二食堂内墙';
-      meshGroup.add(lining);
     }
     if(props.id==='building-25')openLibraryFacade(geometry,solid);
     if(parts[index]!==plan?.main&&props.id!=='building-25')obstacles.push(solid);

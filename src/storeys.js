@@ -309,14 +309,28 @@ export function createStoreys(item,hall){
   }
   // Line the shell and atrium walls from inside, leaving the original
   // furnished lobby and its exits open at entrance height.
-  if(openCourt){
+  if(openCourt||food){
     const ring=main[0];
     for(let i=1;i<ring.length;i++){
       const [a,b]=ring[i-1],[c,d]=ring[i],vertical=a===c;
       const lo=vertical?Math.min(b,d):Math.min(a,c),hi=vertical?Math.max(b,d):Math.max(a,c);
       const door=vertical?p.z:p.x;
       const entrance=Math.abs(p.outward(a,b))<.01&&Math.abs(p.outward(c,d))<.01&&door>lo&&door<hi;
-      for(let l=0;l<levels;l++)for(const [start,end] of entrance&&!l?[[lo,door-p.w],[door+p.w,hi]]:[[lo,hi]]){
+      if(food&&!vertical&&b===bounds.maxZ)continue; // Solid kitchen wall.
+      function spans(l){
+        if(!food)return entrance&&!l?[[lo,door-p.w],[door+p.w,hi]]:[[lo,hi]];
+        const doors=(l===entry?[p]:l===0?p.doors:[])
+          .filter(g=>Math.abs(g.outward(a,b))<.01&&Math.abs(g.outward(c,d))<.01)
+          .map(g=>vertical?g.z:g.x).sort((u,v)=>u-v);
+        const result=[];
+        let start=lo;
+        for(const center of doors){
+          result.push([start,center-1.68]);
+          start=center+1.68;
+        }
+        return [...result,[start,hi]];
+      }
+      for(let l=0;l<levels;l++)for(const [start,end] of spans(l)){
         const len=end-start,n=Math.ceil(len/1.55);
         const panel=(u,y,w,h,t,color,mat)=>box(vertical?a:u,l*H+y,vertical?u:b,vertical?t:w,h,vertical?w:t,color,mat);
         const mid=(start+end)/2;
@@ -351,6 +365,7 @@ export function createStoreys(item,hall){
         box(u,y+1.46,v,.16,2.92,.16,steel);
       }
       box(door.x,y+3,door.z,3.55,.18,.34,steel,undefined,0,door.yaw);
+      box(door.x,y+(H+3.09)/2,door.z,3.36,H-3.09,.22,wall,undefined,0,door.yaw);
     }
     const {minX:a,maxZ:b}=bounds;
     box(a-5,-.08,b-1,10,.16,5,wall);
