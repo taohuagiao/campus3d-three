@@ -414,7 +414,7 @@ export class TourControls {
     this.onGround = true;
 
     if (mode === 'walk') {
-      const mustReset = previous === 'overview' || item ||
+      const mustReset = item ||
         !this.bounds.walkable(this.walkState.position.x, this.walkState.position.z) ||
         collides(this.obstacles, this.walkState.position.x, this.walkState.position.z);
       if (mustReset) {
@@ -423,11 +423,41 @@ export class TourControls {
         this.walkState = { position: new THREE.Vector3(x, this.floorAt(x, z) + EYE_HEIGHT, z), yaw, pitch: item?.entrance ? 0 : item?.height ? 0.2 : 0.05 };
       }
     } else if (mode === 'fly') {
+      if (previous === 'walk' && !this.transition) {
+        // Lift the camera straight up from where the character stands.
+        const p = this.walkState.position;
+        const ground = this.floorAt(p.x, p.z, p.y - EYE_HEIGHT);
+        this.flyState = { position: new THREE.Vector3(p.x, ground + 16, p.z),
+          yaw: this.walkState.yaw, pitch: this.walkState.pitch };
+      } else if (previous === 'overview' && !this.transition) {
+        const spot = this._landingNearTarget();
+        this.flyState = { position: new THREE.Vector3(spot.x, spot.y + 22, spot.z),
+          yaw: this.walkState.yaw, pitch: -.25 };
+      }
       this.bounds.fly(this.flyState.position);
+    }
+    if (mode === 'walk' && previous === 'overview' && !item && !this.transition) {
+      // Descend onto a clear spot near the middle of the overview instead of the gate.
+      const spot = this._landingNearTarget();
+      this.walkState = { position: new THREE.Vector3(spot.x, spot.y + EYE_HEIGHT, spot.z),
+        yaw: this.walkState.yaw, pitch: .05 };
     }
     const leavingWalk = previous === 'walk' && mode !== 'walk' && this.walkThirdPerson && !this.transition;
     this._startTransition(mode, this._poseFor(mode), leavingWalk ? this._thirdPersonPose() : null);
     this.onModeChange(mode);
+  }
+
+  // A walkable point near the overview's centre of view, used when dropping
+  // from the aerial camera into walking or flying without choosing a place.
+  _landingNearTarget() {
+    const t = this.orbit.target;
+    const candidates = [[0,0],[6,0],[-6,0],[0,6],[0,-6],[10,10],[-10,10],[10,-10],[-10,-10]];
+    for (const [dx,dz] of candidates) {
+      const x = t.x + dx, z = t.z + dz;
+      if (!this.bounds.walkable(x,z) || collides(this.obstacles,x,z,.9)) continue;
+      return { x, z, y: this.floorAt(x,z) };
+    }
+    return { x: gate.x, z: gate.z - 22, y: this.floorAt(gate.x, gate.z - 22) };
   }
 
   walkTo(item, inside=false) {

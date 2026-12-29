@@ -169,3 +169,17 @@ test('模式切换平滑过渡：非匀速、可连续点击改目标、完成�
   assert.equal(c.mode,'overview');
   assert.ok(c.orbit.enabled);
 });
+
+test('总览进入漫游/飞行落在视野中心，漫游转飞行原地抬高', t=>{
+  const c=fixture(t);
+  const center=c.orbit.target.clone();
+  c.setMode('walk');settle(c);
+  assert.ok(Math.hypot(c.walkState.position.x-center.x,c.walkState.position.z-center.z)<12);
+  const spot=c.walkState.position.clone();
+  c.setMode('fly');settle(c);
+  assert.ok(Math.abs(c.flyState.position.x-spot.x)<.001 && Math.abs(c.flyState.position.z-spot.z)<.001);
+  assert.ok(c.flyState.position.y>spot.y+8);
+  c.setMode('overview');settle(c);
+  c.setMode('fly');settle(c);
+  assert.ok(Math.hypot(c.flyState.position.x-center.x,c.flyState.position.z-center.z)<12);
+});
