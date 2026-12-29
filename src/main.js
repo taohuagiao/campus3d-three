@@ -206,7 +206,6 @@ let selectedItem = null;
 let uiMode = 'overview';
 let uiFrame = 0;
 function applyModeUI(mode) {
-  document.body.classList.remove('returning-walk');
   uiMode = mode;
   document.body.dataset.mode = mode;
 
@@ -217,7 +216,7 @@ function applyModeUI(mode) {
   $('#vertical-keys').hidden=!(mode==='fly' && touch);
   // Let the new layout settle for one frame, then push chrome back in.
   cancelAnimationFrame(uiFrame);
-  uiFrame=requestAnimationFrame(()=>{uiFrame=requestAnimationFrame(()=>document.body.classList.remove('mode-pending'))});
+  uiFrame=requestAnimationFrame(()=>{uiFrame=requestAnimationFrame(()=>document.body.classList.remove('mode-pending','returning-walk'))});
 }
 
 // Called the moment a mode switch begins. Leaving the class on during repeated
@@ -541,7 +540,7 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
   }
   window.addEventListener('hashchange',focusFromHash);
   applyModeUI(controls.mode);
-  document.body.classList.remove('mode-pending');
+  document.body.classList.remove('mode-pending','returning-walk');
   if(location.hash)focusFromHash();
   return updatePlan;
 }
