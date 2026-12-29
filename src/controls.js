@@ -399,7 +399,9 @@ export class TourControls {
         this.overviewState.position.copy(this.camera.position);
         this.overviewState.target.copy(this.orbit.target);
       } else if (previous === 'walk') {
-        this.walkState = { position: this.camera.position.clone(), yaw: this.yaw, pitch: this.pitch };
+        // Third-person camera sits behind the character; the walk state is
+        // already the authoritative character position, so keep it.
+        if (!this.walkThirdPerson) this.walkState = { position: this.camera.position.clone(), yaw: this.yaw, pitch: this.pitch };
       } else {
         this.flyState = { position: this.camera.position.clone(), yaw: this.yaw, pitch: this.pitch };
       }
