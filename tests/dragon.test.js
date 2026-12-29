@@ -83,3 +83,14 @@ test('奶龙同侧手脚反向摆动，普通大笑时保持正常视线',()=>{
   pose(0,0,{},0,true);
   assert.ok(root.getObjectByName('舌头').scale.z>.7);
 });
+
+test('奶龙等比缩小，后脑三个深色凸点随头骨移动',()=>{
+  const {root}=buildMilkDragon();
+  assert.deepEqual(root.scale.toArray(),[.94,.94,.94]);
+  const spots=root.getObjectByName('Head').children.filter(n=>n.name==='后脑斑点');
+  assert.equal(spots.length,3);
+  for(const spot of spots){
+    assert.ok(spot.position.z<0&&spot.position.x===0);
+    assert.ok(spot.material.color.r<.03);
+  }
+});

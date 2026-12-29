@@ -2,6 +2,8 @@ import { gait } from './gait.js';
 import * as T from 'three';
 import { dragonSkin, faceFront } from './dragon-skin.js';
 
+export const DRAGON_SCALE=.94;
+
 export function buildMilkDragon(){
   const root=new T.Group();root.name='奶龙';
   const sphere=new T.SphereGeometry(1,32,24),materials=new Map();
@@ -22,6 +24,10 @@ export function buildMilkDragon(){
   const claw=0x633511;
   const torso=bone(root,'Spine',0,.43,0);
   const head=bone(torso,'Head',0,.65,0);
+  for(const [y,z,r] of [[1.526,-.157,.043],[1.419,-.27,.06],[1.286,-.307,.051]]){
+    const spot=oval(head,0x241c17,0,y-1.08,z,r,r,.042);
+    spot.name='后脑斑点';
+  }
   const tail=bone(torso,'Tail',0,-.11,-.27);
   // Taper the two dorsal scutes into the tail, then cap the tip.
   const scute=new T.LatheGeometry([[0,-.016],[.023,-.012],[.023,.001],
@@ -101,6 +107,7 @@ export function buildMilkDragon(){
   const body=new T.SkinnedMesh(dragonSkin(),skin);
   root.add(body);root.updateMatrixWorld(true);
   body.bind(new T.Skeleton([torso,head,tail,...arms,...legs]));
+  root.scale.setScalar(DRAGON_SCALE);
   const shadow=new T.Mesh(new T.CircleGeometry(.415,48),new T.MeshBasicMaterial({color:0x39291e,transparent:true,depthWrite:false}));
   shadow.rotation.x=-Math.PI/2;
   function pose(time,stride,{pace=0,run=0,lean=0,landing=0}={},jump=0,goofy=false,action=0){

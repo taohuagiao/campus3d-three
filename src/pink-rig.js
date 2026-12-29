@@ -20,12 +20,14 @@ function armDistance(x,y,z){
 }
 
 function skinSculpt(source){
-  const {position,uv}=source.attributes;
+  const {position,uv,normal}=source.attributes;
+  const normals=[],n=new T.Vector3(),other=new T.Vector3();
   const vertices=[],tex=[],bones=[],weights=[],faces=[],caps=[],colors=[];
   const cache=new Map();
   function vertex(x,y,z,u,v,arm,cap=false){
     const i=vertices.length/3;
     vertices.push(x,y,z);tex.push(u,v);
+    normals.push(0,1,0);
     const side=x>0?1:0;
     // Body, then a hip, knee, ankle, shoulder, elbow and hand on each side.
     const hip=1+side*6;
@@ -44,13 +46,19 @@ function skinSculpt(source){
     if(cap){
       const color=new T.Color(0x9e5258).lerp(new T.Color(0xe59195),smooth(y,.405,.69));
       color.toArray(colors,colors.length);
-    }else colors.push(1,1,1);
+    }else{
+      const blush=y>.8&&z>.04?Math.exp(-(((Math.abs(x)-.086)/.036)**2+((y-.885)/.019)**2)):0;
+      colors.push(1,1-.28*blush,1-.14*blush);
+    }
     return i;
   }
   function original(index,arm){
     const key=index*2+Number(arm);
-    if(!cache.has(key))cache.set(key,vertex(position.getX(index),position.getY(index),
-      position.getZ(index),uv.getX(index),uv.getY(index),arm));
+    if(!cache.has(key)){
+      const i=vertex(position.getX(index),position.getY(index),position.getZ(index),uv.getX(index),uv.getY(index),arm);
+      cache.set(key,i);
+      n.fromBufferAttribute(normal,index).toArray(normals,3*i);
+    }
     return cache.get(key);
   }
   const distance=Array.from({length:position.count},(_,i)=>armDistance(position.getX(i),position.getY(i),position.getZ(i))-.007);
@@ -73,6 +81,7 @@ function skinSculpt(source){
         const y=lerp(position.getY(a),position.getY(b),f);
         const z=lerp(position.getZ(a),position.getZ(b),f);
         polygon.push(vertex(x,y,z,lerp(uv.getX(a),uv.getX(b),f),lerp(uv.getY(a),uv.getY(b),f),arm));
+        n.fromBufferAttribute(normal,a).lerp(other.fromBufferAttribute(normal,b),f).normalize().toArray(normals,vertices.length-3);
         cut.push(vertex(x,y,z,0,0,arm,true));
       }
       for(let j=2;j<polygon.length;j++)faces.push(polygon[0],polygon[j-1],polygon[j]);
@@ -97,7 +106,8 @@ function skinSculpt(source){
   g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
   g.setAttribute('skinIndex',new T.Uint16BufferAttribute(bones,4));
   g.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
-  g.computeVertexNormals();
+  // Preserve sculpt normals across UV islands and the new arm cuts.
+  g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
   return g;
 }
 
@@ -107,6 +117,10 @@ export function rigPink(scene){
   source.geometry.scale(.5,.5,.5);
   const geometry=skinSculpt(source.geometry);
   const paint=source.material;
+  paint.vertexColors=true;
+  paint.roughness=.78;
+  paint.sheen=.18;
+  paint.sheenColor.setHex(0xffcaca);
   const seams=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide});
   const mesh=new T.SkinnedMesh(geometry,[paint,seams]);
   mesh.name='Silhouette';
@@ -148,6 +162,21 @@ export function rigPink(scene){
   mesh.boundingSphere.radius+=.27;
   const mouth=features.children.find(node=>node.name.includes('Mouth'));
   const eyes=features.children.filter(node=>node!==mouth);
+  const glint=new T.SphereGeometry(1,16,12);
+  const reflection=new T.MeshBasicMaterial({color:0xfffefa});
+  for(const eye of eyes){
+    const [iris,pupil]=eye.children;
+    iris.material.roughness=.42;
+    pupil.material.roughness=.28;
+    const side=eye.name.startsWith('Left')?-1:1;
+    for(const [dx,dy,r] of [[-.008,.01,.0065],[.008,-.007,.0028]]){
+      const dot=new T.Mesh(glint,reflection);
+      dot.name='眼睛高光';
+      dot.position.set(side*.138+dx,1.871+dy,.2885-side*dx*.55+side*.001);
+      dot.scale.setScalar(r);
+      eye.add(dot);
+    }
+  }
   // Front profile sampled from the pink sculpt in unscaled torso coordinates.
   const front=[.134,.140,.148,.158,.163,.165,.164,.159];
   function depth(x,y){

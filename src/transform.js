@@ -50,7 +50,7 @@ export function createTransform(root,frog) {
     }
     shadow.position.y=.035-jump;
     shadow.material.opacity=.21/(1+jump);
-    shadow.scale.setScalar((model ? .78 : 1)/(1+.35*jump));
+    shadow.scale.setScalar((model ? .78 : dragon.root.scale.x)/(1+.35*jump));
     return p;
   }
   return {update,reset,select,add,isDragon,model:id=>models.get(id),get avatar(){return avatar},get progress(){return progress}};

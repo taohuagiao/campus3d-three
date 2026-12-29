@@ -69,7 +69,7 @@ async function createAvatarModel(id) {
     const dragon = buildMilkDragon();
     return {
       root: dragon.root,
-      height: 1.55,
+      height: 1.55 * dragon.root.scale.y,
       play(time, anim, stride) {
         const goofy = anim === 'laugh';
         const motion = anim === 'walk' || anim === 'run' ? { pace: 1, run: anim === 'run' ? 1 : 0 } : {};

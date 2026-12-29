@@ -40,6 +40,11 @@ for(const fps of [30,60,120])test(`${fps} FPS 下落地、捧腹换气、反向�
 test('两种角色共用笑口、牙齿、舌头和换气节奏',async()=>{
   const {root}=await loadFrog(readFileSync('public/models/frog.glb').buffer);
   const pink=await loadPink(readFileSync('public/models/pink.glb').buffer);
+  const highlights=pink.root.getObjectsByProperty('name','眼睛高光');
+  assert.equal(highlights.length,4);
+  const {normal,position}=pink.root.getObjectByName('Silhouette').geometry.attributes;
+  assert.equal(normal.count,position.count);
+  assert.ok(normal.array.every(Number.isFinite));
   for(const name of ['LaughMouth','Teeth','Tongue']){
     const {position,normal}=root.getObjectByName(name).geometry.attributes;
     const other=pink.root.getObjectByName(name).geometry.attributes.position;
