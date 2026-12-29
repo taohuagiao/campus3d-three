@@ -10,6 +10,10 @@ import { buildCampus, getBaseRing } from './campus.js';
 import { TourControls } from './controls.js';
 import { polygonRings, ringToLocal } from './geo.js';
 import { buildTerrainMesh, createSkyDome, loadTerrain } from './terrain.js';
+import { preloadCharacters } from './character-glb.js';
+import { characterModels } from './companions.js';
+import { createNet } from './net.js';
+import { createVoice } from './voice.js';
 
 const $ = (selector) => document.querySelector(selector);
 
@@ -30,7 +34,7 @@ const DEEP_LINK_ALIASES = {
   library: 'building-25',
 };
 
-function setupScene(geojson, terrain, frog) {
+async function setupScene(geojson, terrain, frog) {
   const canvas = $('#scene');
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -113,8 +117,14 @@ function setupScene(geojson, terrain, frog) {
   const updateWalker = bindWalker(walker, controls);
   let lens = camera;
   const updatePlan = setupInterface(renderer, scene, camera, controls, campus, geojson, () => lens);
+  const loadingLabel = $('#loading-text');
+  if (loadingLabel) loadingLabel.textContent = '正在准备角色模型…';
+  await walker.preload();
+  $('#loading').hidden = true;
 
-  window.campus3d = { scene, camera, renderer, controls, campus, terrain, walker };
+  const net = createNet({ scene, controls, walker, camera });
+  const voice = createVoice({ net, camera, controls });
+  window.campus3d = { scene, camera, renderer, controls, campus, terrain, walker, net, voice };
 
   let redraw = true;
   const resize = () => {
@@ -143,6 +153,9 @@ function setupScene(geojson, terrain, frog) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
     if(!$('#survey').open)controls.update(dt);
+    net.update(dt);
+    voice.update();
+    if(net.count) redraw = true;
     if(lastMode!==controls.mode) {
       const overviewFov=camera.userData.overviewFov;
       camera.fov=controls.mode==='overview'?overviewFov:Math.max(62,overviewFov);
@@ -448,7 +461,6 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
   window.addEventListener('hashchange',focusFromHash);
   handleModeChange(controls.mode);
   if(location.hash)focusFromHash();
-  $('#loading').hidden=true;
   return updatePlan;
 }
 
@@ -504,14 +516,18 @@ function updateCompass(controls) {
 async function boot() {
   const loadingText = $('#loading-text');
   try {
-    loadingText.textContent = '正在加载校园地形…';
-    const [terrain,frog] = await Promise.all([loadTerrain(),loadFrog()]);
+    loadingText.textContent = '正在加载校园地形与角色资源…';
+    const [terrain, , frog] = await Promise.all([
+      loadTerrain(),
+      preloadCharacters(Object.values(characterModels)),
+      loadFrog(),
+    ]);
     loadingText.textContent = '正在生成校园场景…';
     const response = await fetch('./data/campus.geojson');
     if (!response.ok) throw new Error(`校园数据加载失败 (HTTP ${response.status})`);
     const geojson = registerCampus(await response.json());
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    setupScene(geojson, terrain, frog);
+    await setupScene(geojson, terrain, frog);
   } catch (error) {
     console.error(error);
     loadingText.textContent = `加载失败：${error.message}`;

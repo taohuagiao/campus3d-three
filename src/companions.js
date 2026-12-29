@@ -3,6 +3,15 @@ import { characterScene } from './character-glb.js';
 import { loadPink } from './baby.js';
 import { gait } from './gait.js';
 
+export const characterModels={
+  frog:'./models/frog.glb',
+  pink:'./models/pink.glb',
+  little:'./models/little.glb',
+  mouse:'./models/mouse.glb',
+  bean:'./models/bean.glb',
+  egg:'./models/egg.glb',
+};
+
 export const companions={
   pink:{name:'奶粉',height:1.34},
   little:{name:'小奶蛙',height:1.17,url:'./models/little.glb'},
