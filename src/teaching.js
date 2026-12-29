@@ -47,8 +47,8 @@ function plan(item,left,right,index){
   }
   wall(b,n,b,hall);
   const main=rooms[Math.floor(count/2)],door=main.rear;
-  // The two galleries face each other. Reflection is its own inverse.
-  const reflected=index===1||index===2;
+  // Buildings 2–4 have north-facing galleries.
+  const reflected=index===1||index===2||index===3;
   const mapZ=reflected?z=>n+s-z:z=>z;
   item.entrance=[door,mapZ(s+3.3)];
   if(reflected)item.entranceYaw=Math.PI;
