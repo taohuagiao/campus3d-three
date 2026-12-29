@@ -1,10 +1,11 @@
+import {facade} from './facade.js';
 import {bayCount} from './teaching-access.js';
 import { libraryDoor } from './survey.js';
 // Exterior assemblies in metres. Source photographs are local modelling references only.
 import { pointInPolygon, ringBounds } from './geo.js';
 import { createBatch, sign } from './architecture.js';
 
-const ivory='#fbf6ea', cool='#eef1ed', tile='#b66750', pink='#c9826b',
+const ivory=facade.ivory, cool='#eef1ed', tile='#b66750', pink='#c9826b',
   sandstone='#ddcbbb', shadow='#766961', steel='#7f939d', frame='#31434e', base='#998d82';
 const glazing=['#3a5563','#4b6875','#496372','#63818b','#445962','#355565','#516775'];
 export const glassColors=glazing;
@@ -318,7 +319,7 @@ function dormitory(walls,kit,props,group,h,mainPart){
     }
     const bays=Math.max(2,Math.round((len-1)/4.2)), width=(len-1)/bays;
     const depth=gallery?1.61:1.88;
-    const accent='#b97563';
+    const accent=facade.brick;
     const core=bays>10?Math.floor(bays*.52):-1;
     const outer=gallery?ivory:accent;
     bal(0,h-0.11,depth/2,len,.31,depth+.42,cool);

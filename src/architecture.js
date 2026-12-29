@@ -1,3 +1,4 @@
+import {facade as palette} from './facade.js';
 import { terraceHeight } from './terraces.js';
 import { canteenDoor } from './survey.js';
 import { libraryFloor, buildLibraryEntry } from './library-entry.js';
@@ -65,7 +66,7 @@ export function sign(group, caption, x, y, z, w, h, yaw = 0, color = '#173041') 
   group.add(mesh);
 }
 
-const white = '#fff9ed';
+const white = palette.ivory;
 const stone = '#e5dbca';
 const red = '#be6e4e';
 const metal = '#475971';
@@ -140,6 +141,7 @@ export function detailBuilding(props, rings, batch, group, base, first) {
   const { height: h, levels, category, id } = props;
   const dorm = category === 'dorm';
   const lab = category === 'lab';
+  const glazed=lab||id==='building-27';
   const roof = base + h;
   const { cx, cz, minX, maxX, minZ, maxZ } = ringBounds(rings[0]);
   if(id==='building-31'){
@@ -177,6 +179,27 @@ export function detailBuilding(props, rings, batch, group, base, first) {
         edge(base+.32,.65,stone,.64);
         continue;
       }
+      if(glazed){
+        // Use the same deck heights and bay count as the transparent palette.
+        const rise=lab?(h-.56)/levels:4.25;
+        const deck=lab?base+.245:base+.095;
+        const top=deck+levels*rise;
+        if(top<roof)edge((top+roof)/2,.38,white,roof-top+.02);
+        edge(roof+.15,.59,white,.65);
+        edge(roof-.28,.83,palette.brick,.26);
+        edge(deck+.18,.42,palette.stone,.54);
+        for(let j=1;j<levels;j++){
+          const y=deck+j*rise;
+          edge(y-.1,.72,palette.brick,.43);
+          edge(y+.16,.84,white,.1);
+        }
+        const count=Math.ceil(len/1.55);
+        for(let j=0;j<count;j+=6){
+          const t=j/count;
+          box(a+(c-a)*t,base+h/2,b+(d-b)*t,.44,h,.94,white,angle);
+        }
+        continue;
+      }
       edge(roof - 0.22, 1.5, white, 0.57);
       edge(roof + 0.4, 0.47, stone, 0.86);
       edge(roof + 0.87, 0.62, white, 0.14);
@@ -191,14 +214,6 @@ export function detailBuilding(props, rings, batch, group, base, first) {
       const step = dorm ? 2 : 3;
       for (let j = 0; j < bays; j += step) {
         box(a + (c-a)*j/bays, base+h/2, b + (d-b)*j/bays, dorm ? 0.5 : 0.86, h, dorm ? 1.9 : 1.2, white, angle);
-      }
-      if (lab && len > 36 && z > cz && Math.abs(b-d) < 1) {
-        for (const dz of [-3.4, 0]) box(x, roof+2.5, z+dz, len, 0.48, 0.48, white);
-        for (let j = 0; j <= bays; j++) {
-          const px = Math.min(a,c) + len*j/bays;
-          box(px, roof+1.24, z, 0.4, 2.5, 0.4, white);
-          box(px, roof+2.5, z-1.7, 0.35, 0.48, 3.7, white);
-        }
       }
       if (ring === rings[0] && z > cz && Math.abs(b-d) < 1 && len > longest) {
         longest = len;
@@ -216,9 +231,14 @@ export function detailBuilding(props, rings, batch, group, base, first) {
     sign(group, props.name, x, base+4.65, z+1.18, 5.3, 0.82, 0, '#fffdf7');
   } else if (id === 'building-27') {
     const {x,z}=canteenDoor;
-    box(x-.4, base+6.4, z, 1, 4.2, 11, glass);
+    for(const s of [-1,1]){
+      box(x-.4,base+6.4,z+s*2.14,1,4.2,.88,white);
+      box(x-.92,base+6.4,z+s*2.14,.06,3.9,.14,palette.brass);
+    }
     box(x-1.8, base+8.8, z, 5, 0.5, 14, white);
-    sign(group, '第二食堂', x-1, base+10, z, 8, 1.5, -Math.PI/2);
+    box(x-4.25,base+9.19,z,.34,.98,13.9,palette.fascia);
+    for(const y of [8.72,9.66])box(x-4.45,base+y,z,.07,.06,14,palette.brass);
+    sign(group,'第二食堂',x-4.48,base+9.19,z,5.2,.78,-Math.PI/2,'#fffdf7');
   }
   // Place access housings only where the roof is solid.
   const rz = minZ + 5;

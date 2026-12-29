@@ -1,3 +1,4 @@
+import {facade} from './facade.js';
 import {dormRows,standardWing,wire} from './dorm-access.js';
 import {secondDining} from './second-dining.js';
 import * as T from 'three';
@@ -64,7 +65,7 @@ function furnish(box,blocks,r,H,kind,variant){
     }
     part(0,(h+2.35)/2,d,1.7,h-2.35,.12,wall);
     part(0,2.65,(d+edge)/2,w-.22,.045,.045,steel);
-    part(0,.014,edge,w,.5,.22,0xb97563,true);
+    part(0,.014,edge,w,.5,.22,facade.brick,true);
     for(const y of [.36,.97,1.15])part(0,y,edge,w,.055,.08,0xc4cbce);
     for(let u=.12;u<w;u+=.265)part(u-w/2,.69,edge,.038,.93,.043,0xbcc5ca);
     for(const s of [-1,1])part(s*(w/2-.1),h/2,edge,.2,h,.24,0xe7eaeb);
@@ -374,8 +375,8 @@ export function createStoreys(item,hall){
         panel(mid,.46,len,.92,.22,wall);
         panel(mid,(H+3.1)/2,len,H-3.1,.22,wall);
         panel(mid,2.01,len,2.18,.035,white,glass);
-        for(const y of [.92,2.54,3.1])panel(mid,y,len,.06,.15,steel);
-        for(let j=0;j<=n;j++)panel(start+j*len/n,2.01,j%3?.055:.14,2.18,.14,steel);
+        for(const y of [.92,2.54,3.1])panel(mid,y,len,.06,.15,facade.frame);
+        for(let j=0;j<=n;j++)panel(start+j*len/n,2.01,j%3?.055:.14,2.18,.14,facade.frame);
       }
     }
   }
@@ -437,7 +438,7 @@ export function createStoreys(item,hall){
             const mid=(start+stop)/2;
             wire(box,mid,v,stop-start);
             for(let l=1;l<levels;l++){
-              box(mid,l*H+.014,v,stop-start,.5,.22,0xb97563);
+              box(mid,l*H+.014,v,stop-start,.5,.22,facade.brick);
               box(mid,l*H+1.13,v,stop-start,.075,.09,steel);
             }
           }

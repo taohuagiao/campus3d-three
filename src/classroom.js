@@ -1,6 +1,7 @@
+import {facade} from './facade.js';
 import * as T from 'three';
 
-const white=0xf3f5ef, trim=0xd3dad5, steel=0x394744, wood=0xe3a14c;
+const white=facade.ivory, trim=0xd3dad5, steel=0x394744, wood=0xe3a14c;
 import { builder, texture, timber, shade, sign, paint, lit, round, cache } from './indoor-kit.js';
 
 export function galleryPosts({a,b,door}){
@@ -43,7 +44,7 @@ export function makeFloor(p,f){
   if(f===4)slab(west,east,n,s,H);
   for(const [l,u,r,v] of p.partitions){
     const w=r-l+.18,d=v-u+.18;
-    box((l+r)/2,1.98,(u+v)/2,w,3.96,d,index===0&&v===u?0xb36b51:white);
+    box((l+r)/2,1.98,(u+v)/2,w,3.96,d,index===0&&v===u?facade.brick:white);
     box((l+r)/2,.09,(u+v)/2,w+.018,.18,d+.018,steel);
   }
   // Glazed north wall and an open-sided south gallery.
@@ -86,7 +87,7 @@ export function makeFloor(p,f){
       box(x,2.08,n-.15,j%3 ? .065 : .26,2.91,.1,white);
     }
     box((r.lo+r.hi)/2,2.83,n-.17,width,.084,.1,white);
-    box((r.lo+r.hi)/2,3.67,n-.17,width,.16,.44,0xb75f43);
+    box((r.lo+r.hi)/2,3.67,n-.17,width,.16,.44,facade.brick);
   }
   box(door,3.17,s-.26,2.6,.65,.085,0xffffff,label(index===3?'← 楼梯间':'楼梯间 →'),0,Math.PI);
   box(door,3.69,s-.26,.036,.46,.036,steel);
@@ -116,7 +117,7 @@ export function makeFloor(p,f){
     for(let k=0;k<=bays;k++)box(l+k*(r-l)/bays,2.1,s,court?.46:.32,4.2,court?.64:.38,white);
   }
   box((west+east)/2,3.72,s,east-west,.47,.46,court?white:0xf0d9b2);
-  box((west+east)/2,3.93,s+.18,east-west,.14,.34,court?white:0xb75f43);
+  box((west+east)/2,3.93,s+.18,east-west,.14,.34,court?white:facade.brick);
   if(!f&&!court){
     box(door,3.13,s+.55,4.45,.17,1.9,white);
     box(door,2.79,s+.35,2.4,.6,.12,0xffffff,label(p.item.name));

@@ -1,3 +1,4 @@
+import {facade} from './facade.js';
 import {dormGate,dormLinks} from './dorm-access.js';
 import * as T from 'three';
 import {canteenDoor,local} from './survey.js';
@@ -175,18 +176,20 @@ export function buildHall(p,props,parent){
   box(0,2.94,.03,3.55,.14,.98,steel);
   if(props.category==='lab'){
     for(const s of [-1,1]){
-      block(s*4.45,1.92,2.4,.72,3.84,.72,0xd9c6aa);
+      block(s*4.45,1.92,2.4,.72,3.84,.72,facade.ivory);
       box(s*4.45,.31,2.4,.94,.62,.94,steel);
       box(s*4.45,2.1,2.78,.21,3,.04,0xaf8543);
       box(s*2.6,3.57,1.8,3,.05,.14,white,lit);
     }
     box(0,3.8,1.66,11,.39,4.2,white);
-    box(0,4.29,3.44,10.9,.92,.46,0x244147);
-    for(const y of [3.84,4.74])box(0,y,3.69,11,.065,.09,0xd5ae67);
+    box(0,4.29,3.44,10.9,.92,.46,facade.fascia);
+    for(const y of [3.84,4.74])box(0,y,3.69,11,.065,.09,facade.brass);
     text(0,4.29,3.7,5.2,.77,props.name);
   }else if(id!==14){
     box(0,3.1,1.21,5.4,.18,2.76,white);
-    text(0,3.17,2.61,4.9,.55,props.name);
+    box(0,3.32,2.56,5.4,.66,.18,facade.fascia);
+    box(0,3,2.67,5.4,.05,.06,facade.brass);
+    text(0,3.32,2.68,4.3,.53,props.name);
   }
   if(!gym){
     for(let j=1;j<d;j++)box(0,.002,-j,2*w,.004,.012,0xbdb8ae);
