@@ -211,7 +211,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     const localRing = ringToLocal(rings[0]);
     outerRings.push(localRing);
     const solid=rings.map(ringToLocal);
-    if(parts[index]===plan?.main)openHall(geometry,solid,plan,refined?0:.055);
+    if(parts[index]===plan?.main&&plan.id!==11)openHall(geometry,solid,plan,refined?0:.055);
     if(plan?.links.length){
       const side=geometry.groups[1],pos=geometry.attributes.position;
       const indices=Array.from({length:side.start},(_,i)=>i);
@@ -238,7 +238,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
   }
 
   if (!outerRings.length) return null;
-  if(plan)buildHall(plan,props,meshGroup);
+  if(plan&&plan.id!==11)buildHall(plan,props,meshGroup);
   if(refined){
     const raw=detailKit(meshGroup,editable);
     const kit={layer:key=>trimEntry(raw.layer(key),plan,baseY),finish:raw.finish};
@@ -280,7 +280,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     box,
     group: meshGroup,
     layout:plan??(props.id==='building-25'?{id:25,base:baseY,deck:4.7,main:parts[0]}:null),
-    ...(plan?hallAccess(plan,props):{}),
+    ...(plan&&plan.id!==11?hallAccess(plan,props):{}),
   };
 }
 
@@ -541,7 +541,13 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   const teaching=indoor ? createTeaching(items,group) : undefined;
   const dining=createDining(items.find(i=>i.id==='building-26'),group);
   const library=libraryInterior(items.find(i=>i.id==='building-25'));
-  const storeys=items.filter(item=>item.layout).map(item=>createStoreys(item,item.hall??library));
+  const one=items.find(i=>i.layout?.id===11),two=items.find(i=>i.layout?.id===12);
+  if(one&&two){
+    one.entrance=two.entrance;
+    one.entranceYaw=two.entranceYaw;
+    one.interior={position:[one.layout.links[0].x,-217],yaw:0,label:'经2号楼连廊进入'};
+  }
+  const storeys=items.filter(item=>item.layout).map(item=>createStoreys(item,item.layout.id===25?library:item.hall));
   const interiors=[teaching,dining,...storeys].filter(Boolean);
   obstacles.interiors=interiors;
   function floorAt(x,z,feet) {

@@ -1143,6 +1143,28 @@ test('室内快捷位置无遮挡，实训楼可步行至读书角及天井',()=
   for(let i=0;i<2.6;i+=.2)assert.ok(!collides(campus.obstacles,x-i,z-8.5,.75));
 });
 
+test('一号宿舍北侧封闭，从二号宿舍西门刷脸经连廊进入',t=>{
+  const one=campus.itemMap.get('building-11'),two=campus.itemMap.get('building-12');
+  assert.equal(one.layout.gate,undefined);
+  assert.deepEqual(one.entrance,two.entrance);
+  const {x,z,deck}=one.layout;
+  assert.ok(collides(campus.obstacles,x,z,.44,deck));
+  let now=0;
+  t.mock.method(performance,'now',()=>now);
+  const gate=two.layout.gate;
+  gate.update(null,deck);
+  const [u,v]=one.interior.position;
+  let [a,b]=one.entrance;
+  for(const [endX,endZ] of [[u,b],[u,v],[u,b],one.entrance]){
+    for(let i=Math.ceil(Math.hypot(endX-a,endZ-b)*10);i>0;i--){
+      a+=(endX-a)/i;b+=(endZ-b)/i;now+=35;
+      gate.update({x:a,z:b},deck);
+      assert.ok(!collides(campus.obstacles,a,b,.44,deck),[a,b].join());
+      assert.ok(Math.abs(campus.floorAt(a,b,deck)-deck)<.36);
+    }
+  }
+});
+
 test('新增门洞的中心线不被外立面或装饰模型挡住',()=>{
   campus.group.updateMatrixWorld(true);
   const ray=new THREE.Raycaster(),fail=[];

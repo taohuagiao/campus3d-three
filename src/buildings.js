@@ -397,7 +397,7 @@ function dormitory(walls,kit,props,group,h,mainPart){
     }
     if(core>0)bal((core-(bays-1)/2)*width,h*.58,depth+.17,width*.42,h*.84,.21,ivory);
   }
-  if(![4,7,9].includes(num) && mainPart && facing && facing.length>13)entrance(facing,kit,group,props.name,rise);
+  if(![1,4,7,9].includes(num) && mainPart && facing && facing.length>13)entrance(facing,kit,group,props.name,rise);
 }
 
 export function buildExterior(props,rings,kit,group,mainPart){

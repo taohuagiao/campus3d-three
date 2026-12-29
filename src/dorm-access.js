@@ -20,7 +20,7 @@ export function dormRows(id){
     const n=Math.floor((b-a)/5),w=(b-a)/n;
     for(let i=0;i<n;i++)rooms.push({x:a+w*(i+.5),z,w,d});
   }
-  if(id===11){row(54,85,-226,8);row(99,130,-226,8)}
+  if(id===11)row(54,130,-226,8);
   if(id===12){row(64,116,-197,8);row(123,130,-197,8)}
   if(id===13)row(131.5,166,-197,8);
   if(id===14)row(125,181,-169.6,9);

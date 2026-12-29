@@ -227,13 +227,13 @@ export function createStoreys(item,hall){
   const ground=id===14?base+.3:deck-entry*H;
   const bounds=ringBounds(main[0]);
   const {x,z}=lib?libraryDoor:p;
-  const reserve=lib?[rect(x-30,z-13.5,x+30,z+.2),rect(x-11.5,z-24,x+11.5,z)]:
+  const reserve=id===11?[]:lib?[rect(x-30,z-13.5,x+30,z+.2),rect(x-11.5,z-24,x+11.5,z)]:
     [rect(...p.at(-p.w,0),...p.at(p.w,-p.d))];
   const food=id===27,openCourt=item.category==='lab'&&!!main[1];
   const residence=item.category==='dorm';
   const blocks=[],bedrooms=[],kit=builder();
   const dining=food?secondDining(p,bounds,H,kit.box,blocks):null;
-  const outline=food?[main]:clip.difference(main,...reserve);
+  const outline=food||id===11?[main]:clip.difference(main,...reserve);
   const lab=item.category==='lab'?labPlan(p,bounds):null;
   const cluster=p.links?.length?dormRows(id):null;
   const rooms=cluster?.rooms??dining?.rooms??(lab?lab.rooms.filter(r=>r.side!=='entry'):bays(outline,dorm?5.05:6.85));
@@ -420,7 +420,7 @@ export function createStoreys(item,hall){
     box(a-10,1.9,b-1,.14,3.8,5,wall);
     box(a-5,.47,b+.7,6,.94,1,steel);
     for(let i=0;i<5;i++)box(a-7+i,.95,b+.7,.85,.04,.7,0x394652);
-  }else if(!atrium&&!openCourt){
+  }else if(!atrium&&!openCourt&&id!==11){
     const [a,b]=p.at(0,0);
     for(let l=0;l<levels;l++)if(l!==entry){
       box(a,(l+.5)*H,b,p.nz?2*p.w:.08,H,p.nz?.08:2*p.w,wall);
@@ -473,7 +473,7 @@ export function createStoreys(item,hall){
     if(food&&index(y)===0&&p.doors.some(d=>Math.abs(d.across(a,b))<1.65&&Math.abs(d.outward(a,b))<.3))return ground;
     if(!near(a,b))return;
     if(index(y)===entry){
-      const old=hall.floor(a,b,y);
+      const old=hall?.floor(a,b,y);
       if(old!=null)return old;
     }
     if(inside(a,b)&&((!atrium&&index(y)!==entry)||!reserved(a,b)))return stairs(a,b,y)??ground+index(y)*H;
@@ -484,8 +484,8 @@ export function createStoreys(item,hall){
       if(!near(a,b))return false;
       const first=index(y)===entry;
       if(annex(a,b))return a<bounds.minX-10+r||Math.abs(b-bounds.maxZ+1)>2.5-r||Math.abs(a-bounds.minX+5)<3+r&&b>bounds.maxZ+.2-r;
-      if(!food&&first&&hall.blocked(a,b,r,y))return true;
-      const opening=first&&(lib?Math.abs(a-x)<2.55-r&&Math.abs(b-z)<1:
+      if(!food&&first&&hall?.blocked(a,b,r,y))return true;
+      const opening=id!==11&&first&&(lib?Math.abs(a-x)<2.55-r&&Math.abs(b-z)<1:
         Math.abs(p.across(a,b))<1.62-r&&Math.abs(p.outward(a,b))<1);
       const court=first&&p.court&&Math.abs(p.across(a,b))<1.5-r&&Math.abs(p.outward(a,b)+p.d)<1;
       const lower=food&&index(y)===0&&p.doors.some(d=>Math.abs(d.across(a,b))<1.62-r&&Math.abs(d.outward(a,b))<1);
@@ -499,7 +499,7 @@ export function createStoreys(item,hall){
     },
     ceiling(a,b,y){
       if(!near(a,b))return Infinity;
-      if(index(y)===entry&&hall.floor(a,b,y)!=null)return hall.ceiling(a,b,y);
+      if(index(y)===entry&&hall?.floor(a,b,y)!=null)return hall.ceiling(a,b,y);
       const h=floor(a,b,y);
       return h==null?Infinity:h+H-.16;
     },
@@ -527,7 +527,7 @@ export function createStoreys(item,hall){
         return '第二食堂 · '+(l+1)+' 层 · '+zone;
       }
       if(l===entry){
-        const label=hall.update(pos,y);
+        const label=hall?.update(pos,y);
         if(label)return label;
       }
       if(!inside(pos.x,pos.z))return '';
