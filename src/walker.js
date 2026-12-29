@@ -215,6 +215,12 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
       follow.fov=Math.max(39,THREE.MathUtils.radToDeg(2*Math.atan(.83*Math.max(1,.96/camera.aspect)/Math.max(.01,back))));
       follow.updateProjectionMatrix();
     }else{
+      // Keep the follow lens in sync with the active camera, including fov,
+      // so mode transitions hand off without a field-of-view snap.
+      follow.fov=camera.fov;
+      follow.aspect=camera.aspect;
+      follow.near=camera.near;
+      follow.far=camera.far;
       follow.projectionMatrix.copy(camera.projectionMatrix);
       follow.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     }
