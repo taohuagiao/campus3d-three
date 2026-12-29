@@ -227,6 +227,7 @@ test('步行视角跟随角色，大笑时保持原落点与朝向，移动、�
   const dragon=w.root.getObjectByName('奶龙');
   assert.ok(dragon.visible && !baby.visible);
   await w.selectAvatar('tomori');
+  for(let i=0;i<100;i++)w.update(1/60);
   w.begin();w.begin();
   for(let i=0;i<11;i++)w.update(1/60);
   assert.ok(!dragon.visible && baby.visible && baby.position.y===0);
@@ -865,6 +866,7 @@ test('奶龙边跑跳边叫，奶蛙大笑暂停键盘与摇杆输入但不清�
     c.keys.add('KeyW');c.keys.add('ShiftLeft');c.setJoystick(.5,.5);
     for(const id of ['dragon','goofy']){
       await w.selectAvatar(id);
+      for(let i=0;i<100;i++)tick();
       const initial=camera.position.clone();
       w.begin();w.begin();
       c.onGround=false;c.verticalVelocity=5;
@@ -876,6 +878,7 @@ test('奶龙边跑跳边叫，奶蛙大笑暂停键盘与摇杆输入但不清�
     }
     assert.deepEqual(calls,['call','stop','call','stop']);
     await w.selectAvatar('frog');
+    for(let i=0;i<100;i++)tick();
     const initial=camera.position.clone();w.begin();
     for(let i=0;i<30;i++)tick();
     assert.ok(w.laughing && camera.position.equals(initial));
