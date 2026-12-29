@@ -1,4 +1,5 @@
-import { companions,loadCompanion } from './companions.js';
+import { companions,loadCompanion,characterModels } from './companions.js';
+import { preloadCharacters } from './character-glb.js';
 import { WALK_SPEED, RUN_SPEED } from './controls.js';
 import { libraryBlocked, libraryCeiling } from './library-entry.js';
 import * as THREE from 'three';
@@ -182,6 +183,15 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   }
   let selection=0;
   const loading=new Map();
+  // Warm every companion model once so switching characters never waits.
+  function preload(){
+    return Promise.all(Object.keys(companions).map((id)=>{
+      if(transform.model(id))return null;
+      if(!loading.has(id))loading.set(id,loadCompanion(id)
+        .then(model=>transform.add(id,model)).finally(()=>loading.delete(id)));
+      return loading.get(id).catch(()=>{});
+    }));
+  }
   async function selectAvatar(id){
     const ticket=++selection;
     if(Object.hasOwn(companions,id) && !transform.model(id)){
@@ -193,7 +203,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     end();
     transform.select(id);
   }
-  return {root,toggleClip,get inClip(){return !!clip},begin,end,update,toggleView,toggleSound,selectAvatar,
+  return {root,toggleClip,get inClip(){return !!clip},begin,end,update,toggleView,toggleSound,selectAvatar,preload,
     get avatar(){return clip?.avatar??transform.avatar},
     get enabled(){return enabled},get laughing(){return laughing},get muted(){return muted}};
 }

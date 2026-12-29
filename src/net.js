@@ -79,9 +79,10 @@ async function createAvatarModel(id) {
       root: dragon.root,
       height: 1.55,
       play(time, anim, stride) {
-        const laugh = anim === 'laugh';
+        const goofy = id === 'goofy';
+        const action = anim === 'laugh' ? 1 : 0;
         const motion = anim === 'walk' || anim === 'run' ? { pace: 1, run: anim === 'run' ? 1 : 0 } : {};
-        dragon.pose(time, stride, motion, 0, laugh, laugh ? 1 : 0);
+        dragon.pose(time, stride, motion, 0, goofy, action);
       },
     };
   }
