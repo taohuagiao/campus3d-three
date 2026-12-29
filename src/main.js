@@ -6,6 +6,7 @@ import { campusPlan } from './plan.js';
 import { registerCampus } from './survey.js';
 import * as THREE from 'three';
 import './style.css';
+import { loadBuildings } from './building-loader.js';
 import { buildCampus, getBaseRing } from './campus.js';
 import { TourControls } from './controls.js';
 import { polygonRings, ringToLocal } from './geo.js';
@@ -101,6 +102,7 @@ async function setupScene(geojson, terrain) {
 
   const campus = buildCampus(geojson, terrain);
   scene.add(campus.group);
+  campus.buildingsReady = loadBuildings(campus, renderer);
   const touch=matchMedia('(pointer: coarse)').matches;
 
   const controls = new TourControls(camera, renderer.domElement, {

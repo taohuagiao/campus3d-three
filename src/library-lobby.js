@@ -55,6 +55,7 @@ export function libraryInterior(item){
 
 export function buildLobby(parent){
   const {box,finish}=builder();
+  const legacy=builder();
   const glass=new T.MeshPhongMaterial({color:0xc2e7ff,transparent:true,opacity:.19,depthWrite:false});
   const floor=new T.MeshPhongMaterial({color:0xeee1c9,shininess:65,specular:0x938268});
   const leaf=new T.DodecahedronGeometry(.5);
@@ -91,10 +92,10 @@ export function buildLobby(parent){
   // South-facing curtain wall. The middle pair of leaves stays open.
   for(const s of [-1,1]){
     const span=s<0?57.84:54.98;
-    box(s*(span+12)/2,7.1,0,span-12,23.6,.11,0xeee6d8);
+    legacy.box(s*(span+12)/2,7.1,0,span-12,23.6,.11,0xeee6d8);
     box(s*30,7,-6.75,.2,14,13.5,ivory);
     box(s*11.78,7,-3.7,.46,14,7.4,ivory);
-    for(const x of [3.2,6.2,9.5,11.6])box(s*x,7,-.25,.33,14,.64,ivory);
+    for(const x of [3.2,6.2,9.5,11.6])legacy.box(s*x,7,-.25,.33,14,.64,ivory);
     box(s*7.25,2.05,0,9.4,4.1,.045,0xffffff,glass);
     for(let x=2.58;x<12;x+=1.45)box(s*x,2.05,0,.07,4.1,.12,metal);
     box(s*2.54,1.51,.79,.055,3,1.58,0xffffff,glass);
@@ -102,11 +103,11 @@ export function buildLobby(parent){
     box(s*2.54,1.51,1.55,.06,3,.07,metal);
     box(s*2.43,1.41,1.32,.052,1.22,.052,metal);
   }
-  for(const y of [4.35,9.05,13.65])box(0,y,-.22,24,.65,.61,ivory);
+  for(const y of [4.35,9.05,13.65])legacy.box(0,y,-.22,24,.65,.61,ivory);
   for(const y of [6.69,11.35]){
-    box(0,y,0,23.7,4.07,.045,0xffffff,glass);
-    for(let x=-11.2;x<=11.3;x+=1.4)box(x,y,-.06,.066,4.1,.11,metal);
-    for(const d of [-1,0,1])box(0,y+d,-.06,24,.06,.1,metal);
+    legacy.box(0,y,0,23.7,4.07,.045,0xffffff,glass);
+    for(let x=-11.2;x<=11.3;x+=1.4)legacy.box(x,y,-.06,.066,4.1,.11,metal);
+    for(const d of [-1,0,1])legacy.box(0,y+d,-.06,24,.06,.1,metal);
   }
   box(0,3.55,0,5.1,.99,.05,0xffffff,glass);
   box(0,3.03,0,5.2,.1,.17,metal);
@@ -153,7 +154,7 @@ export function buildLobby(parent){
         solid(s*22.6,7,z,14.8,14,.22,ivory);
         box(s*14,8.45,z,2.4,11.1,.22,ivory);
         box(s*14,3.32,z-.14,2.2,.46,.06,0xffffff,sign(s===1?'阅览室':'图书流通库'),0,Math.PI);
-        readingWing(s,box,solid);
+        readingWing(s,box,solid,legacy);
       }else solid(s*20.75,7,z,18.5,14,.22,ivory);
       for(let k=0;k<4;k++){
         if(z===-7.7&&k===0)continue;
@@ -207,6 +208,9 @@ export function buildLobby(parent){
   }
 
   const hall=finish();
+  const facade=legacy.finish();
+  facade.name='程序化外窗';
+  hall.add(facade);
   hall.userData.solids=solids;
   hall.name='图书馆 · 挑空门厅';
   hall.userData.layer='入口大厅';
@@ -214,14 +218,14 @@ export function buildLobby(parent){
   parent.add(hall);
 }
 
-function readingWing(s,box,solid){
+function readingWing(s,box,solid,legacy){
   const cyan=0x029abb;
   for(let i=0;i<5;i++){
     const x=s*(13.5+i*3.24);
-    box(x,2.12,-.16,2.85,2.87,.11,0xc8e5f0,lit);
-    for(const y of [.74,2.65,3.51])box(x,y,-.25,2.88,.063,.06,edge);
-    for(const k of [-1,0,1])box(x+k*1.39,2.12,-.23,.073,2.81,.12,edge);
-    for(let k=0;k<6;k++)box(x+1.28+k*.057,2.13,-.3,.068,3.26,.12,k%2?0xc6aa8b:0xdac1ab);
+    legacy.box(x,2.12,-.16,2.85,2.87,.11,0xc8e5f0,lit);
+    for(const y of [.74,2.65,3.51])legacy.box(x,y,-.25,2.88,.063,.06,edge);
+    for(const k of [-1,0,1])legacy.box(x+k*1.39,2.12,-.23,.073,2.81,.12,edge);
+    for(let k=0;k<6;k++)legacy.box(x+1.28+k*.057,2.13,-.3,.068,3.26,.12,k%2?0xc6aa8b:0xdac1ab);
     for(const z of [-2,-5.8]){
       box(x,3.99,z,1.68,.066,.16,0xf2fcff,lit);
       for(const k of [-1,1])box(x+k*.68,4.19,z,.018,.38,.018,metal);

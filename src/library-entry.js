@@ -175,3 +175,27 @@ export function buildLibraryEntry(kit){
   door(0,.313,1.212,2.52,.045,.41,steel);
 }
 const baseJoint='#a39d91',frameColor='#354347';
+
+// Additional surfaces belonging only to the Blender exterior.
+export const libraryExterior = {
+  floor(x,z) {
+    const offset=Math.abs(Math.abs(x-origin.x)-12.5), v=z-origin.z;
+    if(offset<=1.9 && v>=-42.358 && v<=-35.358)
+      return finish*Math.ceil((v+42.358)*4)/28;
+    return null;
+  },
+  blocked(x,z,r,feet) {
+    const u=Math.abs(x-origin.x), v=z-origin.z;
+    if(v>5 && v<toe && !below(u,v,feet) && u>6-r && u<8.45+r)return true;
+    if(Math.abs(v-2.65)<.58+r && feet<finish){
+      for(let i=0;i<=6;i++)if(Math.abs(u-15-i*35.6/6)<.5+r)return true;
+    }
+    if(v>=-42.358 && v<=-35.358){
+      const offset=Math.abs(u-12.5);
+      if(offset>1.9-r && offset<2.25+r)return true;
+    }
+    return v>-35.36 && v<0 && Math.abs(x-origin.x-56.32)<r+.12;
+  },
+  ceiling:()=>Infinity,
+  update:()=>'',
+};

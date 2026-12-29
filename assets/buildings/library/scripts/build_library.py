@@ -1,6 +1,5 @@
 """Blender 5.3 · build from the editable facade, not the campus."""
 import bpy as b
-import bmesh
 import numpy as np
 import json, math, struct, zlib
 from pathlib import Path
@@ -318,46 +317,7 @@ scene.render.filepath='//previews/final/'
 for area in b.context.screen.areas:
     if area.type=='VIEW_3D': area.spaces.active.shading.color_type='MATERIAL'
 b.ops.wm.save_as_mainfile(filepath=str(out/'library.blend'),compress=True)
-b.ops.object.select_all(action='DESELECT')
-dg=b.context.evaluated_depsgraph_get()
-batches={}
-seen={}
-duplicates=0
-for ob in root.all_objects:
-    obj=ob.evaluated_get(dg)
-    mesh=obj.data
-    mat=mesh.materials[0]
-    assert mat!=b.data.materials['Chalk']
-    verts,faces,uvs=batches.setdefault(mat,([],[],[]))
-    offset=len(verts)
-    verts.extend(tuple(obj.matrix_world@v.co) for v in mesh.vertices)
-    layer=mesh.uv_layers.active
-    for f in mesh.polygons:
-        ids=[offset+i for i in f.vertices]
-        key=tuple(sorted(tuple(round(t,5) for t in verts[i]) for i in ids))
-        if key in seen:
-            duplicates+=1
-            continue
-        seen[key]=ob.name
-        faces.append(ids)
-        if mat.name in scale:
-            uvs.extend(tuple(layer.data[j].uv) for j in f.loop_indices)
-for m,(verts,faces,uvs) in batches.items():
-    mesh=b.data.meshes.new(m.name+' batch')
-    mesh.from_pydata(verts,[],faces)
-    mesh.materials.append(m)
-    if uvs:
-        assert len(uvs)==len(mesh.loops)
-        mesh.uv_layers.new().data.foreach_set('uv',np.asarray(uvs,dtype=np.float32).ravel())
-    mesh.update()
-    bm=bmesh.new()
-    bm.from_mesh(mesh)
-    bmesh.ops.triangulate(bm,faces=[f for f in bm.faces if len(f.verts)>4])
-    bm.to_mesh(mesh)
-    bm.free()
-    ob=b.data.objects.new(m.name,mesh)
-    scene.collection.objects.link(ob)
-    ob.select_set(True)
-print('Batches',len(batches),'duplicate polygons removed',duplicates)
-b.ops.export_scene.gltf(filepath=str(out/'library.glb'),use_selection=True,export_format='GLB',
-    export_yup=True,export_tangents=True,export_image_format='AUTO')
+import sys
+sys.path.insert(0,str(out/'scripts'))
+from export_glb import export
+export(root,out/'library.glb',scale)
