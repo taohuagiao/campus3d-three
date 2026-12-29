@@ -956,7 +956,7 @@ test('教学楼和一饭堂常开，商铺区与主餐厅的连接门双向可�
   const item=campus.itemMap.get('building-26');
   [x,z]=arrival(item,campus.obstacles);y=campus.floorAt(x,z);
   walk(-339.5,z);walk(x,51.1);walk(...item.interior.position);
-  walk(-370.5,51.1);walk(x,46.9);walk(x,51.1);walk(-362.01,z);
+  walk(-375,51.1);walk(x,44);walk(-369,44);walk(x,51.1);walk(-362.01,z);
   walk(x,29);walk(x,51.1);walk(x,29);
   for(const side of [-1,1])assert.ok(collides(campus.obstacles,x+side*2,43.32,.34,y));
   walk(-378.5,29);walk(x,62);walk(x,45);walk(-395,45);

@@ -48,7 +48,6 @@ const groundOnly=[
   ...[-1,1].map(s=>[linkX+s*linkHalf-.09,glazing-1.53,linkX+s*linkHalf+.09,glazing]),
   [annex,glazing,annex,sideDoor-1.85],[annex,sideDoor+1.85,annex,S],
   [corner,S,annex,S],[-364.8,54,annex,S],[-348.5,glazing,annex,47.64],
-  [-376.8,40.7,-373,54.3],[-373,42.9,-366,45.55],
 ];
 const upstairs=[...tableBounds(tables),[corner,glazing,corner,S]];
 const barriers=[
@@ -105,7 +104,7 @@ export function createDining(item,group){
   function update(pos,feet){
     if(!pos||!inside(pos.x,pos.z))return '';
     const f=level(feet);
-    if(!f&&pos.z>42&&pos.x>-377&&pos.x<=annex)return '1号饭堂 · 1 层 · '+(pos.x<-365?'打饭窗口':'商铺区');
+    if(!f&&pos.z>42&&pos.x>-377&&pos.x<=annex)return '1号饭堂 · 1 层 · '+(pos.x<-365?'用餐区':'商铺区');
     return '1号饭堂 · '+(f+1)+' 层 · '+(onSteps(pos.x,pos.z)?'楼梯间':pos.z<30?'取餐区':'用餐区');
   }
   return {shell,floor,blocked,ceiling,update};
@@ -535,9 +534,6 @@ function shopWing(box){
   }
   shops.forEach(([name,color,menu],i)=>counter(annex-(i+.5)*5.45,54,5.45,Math.PI,name,color,menu,i));
   counter(-345.75,47.64,5.5,0,'鲜 果 · 水果捞',0xd65051,['时令鲜果','酸奶水果捞','芒果西米露'],4);
-  for(let i=0;i<2;i++)counter(-373,44.75+i*6.35,6.35,Math.PI/2,i?'自选快餐':'打饭窗口',0x975831,['荤菜','素菜','米饭'],5);
-  counter(-369.5,45.55,7,0,'打 饭 窗 口',0x975831,['自选菜','米饭','汤品'],5);
-  box(-373.06,2,42.42,.23,4,1.3,cream);
   connectingDoor(box);
   // Perpendicular light boxes make the first stalls readable from the doorway.
   for(const [z,name,color] of [[53.14,'蜜雪冰城','#d70c28'],[48.52,'水果捞','#d65051']]){
