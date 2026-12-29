@@ -85,15 +85,21 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   // the camera, so switching back to walking lands right where you were flying.
   function flyOverhead(dt) {
     const p=camera.position;
-    const x=p.x, z=p.z;
-    if(!Number.isFinite(x) || !Number.isFinite(z)) return camera;
-    const ground=controls.groundHeightAt(x,z);
+    if(!Number.isFinite(p.x) || !Number.isFinite(p.z)) return camera;
+    // The avatar floats just ahead of and slightly below the camera, like a
+    // rider carried through the air, and lands with the camera when you stop.
+    const yaw=controls.yaw, pitch=controls.pitch;
+    const forward=new THREE.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));
+    const ground=controls.groundHeightAt(p.x,p.z);
+    const ax=p.x+forward.x*3.2,az=p.z+forward.z*3.2;
+    const lift=Math.max(ground+0.05,p.y-2.4);
     root.visible=enabled;
-    root.position.set(x,ground,z);
-    root.rotation.y=controls.yaw+Math.PI;
-    heading=controls.yaw+Math.PI;
+    root.position.set(ax,lift,az);
+    root.rotation.y=yaw+Math.PI;
+    heading=yaw+Math.PI;
     previousWalk=false;
     end();
+    motion.pace=motion.run=motion.lean=motion.landing=0;
     transform.update(dt,false,time,0,0,0,null,motion);
     return camera;
   }

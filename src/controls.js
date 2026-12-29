@@ -429,11 +429,14 @@ export class TourControls {
       }
     } else if (mode === 'fly') {
       if (previous === 'walk' && !this.transition) {
-        // Lift the camera straight up from where the character stands.
+        // Lift from behind the character; the avatar is carried ahead of the
+        // camera, so it stays where it stood when flight begins.
         const p = this.walkState.position;
+        const yaw = this.walkState.yaw, pitch = this.walkState.pitch;
         const ground = this.floorAt(p.x, p.z, p.y - EYE_HEIGHT);
-        this.flyState = { position: new THREE.Vector3(p.x, ground + 16, p.z),
-          yaw: this.walkState.yaw, pitch: this.walkState.pitch };
+        const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+        this.flyState = { position: new THREE.Vector3(p.x - fx * 3.2, ground + 2.4, p.z - fz * 3.2),
+          yaw, pitch };
       } else if (previous === 'overview' && !this.transition) {
         const spot = this._landingNearTarget();
         this.flyState = { position: new THREE.Vector3(spot.x, spot.y + 22, spot.z),
@@ -443,7 +446,9 @@ export class TourControls {
     }
     if (mode === 'walk' && previous === 'fly' && !item && !this.transition) {
       // Land where the flight camera was pointing: the avatar is under it.
-      const x = this.camera.position.x, z = this.camera.position.z;
+      const yaw = this.yaw;
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+      const x = this.camera.position.x + fx * 3.2, z = this.camera.position.z + fz * 3.2;
       const walkable = this.bounds.walkable(x, z) && !collides(this.obstacles, x, z, .9);
       if (walkable) {
         this.walkState = { position: new THREE.Vector3(x, this.floorAt(x, z) + EYE_HEIGHT, z),
