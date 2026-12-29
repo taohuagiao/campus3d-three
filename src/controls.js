@@ -441,6 +441,15 @@ export class TourControls {
       }
       this.bounds.fly(this.flyState.position);
     }
+    if (mode === 'walk' && previous === 'fly' && !item && !this.transition) {
+      // Land where the flight camera was pointing: the avatar is under it.
+      const x = this.camera.position.x, z = this.camera.position.z;
+      const walkable = this.bounds.walkable(x, z) && !collides(this.obstacles, x, z, .9);
+      if (walkable) {
+        this.walkState = { position: new THREE.Vector3(x, this.floorAt(x, z) + EYE_HEIGHT, z),
+          yaw: this.yaw, pitch: clamp(this.pitch, -.25, .2) };
+      }
+    }
     if (mode === 'walk' && previous === 'overview' && !item && !this.transition) {
       // First entry starts at the north gate (initial walkState); later entries
       // resume at the position where walking last ended.

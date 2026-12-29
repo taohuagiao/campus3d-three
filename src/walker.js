@@ -81,6 +81,22 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     if(laughing && !muted && !transform.isDragon())audio.prepare?.();
     syncAudio();
   }
+  // In free flight the avatar stays visible on the ground directly below
+  // the camera, so switching back to walking lands right where you were flying.
+  function flyOverhead(dt) {
+    const p=camera.position;
+    const x=p.x, z=p.z;
+    if(!Number.isFinite(x) || !Number.isFinite(z)) return camera;
+    const ground=controls.groundHeightAt(x,z);
+    root.visible=enabled;
+    root.position.set(x,ground,z);
+    root.rotation.y=controls.yaw+Math.PI;
+    heading=controls.yaw+Math.PI;
+    previousWalk=false;
+    end();
+    transform.update(dt,false,time,0,0,0,null,motion);
+    return camera;
+  }
   function update(dt) {
     const p=camera.position;
     if(controls.transitioning){
@@ -104,6 +120,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
       return camera;
     }
     if(!walking()){
+      if(controls.mode==='fly') return flyOverhead(dt);
       end();
       if(previousWalk)transform.reset();
       previousWalk=root.visible=false;
