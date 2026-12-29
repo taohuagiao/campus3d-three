@@ -174,7 +174,7 @@ test('总览进入漫游/飞行落在视野中心，漫游转飞行原地抬高'
   const c=fixture(t);
   const center=c.orbit.target.clone();
   c.setMode('walk');settle(c);
-  assert.ok(Math.hypot(c.walkState.position.x-center.x,c.walkState.position.z-center.z)<12);
+  assert.ok(c.walkState.position.z< -300, 'walk starts at north gate');
   const spot=c.walkState.position.clone();
   c.setMode('fly');settle(c);
   assert.ok(Math.abs(c.flyState.position.x-spot.x)<.001 && Math.abs(c.flyState.position.z-spot.z)<.001);

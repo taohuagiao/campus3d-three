@@ -439,10 +439,9 @@ export class TourControls {
       this.bounds.fly(this.flyState.position);
     }
     if (mode === 'walk' && previous === 'overview' && !item && !this.transition) {
-      // Descend onto a clear spot near the middle of the overview instead of the gate.
-      const spot = this._landingNearTarget();
-      this.walkState = { position: new THREE.Vector3(spot.x, spot.y + EYE_HEIGHT, spot.z),
-        yaw: this.walkState.yaw, pitch: .05 };
+      // Entering walking from the overview always starts at the north gate.
+      this.walkState = { position: new THREE.Vector3(gate.x, this.floorAt(gate.x, gate.z - 22) + EYE_HEIGHT, gate.z - 22),
+        yaw: Math.PI, pitch: .05 };
     }
     const leavingWalk = previous === 'walk' && mode !== 'walk' && this.walkThirdPerson && !this.transition;
     this._startTransition(mode, this._poseFor(mode), leavingWalk ? this._thirdPersonPose() : null);
