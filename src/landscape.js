@@ -323,7 +323,7 @@ export function landscape(geo, terrain, group, batch, obstacles) {
       const half=Math.hypot(r[i][0]-middle[i][0],r[i][1]-middle[i][1]);
       for(const side of [1,-1]) {
         const edge = side>0 ? i : 2*n-1-i;
-        kerb(r[edge-side],r[edge],r);
+        if(id!=='ground-24'&&id!=='survey-dorm-access')kerb(r[edge-side],r[edge],r);
       }
       for (;nextDash<walked+len; nextDash+=6) {
         const d=nextDash-walked;

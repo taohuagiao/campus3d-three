@@ -322,6 +322,7 @@ function dormitory(walls,kit,props,group,h,mainPart){
       }else if(!entry||Math.abs(u)>3.7)windowBay(win,u,rise*.48,width-.31,rise*.89,j+num,4);
       for(let f=1;f<6;f++){
         const y=f*rise;
+        if(num===4&&wall.nz>.9&&f===1)continue;
         const code=(seed*31+f*13+j*j*5+f*f*7+j*f*2)%251;
         win(u,y+1.39,.07,width-.36,2.77,.16,frame);
         win(u-.63,y+1.39,.164,width-1.78,2.56,.09,pane(code));

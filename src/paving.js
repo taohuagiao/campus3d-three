@@ -14,6 +14,15 @@ export function preparePaving(geo,toPixel,toLonLat,strip){
     const polygons=polygonRings(f.geometry).map(poly=>poly.map(r=>r.map(pixel)));
     if(type==='base'){boundary=polygons;continue}
     occupied.push(...polygons);
+    // Union the dorm aprons with the street sidewalks before clipping.
+    if(kind==='building'&&f.properties.category==='dorm'){
+      for(const [ring] of polygons)for(let j=1;j<ring.length;j++){
+        const [x,z]=ring[j-1],[u,v]=ring[j];
+        const l=Math.min(x,u)-4,r=Math.max(x,u)+4;
+        const a=Math.min(z,v)-4,b=Math.max(z,v)+4;
+        shoulders.push([[[l,a],[r,a],[r,b],[l,b],[l,a]]]);
+      }
+    }
     if(type==='road'||paving==='road'){
       // Preserve paired road edges for the kerbs, plan and floor lookup.
       // Only the rendered pavement needs trimming at shared intersections.
@@ -31,6 +40,9 @@ export function preparePaving(geo,toPixel,toLonLat,strip){
     const wide=strip(width+6,axis); // 3 pixels, about 1.66 m on each side.
     shoulders.push([[...wide,wide[0]]]);
   }
+  // Fill the entire frontage from the entrance return to the east road.
+  shoulders.push([[[1271,436],[1288,436],[1288,456],[1411,456],
+    [1411,473],[1271,478],[1271,436]]]);
   // Do not pave the retaining banks beside the power lane or the courts.
   occupied.push([[[1171,434],[1174,434],[1174,639],[1171,639],[1171,434]]],
     [[[1253,602],[1260,602],[1260,648],[1253,648],[1253,602]]]);

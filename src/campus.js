@@ -1,3 +1,4 @@
+import {dormShops} from './dorm-shops.js';
 import {openLibraryFacade,buildLobby,libraryInterior} from './library-lobby.js';
 import { createDining } from './dining.js';
 import { createTeaching } from './teaching.js';
@@ -213,6 +214,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     const widths=polygons.map(([r])=>{const b=ringBounds(r);return b.maxX-b.minX});
     const primary=widths.indexOf(Math.max(...widths));
     polygons.forEach((p,i)=>buildExterior(props,p,kit,meshGroup,i===primary));
+    if(props.id==='building-14')dormShops(meshGroup,baseBounds,obstacles,baseY);
     if(props.id==='building-25'){
       buildLibraryEntry(kit);
       buildLobby(meshGroup);

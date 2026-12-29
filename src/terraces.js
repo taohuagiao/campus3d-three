@@ -151,6 +151,19 @@ export function terraceHeight(x,z) {
     const lane=mix(laneTop,6,ramp(1311,1419,u));
     h=mix(h,lane,band(1269,1281,1417,1419,u)*band(457,468,487,498,v));
   }
+  // Carry the fourth dorm shop level through to the eastern junction.
+  // The elevation change belongs on the approach roads, outside the arcade.
+  if(u>1269&&u<1435&&v>406&&v<555){
+    const top=mix(lower,6,ramp(455,602,478));
+    const apron=band(1269,1281,1425,1435,u)*band(456,458,487,495,v);
+    const junction=band(1410,1413,1427,1435,u);
+    h=mix(h,top,apron);
+    h=mix(h,mix(6,top,band(406,466,480,555,v)),junction);
+    if(u<1288){
+      const turn=mix(lower,top,smoothstep(444,467,v));
+      h=mix(h,turn,band(1269,1276,1287,1287.55,u)*band(432,437,467,472,v));
+    }
+  }
   // Gate approaches descend along the lane before meeting the flat apron.
   const street=2.1*(ramp(850,914,u)*(1-ramp(1000,1072,u))+ramp(1168,1232,u));
   h=mix(h,street,band(810,840,1426,1440,u)*band(152,162,178,189,v));
@@ -181,7 +194,7 @@ export function terraceHeight(x,z) {
   if(u>1370 && u<1538){
     h=mix(h,2.1*(1-ramp(1430,1484,u)),band(1370,1400,1490,1538,u)*band(276,296,318,341,v));
     const fall=6*(1-ramp(1427,1510,u));
-    h=mix(h,fall,band(1418,1426,1512,1538,u)*band(494,524,545,578,v));
+    h=mix(h,fall,band(1426,1435,1512,1538,u)*band(494,524,545,578,v));
   }
   if(u>1130 && u<1538 && v>660){
     const south=6*(1-ramp(660,748,v));
