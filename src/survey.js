@@ -145,6 +145,10 @@ function registerBuildings(features) {
     const fit=blocks[p.group] || blocks[p.id];
     if(fit)fitGeometry(geometry,...fit);
   }
+  // Leave a pedestrian lane between dorm 9's east entrance and dorm 8.
+  const ninth=features.get('building-19').geometry.coordinates[0];
+  const east=Math.max(...ninth.map(v=>v[0]));
+  for(const v of ninth)if(v[0]===east)v[0]-=.000058;
   // The gate structure is separate from the exchange centre south of the drive.
   features.get('building-29').geometry.coordinates=[ring([[1735,875],[1781,875],[1781,795],[1735,795]])];
   features.get('building-26').geometry.coordinates=[[...outline,outline[0]].map(([x,z])=>{

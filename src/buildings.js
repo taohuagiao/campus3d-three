@@ -293,6 +293,16 @@ function dormitory(walls,kit,props,group,h,mainPart){
     const trim=wall.on(kit.layer('山墙与管线'));
     const gallery=wall.inner || (num<=10 && Math.abs(wall.nz)>.9 && wall.nz*(num%2?1:-1)>.99);
     if(num<=4&&Math.abs(wall.nz)>.9)continue;
+    if(num===5&&len>10&&!gallery){
+      const n=Math.ceil(len/4.2);
+      for(let i=0;i<n;i++){
+        const width=len/n,u=(i+.5)*width-len/2;
+        bal(u-width/2,rise/2,1.52,.32,rise,.38,ivory);
+        bal(u,.22,1.52,width,.44,.23,ivory);
+        for(let j=1;j<24;j++)rail(u-width/2+j*width/24,rise/2,1.52,.026,rise-.46,.035,'#195d40');
+        for(let j=0;j<15;j++)rail(u,.44+j*(rise-.64)/14,1.52,width,.026,.04,'#226747');
+      }
+    }
     if(len<11 || (Math.abs(wall.nx)>.9 && !wall.inner)){
       // Nearly blank white gables. Recessed service grilles and corner downpipes.
       if(len>=11){
@@ -387,7 +397,7 @@ function dormitory(walls,kit,props,group,h,mainPart){
     }
     if(core>0)bal((core-(bays-1)/2)*width,h*.58,depth+.17,width*.42,h*.84,.21,ivory);
   }
-  if(num!==4 && mainPart && facing && facing.length>13)entrance(facing,kit,group,props.name,rise);
+  if(![4,7,9].includes(num) && mainPart && facing && facing.length>13)entrance(facing,kit,group,props.name,rise);
 }
 
 export function buildExterior(props,rings,kit,group,mainPart){

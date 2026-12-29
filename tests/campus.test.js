@@ -1086,7 +1086,9 @@ test('室内落点不穿过楼板，背靠餐厅玻璃时跟随镜头不翻到�
   }finally{c.orbit.dispose();delete globalThis.document;delete globalThis.window}
 });
 
-test('31 栋建筑均有室内落点，新增入口从室外可双向步行',()=>{
+test('31 栋建筑均有室内落点，新增入口从室外可双向步行',t=>{
+  let now=0;
+  t.mock.method(performance,'now',()=>now);
   const buildings=campus.items.filter(i=>i.type==='building');
   assert.equal(buildings.length,31);
   const errors=[];
@@ -1097,8 +1099,18 @@ test('31 栋建筑均有室内落点，新增入口从室外可双向步行',()=
     if(!b.hall)continue;
     const [a,c]=b.entrance;
     let feet=campus.floorAt(a,c);
+    const gate=b.layout?.gate;
+    if(gate){
+      if([17,19].includes(b.layout.id))assert.equal(b.entranceYaw,campus.itemMap.get('building-13').entranceYaw);
+      gate.update(null,y);
+      assert.ok(gate.blocked(0,-.8,.44));
+    }
     for(let i=0;i<=240;i++){
       const t=1-Math.abs(i/120-1),u=a+(x-a)*t,v=c+(z-c)*t;
+      if(gate){
+        now+=25;
+        gate.update({x:u,z:v},feet);
+      }
       const h=campus.floorAt(u,v,feet);
       if(collides(campus.obstacles,u,v,.75,feet)||Math.abs(h-feet)>.36){
         errors.push([b.id,u,v,h,feet].join());break;
