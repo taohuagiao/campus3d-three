@@ -203,16 +203,8 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     const solid=rings.map(ringToLocal);
     if(parts[index]===plan?.main)openHall(geometry,solid,plan,refined?0:.055);
     if(category==='lab'&&parts[index]===plan?.main&&solid[1]){
-      // Keep the perforated roof and outer facade, omit the courtyard quads.
-      const court=ringBounds(solid[1]),side=geometry.groups[1],pos=geometry.attributes.position;
-      const indices=Array.from({length:side.start},(_,i)=>i);
-      for(let i=side.start;i<side.start+side.count;i+=6){
-        const x=pos.getX(i),z=pos.getZ(i);
-        if(x>=court.minX-.01&&x<=court.maxX+.01&&z>=court.minZ-.01&&z<=court.maxZ+.01)continue;
-        for(let j=0;j<6;j++)indices.push(i+j);
-      }
-      geometry.setIndex(indices);
-      side.count=indices.length-side.start;
+      // The lab uses a fitted glazed facade around the original roof.
+      geometry.groups[1].count=0;
     }
     if(plan?.id===27){
       // Share the cut facade so the inside face has exactly the same doorways.

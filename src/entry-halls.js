@@ -150,7 +150,18 @@ export function buildHall(p,props,parent){
   }
   box(0,(H+2.9)/2,-.36,3.38,H-2.9,.15,white);
   box(0,2.94,.03,3.55,.14,.98,steel);
-  if(id!==14){
+  if(props.category==='lab'){
+    for(const s of [-1,1]){
+      block(s*4.45,1.92,2.4,.72,3.84,.72,0xd9c6aa);
+      box(s*4.45,.31,2.4,.94,.62,.94,steel);
+      box(s*4.45,2.1,2.78,.21,3,.04,0xaf8543);
+      box(s*2.6,3.57,1.8,3,.05,.14,white,lit);
+    }
+    box(0,3.8,1.66,11,.39,4.2,white);
+    box(0,4.29,3.44,10.9,.92,.46,0x244147);
+    for(const y of [3.84,4.74])box(0,y,3.69,11,.065,.09,0xd5ae67);
+    text(0,4.29,3.7,5.2,.77,props.name);
+  }else if(id!==14){
     box(0,3.1,1.21,5.4,.18,2.76,white);
     text(0,3.17,2.61,4.9,.55,props.name);
   }
@@ -401,20 +412,6 @@ function computerCourt({box,block,text,p}){
           [0x477335,0x5d983f,0x26733a][k%3],paint,0,Math.PI/2-t,.6,newLeaf);
       }
     }
-    // Red tiled pilasters, grille, pale infill and classroom windows.
-    for(let i=0;i<5;i++){
-      const x=s*(4.15+i*4.26);
-      for(let k=0;k<24;k++)box(x-1.94+k*.167,1.65,1.03,.024,3.25,.038,steel);
-      for(let k=0;k<7;k++)box(x,.25+k*.44,1.03,4.16,.032,.043,steel);
-      box(x+s*2.04,10.6,.84,.39,21.2,.48,terra);
-      for(let j=1;j<=4;j++){
-        const y=j*4.4;
-        box(x,y+.57,.67,4.2,1.16,.29,0xe2cb98);
-        box(x,y+2.44,.64,4.14,2.62,.14,0x7da2b0);
-        box(x,y+4,.84,4.27,.74,.43,terra);
-        for(let k=0;k<6;k++)box(x-1.69+k*.68,y+2.43,.76,.048,2.61,.12,steel);
-      }
-    }
   }
   box(0,3.46,-d,3.3,1,.19,white);
   box(0,-.11,mid,20,.22,len,0xcfcabb);
@@ -422,12 +419,6 @@ function computerCourt({box,block,text,p}){
   for(let i=0;i<114;i++)box(-9.89+i*.175,1.95,back+2.45,.025,3.9,.025,steel);
   for(const y of [1,2.25,3.68])box(0,y,back+2.45,20,.042,.047,steel);
   p.solids.push([0,back+2.45,10,.08]);
-  box(0,4,1.28,15,.91,.15,0xb23632);
-  for(const s of [-1,1]){
-    for(let j=0;j<5;j++)box(s*1.91,6.04+j*3.57,1.01,3.78,3.46,.18,0x913e32);
-    for(let j=0;j<4;j++)box(s*1.91,6.84+j*4.4,1.16,3.27,2.44,.14,0x83a6ad);
-  }
-  text(0,3.97,1.38,13.6,.82,'计算机工程系 · 实训中心');
   // Shared reading table and books in the courtyard.
   const x=-5.7;
   block(x,.76,-17,3.96,.09,1.01,wood);

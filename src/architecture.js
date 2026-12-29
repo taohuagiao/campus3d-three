@@ -206,7 +206,7 @@ export function detailBuilding(props, rings, batch, group, base, first) {
       }
     }
   }
-  if (!first || maxX - minX < 18) return;
+  if (lab || !first || maxX - minX < 18) return;
   if (entrance && id !== 'building-27') {
     const [x,z] = entrance;
     box(x, base+2.1, z+0.3, 6, 4.2, 0.7, metal);

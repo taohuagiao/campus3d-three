@@ -6,6 +6,7 @@ import {libraryDoor} from './survey.js';
 import {builder,lit,sign} from './indoor-kit.js';
 
 const wall=0xf1ede2,steel=0x536473,wood=0xc18c59,white=0xfafafa;
+const glass=new T.MeshBasicMaterial({color:0xc4edff,transparent:true,opacity:.115,depthWrite:false});
 const slab=new T.MeshLambertMaterial({color:0xe7dfcf,side:T.DoubleSide});
 const rect=(a,b,c,d)=>[[[a,b],[c,b],[c,d],[a,d],[a,b]]];
 const clamp=(n,m)=>Math.max(0,Math.min(n,m));
@@ -52,16 +53,25 @@ function furnish(box,blocks,r,H,kind,variant){
     if(solid)blocks.push([x+u,z+v,a/2,c/2]);
   }
   const h=H-.16;
-  part(0,h/2,d,w-.08,h,.09,wall,true);
+  const classroom=kind==='教室';
+  if(!classroom)part(0,h/2,d,w-.08,h,.09,wall,true);
   part(0,(h+2.32)/2,0,1.72,h-2.32,.1,wall);
   part(0,2.54,-.07,1.42,.32,.05,white,false,sign(kind));
-  part(0,1.65,d-.06,w*.64,1.48,.04,0xbcd7de,false,lit);
-  for(let i=-1;i<=1;i++)part(i*w*.16,1.65,d-.09,.036,1.51,.04,steel);
-  for(const v of [.91,1.99,2.39])part(0,v,d-.09,w*.65,.04,.04,steel);
+  if(!classroom)part(0,1.65,d-.06,w*.64,1.48,.04,0xbcd7de,false,lit);
+  if(!classroom)for(let i=-1;i<=1;i++)part(i*w*.16,1.65,d-.09,.036,1.51,.04,steel);
+  if(!classroom)for(const v of [.91,1.99,2.39])part(0,v,d-.09,w*.65,.04,.04,steel);
   for(const v of [-.88,d*.32,d*.74])part(0,h-.07,v,1.7,.09,.17,white,false,lit);
   for(const s of [-1,1]){
     part(s*(w/2-.048),h/2,d/2,.09,h,d,wall,true);
-    part(s*(w+1.72)/4,h/2,0,(w-1.72)/2,h,.1,wall,true);
+    if(classroom){
+      const u=s*(w+1.72)/4,b=(w-1.72)/2;
+      part(u,.48,0,b,.96,.13,wall,true);
+      part(u,(h+2.98)/2,0,b,h-2.98,.13,wall);
+      part(u,1.97,0,b,2.02,.035,white,false,glass);
+      for(let j=0;j<b;j+=1.25)part(s*(.86+j),1.97,0,.055,2.02,.09,steel);
+      for(const y of [.96,2.52,2.98])part(u,y,0,b,.06,.11,steel);
+      part(s*.93,1.16,0,.15,2.32,.23,wood);
+    }else part(s*(w+1.72)/4,h/2,0,(w-1.72)/2,h,.1,wall,true);
     part(s*.86,1.18,0,.08,2.36,.2,steel);
     part(s*(w+1.72)/4,.14,-.06,(w-1.72)/2,.28,.05,steel);
     const u=s*(w/2-.72);
@@ -114,6 +124,10 @@ function furnish(box,blocks,r,H,kind,variant){
           const q=a+t*b*.24;
           part(q,.43,v-.61,.48,.09,.44,wood,true);
           part(q,.21,v-.61,.33,.42,.29,steel);
+          if(classroom){
+            part(q,.69,v-.82,.46,.49,.06,wood);
+            part(q,.814,v,.36,.015,.27,white);
+          }
           if(pc){
             part(q,.99,v+.16,.07,.38,.08,steel);
             part(q,1.21,v+.16,.81,.49,.07,0x253444);
@@ -170,7 +184,24 @@ function fitLab(kit,blocks,r,H,l){
     const local=[];
     furnish(box,local,{x:0,z:0,w,d},H,kind,0);
     for(const [a,b,u,v] of local)blocks.push([x+a,z+dir*b,u,v]);
-    if(kind==='教室')box(0,1.62,d-.18,Math.min(w*.72,6),1.57,.08,0x215855);
+    if(kind==='教室'){
+      box(0,1.85,d-.18,Math.min(w*.72,6),1.99,.08,0x215855);
+      box(0,2,d-.25,3.1,1.83,.05,0xdaf7f6,lit);
+      box(0,2.96,d-.25,3.3,.11,.13,steel);
+      for(let u=-w/2+.4;u<w/2;u+=3.6){
+        for(let j=0;j<4;j++)box(u+j*.09,1.95,d-.06,.1,2.65,.12,j%2?0x90ae94:0xb1c9ab);
+      }
+      for(const s of [-1,1])for(let v=2.4;v<d-1;v+=3.8){
+        const u=s*w*.24;
+        box(u,H-.5,v,.045,.7,.045,steel);
+        box(u,H-.85,v,.25,.17,.25,white);
+        for(let i=0;i<3;i++){
+          const angle=i*Math.PI*2/3;
+          kit.box(x+u+.46*Math.cos(angle),H-.86,z+dir*v-.46*Math.sin(angle),.78,.04,.16,white,undefined,0,angle);
+        }
+        box(u,H-.36,v-1.32,2.3,.08,.18,white,lit);
+      }
+    }
   }
   return {...r,dir,kind};
 }
@@ -278,7 +309,26 @@ export function createStoreys(item,hall){
   }
   // Line the shell and atrium walls from inside, leaving the original
   // furnished lobby and its exits open at entrance height.
-  if(!food)for(const polygon of outline)for(const ring of polygon)for(let i=1;i<ring.length;i++){
+  if(openCourt){
+    const ring=main[0];
+    for(let i=1;i<ring.length;i++){
+      const [a,b]=ring[i-1],[c,d]=ring[i],vertical=a===c;
+      const lo=vertical?Math.min(b,d):Math.min(a,c),hi=vertical?Math.max(b,d):Math.max(a,c);
+      const door=vertical?p.z:p.x;
+      const entrance=Math.abs(p.outward(a,b))<.01&&Math.abs(p.outward(c,d))<.01&&door>lo&&door<hi;
+      for(let l=0;l<levels;l++)for(const [start,end] of entrance&&!l?[[lo,door-p.w],[door+p.w,hi]]:[[lo,hi]]){
+        const len=end-start,n=Math.ceil(len/1.55);
+        const panel=(u,y,w,h,t,color,mat)=>box(vertical?a:u,l*H+y,vertical?u:b,vertical?t:w,h,vertical?w:t,color,mat);
+        const mid=(start+end)/2;
+        panel(mid,.46,len,.92,.22,wall);
+        panel(mid,(H+3.1)/2,len,H-3.1,.22,wall);
+        panel(mid,2.01,len,2.18,.035,white,glass);
+        for(const y of [.92,2.54,3.1])panel(mid,y,len,.06,.15,steel);
+        for(let j=0;j<=n;j++)panel(start+j*len/n,2.01,j%3?.055:.14,2.18,.14,steel);
+      }
+    }
+  }
+  if(!food&&!openCourt)for(const polygon of outline)for(const ring of polygon)for(let i=1;i<ring.length;i++){
     const [a,b]=ring[i-1],[c,d]=ring[i];
     const u=(a+c)/2,v=(b+d)/2;
     if(court&&u>=court.minX-.01&&u<=court.maxX+.01&&v>=court.minZ-.01&&v<=court.maxZ+.01)continue;
@@ -309,7 +359,7 @@ export function createStoreys(item,hall){
     box(a-10,1.9,b-1,.14,3.8,5,wall);
     box(a-5,.47,b+.7,6,.94,1,steel);
     for(let i=0;i<5;i++)box(a-7+i,.95,b+.7,.85,.04,.7,0x394652);
-  }else if(!atrium){
+  }else if(!atrium&&!openCourt){
     const [a,b]=p.at(0,0);
     for(let l=0;l<levels;l++)if(l!==entry){
       box(a,(l+.5)*H,b,p.nz?2*p.w:.08,H,p.nz?.08:2*p.w,wall);
