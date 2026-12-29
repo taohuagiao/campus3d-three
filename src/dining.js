@@ -46,10 +46,10 @@ const groundOnly=[
 const upstairs=[...tableBounds(tables),[mainEnd,link-2,mainEnd,link+2]];
 const low=escalator-3.6,high=escalator+3.6,beltSpeed=1.2;
 function conveyor({x,z},feet=base){
-  if(level(feet)===2||x<=low||x>=high||z<=43.65||z>=47.65)return 0;
-  return z<45.65?beltSpeed:-beltSpeed;
+  if(level(feet)===2||x<=low||x>=high||z<=45.65||z>=47.65)return 0;
+  return -beltSpeed;
 }
-const beltRails=[43.65,45.65,47.65].map(z=>[low,z,high,z]);
+const beltRails=[45.65,47.65].map(z=>[low,z,high,z]);
 const barriers=[
   [-375,N,-335,24.55],[-330.95,30.6,E,40.2],
   [-353,25.1,-353,27.1],[-353,27.1,-347,27.1],[-347,25.1,-347,27.1],
@@ -89,7 +89,9 @@ for(const s of stairs){
   const end=s.z+s.dir*6.2;
   barriers.push([s.x-width,end,s.x+width,end]);
 }
+const overLanding=(x,z)=>Math.abs(x-escalator)<=6&&z>glazing&&z<=48;
 function floor(x,z,feet){
+  if(level(feet)===2&&overLanding(x,z))return;
   if(!inside(x,z))return;
   if(conveyor({x,z},feet))return base+H*(high-x)/(high-low);
   const s=onSteps(x,z);
@@ -103,6 +105,7 @@ function blocked(x,z,r,feet){
   if(x<W-1||x>E+33||z<15||z>76)return false;
   r=Math.min(r,.34);
   const hit=([a,b,c,d])=>x>=a-r&&x<=c+r&&z>=b-r&&z<=d+r;
+  if(level(feet)===2&&overLanding(x,z+r))return true;
   if(level(feet)!==2&&beltRails.some(hit))return true;
   if(barriers.some(hit)||(level(feet)?upstairs:groundOnly).some(hit))return true;
   for(const [a,b,c,d] of walls){
@@ -142,7 +145,7 @@ export function createDining(item,group){
     if(!pos||!inside(pos.x,pos.z))return '';
     const f=level(feet);
     const motion=conveyor(pos,feet);
-    if(motion)return '一饭堂 · 室外扶梯 · '+(motion<0?'上行':'下行');
+    if(motion)return '一饭堂 · 室外扶梯 · 上行';
     if(!inMain(pos.x,pos.z))return '1号饭堂 · 1 层 · '+(pos.z<33&&pos.x>=shopEnd?'连廊':pos.x<-377?'用餐区':'商铺区');
     return '1号饭堂 · '+(f+1)+' 层 · '+(onSteps(pos.x,pos.z)?'楼梯间':pos.z<30?'取餐区':'用餐区');
   }
@@ -173,7 +176,7 @@ function structure(f){
       const far=s.z+s.dir*6.2;
       shape.holes.push(new T.Path([[s.x-width,s.z],[s.x+width,s.z],[s.x+width,far],[s.x-width,far]].map(([x,z])=>new T.Vector2(x,-z))));
     }
-    if(holes&&f===1)shape.holes.push(new T.Path([[low,43.65],[high,43.65],[high,47.65],[low,47.65]]
+    if(holes&&f===1)shape.holes.push(new T.Path([[low,45.65],[high,45.65],[high,47.65],[low,47.65]]
       .map(([x,z])=>new T.Vector2(x,-z))));
     const geo=new T.ExtrudeGeometry(shape,{depth:.18,bevelEnabled:false});
     geo.rotateX(-Math.PI/2);
@@ -181,8 +184,9 @@ function structure(f){
     mesh.position.y=y-.18;
     group.add(mesh);
   }
-  slab(mainPlan,0,f>0);
-  if(f===2)slab(mainPlan,H);
+  const plan=f===2?mainPlan.filter(([,z])=>z!==48):mainPlan;
+  slab(plan,0,f>0);
+  if(f===2)slab(plan,H);
   if(!f)for(const plan of [shops,passage]){slab(plan,0);slab(plan,H)}
   function wall([x,z,u,v],color=cream){
     box((x+u)/2,2.08,(z+v)/2,Math.hypot(u-x,v-z),4.16,.18,color,paint,0,Math.atan2(z-v,u-x));
@@ -250,7 +254,7 @@ function structure(f){
     part(entry,3.58,1.99,4.1,.85,.08,0xffffff,panel('第 一 饭 堂'));
   }
   // Window banks flank the two outdoor landings.
-  for(const [a,b] of [[escalator+6,E],[-356,escalator-6]]){
+  for(const [a,b] of f===2?[[-356,E]]:[[escalator+6,E],[-356,escalator-6]]){
     const w=b-a,c=(a+b)/2;
     box(c,.31,glazing,w,.62,.19,oak,wood);
     box(c,2.23,glazing,w,3.24,.035,0xffffff,glass);
@@ -258,34 +262,34 @@ function structure(f){
     box(c,3.95,glazing,w,.42,.26,cream);
   }
   if(!f)facade(N,glazing,E,northDoor,true);
-  for(const side of [-1,1]){
-    const x=escalator+side*5.94;
-    box(x,.57,45.66,.09,1.14,4.67,0xffffff,glass);
-    box(x,1.14,45.66,.11,.09,4.67,dark);
-    for(const z of [43.4,47.94])box(x,2.07,z,.13,4.17,.13,aluminium);
+  if(f<2){
+    for(const side of [-1,1]){
+      const x=escalator+side*5.94;
+      box(x,.57,45.66,.09,1.14,4.67,0xffffff,glass);
+      box(x,1.14,45.66,.11,.09,4.67,dark);
+      for(const z of [43.4,47.94])box(x,2.07,z,.13,4.17,.13,aluminium);
+    }
+    const railStart=escalator-6,span=f?12:9.8;
+    box(railStart+span/2,.56,48,span,1.12,.08,0xffffff,glass);
+    box(railStart+span/2,1.13,48,span,.085,.09,dark);
+    for(let i=0;i<=6;i++)box(railStart+span*i/6,.57,48,.064,1.14,.064,aluminium);
   }
-  const railStart=escalator-6,span=f?12:9.8;
-  box(railStart+span/2,.56,48,span,1.12,.08,0xffffff,glass);
-  box(railStart+span/2,1.13,48,span,.085,.09,dark);
-  for(let i=0;i<=6;i++)box(railStart+span*i/6,.57,48,.064,1.14,.064,aluminium);
   if(f===0){
     const angle=-Math.atan2(H,high-low),len=Math.hypot(H,high-low);
-    box(escalator,H/2-.43,45.65,len,.36,4,0x71838a,paint,angle);
-    for(const z of [43.65,45.65,47.65]){
+    box(escalator,H/2-.43,46.65,len,.36,2,0x71838a,paint,angle);
+    for(const z of [45.65,47.65]){
       box(escalator,H/2+.45,z,len,1.04,.089,0xffffff,glass,angle);
       for(const [h,c] of [[.96,dark],[-.064,aluminium]])
         box(escalator,H/2+h,z,len,.12,.14,c,paint,angle);
     }
     box(high,.54,47.65,.13,1.08,.15,0x277f61);
   }
-  if(f<2)for(const dir of [-1,1]){
-    const z=45.65-dir,entry=dir>0?low:high;
-    const allowed=dir<0?f===0:f===1;
-    if(!allowed)box(entry,.54,z,.12,1.08,2,aluminium);
-    if(allowed){
-      box(entry-dir*.44,.018,z,.85,.036,1.87,0x829099);
-      box(entry,2.86,z,1.8,.43,.086,0xffffff,sign(dir<0?'↑ 上行':'↓ 下行'),0,-dir*Math.PI/2);
-      box(entry,3.59,z,.04,1.05,.04,aluminium);
+  if(f<2){
+    box(f?low-.44:high+.44,.018,46.65,.85,.036,1.87,0x829099);
+    box(f?high:low,.54,46.65,.12,1.08,2,aluminium);
+    if(!f){
+      box(high,2.86,46.65,1.8,.43,.086,0xffffff,sign('↑ 上行'),0,Math.PI/2);
+      for(const z of [45.65,47.65])box(high,1.54,z,.06,3.08,.06,aluminium);
     }
   }
   if(f===2){
@@ -294,7 +298,6 @@ function structure(f){
       box(-372+i*3.03,H+.084,26.4+j*2.93,2.92,.16,2.82,0x3c4c61);
       for(const dz of [-.7,0,.7])box(-372+i*3.03,H+.17,26.4+j*2.93+dz,2.91,.02,.028,aluminium);
     }
-    box(escalator,H+.06,45.62,12.18,.12,4.85,0x546878);
   }
   for(const s of stairs)buildSteps(box,s,f);
   group.add(finish());
@@ -696,7 +699,7 @@ function connectingDoor(box,x){
 // Both banks share the same tread phase and speed as the walk controller.
 function movingSteps(shell){
   const count=24,pitch=(high-low)/count;
-  const mesh=new T.InstancedMesh(new T.BoxGeometry(),paint,count*4);
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(),paint,count*2);
   const step=new T.Object3D();
   mesh.frustumCulled=false;
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -706,9 +709,9 @@ function movingSteps(shell){
     if(Math.hypot(pos.x-escalator,pos.z-45.65)>65)return false;
     phase=(phase+dt*beltSpeed)%pitch;
     let n=0;
-    for(const dir of [-1,1])for(let j=0;j<count;j++){
-      const offset=j*pitch+(dir>0?phase:pitch-phase);
-      const x=low+offset,y=base+H*(high-x)/(high-low),z=45.65-dir;
+    for(let j=0;j<count;j++){
+      const offset=(j+1)*pitch-phase;
+      const x=low+offset,y=base+H*(high-x)/(high-low),z=46.65;
       for(const edge of [false,true]){
         step.position.set(x-(edge ? .123:0),y-(edge ? .006:.16),z);
         step.scale.set(edge ? .044:pitch,edge ? .014:.32,1.86);

@@ -975,24 +975,20 @@ test('教学楼和一饭堂常开，商铺区与主餐厅的连接门双向可�
   }
   x=-334.7;z=46.65;y=campus.floorAt(x,z);
   const ground=y;
-  for(const dir of [-1,1]){
-    const start=-339.5-dir*4.8;
-    walk(x,42);walk(start,42);walk(x,45.65-dir);
-    walk(-339.5-dir*3.5,z);
-    for(let j=0;j<380;j++){
-      const speed=dining.conveyor({x,z},y);
-      if(!speed)break;
-      assert.equal(Math.sign(speed),dir);
-      walk(x+speed/60,z);
-    }
-    assert.ok(Math.abs(y-ground-(dir<0?13/3:0))<.001);
-    walk(-339.5+dir*4.8,z);
+  assert.equal(dining.conveyor({x:-339.5,z:44.65},ground),0);
+  walk(-336,z);
+  for(let j=0;j<380;j++){
+    const speed=dining.conveyor({x,z},y);
+    if(!speed)break;
+    assert.ok(speed<0);
+    walk(x+speed/60,z);
   }
-  y=ground+2*13/3;
-  walk(-339.5,44.65);
-  assert.equal(dining.conveyor({x,z},y),0);
-  walk(x,46.65);
-  assert.ok(Math.abs(y-ground-2*13/3)<.001);
+  assert.ok(Math.abs(y-ground-13/3)<.001);
+  walk(-344.3,z);walk(x,42);
+  const third=ground+2*13/3;
+  assert.equal(dining.conveyor({x:-339.5,z:46.65},third),0);
+  assert.ok(dining.blocked(-339.5,43.3,.34,third));
+  assert.equal(dining.floor(-339.5,46.65,third),undefined);
 });
 
 test('教学楼七处楼梯，林侧三扇门下穿连廊，铁丝网其余部分阻挡步行',()=>{
