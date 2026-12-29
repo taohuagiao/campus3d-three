@@ -842,7 +842,7 @@ test('起势机位不随拖动或腾空改变，停止后恢复漫游朝向、�
     }
     w.toggleClip();
     const restored=tick();
-    assert.equal(w.avatar,'dragon');
+    assert.equal(w.avatar,'frog');
     assert.ok(restored.matrixWorld.equals(before));
     assert.ok(restored.projectionMatrix.equals(camera.projectionMatrix));
   }

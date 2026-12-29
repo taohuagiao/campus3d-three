@@ -30,7 +30,7 @@ function cleanName(value) {
 }
 
 function cleanAvatar(value) {
-  return /^[a-z]{2,12}$/.test(String(value || '')) ? value : 'dragon';
+  return /^[a-z]{2,12}$/.test(String(value || '')) ? value : 'frog';
 }
 
 function finite(value, limit = MAX_COORD) {
@@ -266,7 +266,7 @@ function handleUpgrade(request, socket) {
     room: roomName,
     socket,
     buffer: Buffer.alloc(0),
-    state: { x: 0, y: 0, z: 0, ry: 0, mode: 'overview', avatar: 'dragon', anim: 'idle', name: '' },
+    state: { x: 0, y: 0, z: 0, ry: 0, mode: 'overview', avatar: 'frog', anim: 'idle', name: '' },
     lastSeen: Date.now(),
     lastStateAt: 0,
     closed: false,

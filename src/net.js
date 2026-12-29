@@ -186,7 +186,7 @@ export function createNet({ scene, controls, walker, camera }) {
 
   function addPlayer(info) {
     if (!info || info.id === socket?.playerId || players.has(info.id)) return;
-    const avatar = info.avatar || 'dragon';
+    const avatar = info.avatar || 'frog';
     const color = AVATAR_COLORS[avatar] ?? AVATAR_COLORS.dragon;
     const figure = {
       id: info.id,

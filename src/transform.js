@@ -14,7 +14,7 @@ export function createTransform(root,frog) {
     root.add(model.root);
     models.set(id,model);
   }
-  let avatar='dragon',progress=0,elapsed=0,interrupted=false;
+  let avatar='frog',progress=0,elapsed=0,interrupted=false;
   const isDragon=()=>avatar==='dragon'||avatar==='goofy';
   function show(active){
     for(const [id,model] of models)model.root.visible=id===active;
