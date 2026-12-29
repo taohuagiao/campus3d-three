@@ -130,10 +130,7 @@ body.mode-pending #vertical-keys{transform:translateX(calc(100% + 32px))}
 body[data-mode=walk] #walk-actions{display:flex}
 @media(pointer:coarse),(max-width:850px),(max-height:570px){
   body[data-mode=fly] #walk-actions{display:flex;visibility:hidden;transform:translateY(calc(100% + var(--edge) + 24px))}
-  body.mode-pending.returning-walk #walk-actions{
-    visibility:visible;transition:none;
-    transform:translateY(calc((190px + env(safe-area-inset-bottom)) * var(--walk-offset,1)));
-  }
+  body.mode-pending.returning-walk #walk-actions{visibility:visible;transform:none}
   body.mode-pending #walk-actions>*{pointer-events:none}
 }
 body[data-mode=walk] .aerial,body.following #crosshair{display:none}
@@ -251,9 +248,6 @@ header{padding:9px 12px;z-index:2;pointer-events:auto;border-radius:20px}
   #layer-menu{position:fixed;top:calc(var(--top) + 58px);right:var(--edge);left:auto;min-width:140px}
   #walk-actions{inset:0;translate:none;pointer-events:none;background:none;box-shadow:none;border:0;backdrop-filter:none}
   #walk-actions>*{pointer-events:auto}
-  body.mode-pending.returning-walk #walk-actions{transform:none}
-  body.mode-pending.returning-walk #walk-actions .actor-settings{transform:translateY(calc((-130px - env(safe-area-inset-top)) * var(--walk-offset,1)))}
-  body.mode-pending.returning-walk #walk-actions :is(#jump,#laugh){transform:translateY(calc((190px + env(safe-area-inset-bottom)) * var(--walk-offset,1)))}
   .actor-settings{position:absolute;display:flex;align-items:center;justify-content:space-between;top:calc(var(--top) + 56px);right:var(--edge);width:min(390px,calc(100% - 24px));background:#fffffff5;padding:4px;border-radius:15px;box-shadow:var(--shadow)}
   .avatar-picker{font-size:0;gap:0;padding:0}
   #avatar{min-width:68px;font-size:13px;height:42px}

@@ -85,7 +85,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   }
   // Zombie rise: entering walking lifts the character out of the ground with
   // stiff sway, then settles into the normal stance.
-  let rise=1, landing=false;
+  let rise=1;
   const easeOut=t=>1-(1-t)**3;
   // Avatar switch: sink the old model, swap, then let the new one rise.
   let swap=null;
@@ -104,8 +104,6 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
       }
       if(swap.elapsed>=SWAP_DOWN+SWAP_UP) swap=null;
     }
-    if(landing && !controls.transitioning)rise=1;
-    landing=false;
     if(controls.transitioning){
       const t=controls.transition;
       // Appear at the destination while the camera approaches, and stay put
@@ -114,15 +112,12 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
         const state=controls.walkState;
         const ground=controls.groundHeightAt(state.position.x,state.position.z);
         root.visible=enabled;
-        landing=t.fromMode==='fly';
-        if(landing){
-          rise=t.landingProgress??0;
-          root.visible=enabled && rise>0;
-        }else if(t.fromMode!=='walk'){
+        // Start rising only in the second half, once the camera is close.
+        if(t.fromMode!=='walk'){
           const k=THREE.MathUtils.clamp((t.elapsed/t.duration-.6)/.4,0,1);
           rise=k;
         }
-        const rp=landing?rise:easeOut(rise);
+        const rp=easeOut(rise);
         const bury=(1-rp)*1.55;
         const shudder=(1-rp)*Math.sin(time*34)*.035;
         root.position.set(state.position.x,ground-bury,state.position.z);
