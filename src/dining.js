@@ -45,12 +45,12 @@ const groundOnly=[
 ];
 const upstairs=[...tableBounds(tables),[mainEnd,link-2,mainEnd,link+2]];
 const low=escalator-3.6,high=escalator+3.6,beltSpeed=1.2;
-function conveyor({x,z}){
-  if(x<=low||x>=high||z<=43.65||z>=47.65)return 0;
+function conveyor({x,z},feet=base){
+  if(level(feet)===2||x<=low||x>=high||z<=43.65||z>=47.65)return 0;
   return z<45.65?beltSpeed:-beltSpeed;
 }
+const beltRails=[43.65,45.65,47.65].map(z=>[low,z,high,z]);
 const barriers=[
-  ...[43.65,45.65,47.65].map(z=>[low,z,high,z]),
   [-375,N,-335,24.55],[-330.95,30.6,E,40.2],
   [-353,25.1,-353,27.1],[-353,27.1,-347,27.1],[-347,25.1,-347,27.1],
   [-345.5,30.05,-344.6,30.75],
@@ -67,7 +67,7 @@ function edges(plan){
     if(vertical&&x===E)opening=[northDoor,1.9];
     if(vertical&&x===annex)opening=[sideDoor,1.85];
     if(vertical&&(x===mainEnd||x===shopEnd)&&Math.min(z,v)<link)opening=[link,1.6];
-    if(!vertical&&z===48)opening=[escalator-4.8,1];
+    if(!vertical&&z===48)opening=[escalator+4.8,1];
     if(!opening){lines.push([x,z,u,v]);return}
     const [c,r]=opening;
     if(vertical)lines.push([x,Math.min(z,v),x,c-r],[x,c+r,x,Math.max(z,v)]);
@@ -91,11 +91,7 @@ for(const s of stairs){
 }
 function floor(x,z,feet){
   if(!inside(x,z))return;
-  if(conveyor({x,z})){
-    const rise=H*(x-low)/(high-low);
-    const flight=Number.isFinite(feet)?T.MathUtils.clamp(Math.round((feet-base-rise)/H),0,1):0;
-    return base+flight*H+rise;
-  }
+  if(conveyor({x,z},feet))return base+H*(high-x)/(high-low);
   const s=onSteps(x,z);
   if(!s)return base+(inMain(x,z)?level(feet)*H:0);
   const i=Math.min(12,Math.ceil(along(s,z)*12/run));
@@ -107,15 +103,16 @@ function blocked(x,z,r,feet){
   if(x<W-1||x>E+33||z<15||z>76)return false;
   r=Math.min(r,.34);
   const hit=([a,b,c,d])=>x>=a-r&&x<=c+r&&z>=b-r&&z<=d+r;
+  if(level(feet)!==2&&beltRails.some(hit))return true;
   if(barriers.some(hit)||(level(feet)?upstairs:groundOnly).some(hit))return true;
   for(const [a,b,c,d] of walls){
     const dx=c-a,dz=d-b;
     const t=T.MathUtils.clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz),0,1);
     if(Math.hypot(x-a-t*dx,z-b-t*dz)<r+.09)return true;
   }
-  if(level(feet)&&((Math.abs(z-48)<r&&Math.abs(x-escalator+4.8)<1.3)||
+  if(level(feet)&&((Math.abs(z-48)<r&&Math.abs(x-escalator-4.8)<1.3)||
     (Math.abs(x-E)<r&&Math.abs(z-northDoor)<2.1)))return true;
-  return (onSteps(x,z)||conveyor({x,z}))&&Number.isFinite(feet)&&Math.abs(floor(x,z,feet)-feet)>.32;
+  return (onSteps(x,z)||conveyor({x,z},feet))&&Number.isFinite(feet)&&Math.abs(floor(x,z,feet)-feet)>.32;
 }
 function ceiling(x,z,feet){
   return inside(x,z)?floor(x,z,feet)+3.45:Infinity;
@@ -144,7 +141,8 @@ export function createDining(item,group){
   function update(pos,feet){
     if(!pos||!inside(pos.x,pos.z))return '';
     const f=level(feet);
-    if(conveyor(pos))return '一饭堂 · 室外扶梯 · '+(conveyor(pos)>0?'上行':'下行');
+    const motion=conveyor(pos,feet);
+    if(motion)return '一饭堂 · 室外扶梯 · '+(motion<0?'上行':'下行');
     if(!inMain(pos.x,pos.z))return '1号饭堂 · 1 层 · '+(pos.z<33&&pos.x>=shopEnd?'连廊':pos.x<-377?'用餐区':'商铺区');
     return '1号饭堂 · '+(f+1)+' 层 · '+(onSteps(pos.x,pos.z)?'楼梯间':pos.z<30?'取餐区':'用餐区');
   }
@@ -175,7 +173,7 @@ function structure(f){
       const far=s.z+s.dir*6.2;
       shape.holes.push(new T.Path([[s.x-width,s.z],[s.x+width,s.z],[s.x+width,far],[s.x-width,far]].map(([x,z])=>new T.Vector2(x,-z))));
     }
-    if(holes)shape.holes.push(new T.Path([[low,43.65],[high,43.65],[high,47.65],[low,47.65]]
+    if(holes&&f===1)shape.holes.push(new T.Path([[low,43.65],[high,43.65],[high,47.65],[low,47.65]]
       .map(([x,z])=>new T.Vector2(x,-z))));
     const geo=new T.ExtrudeGeometry(shape,{depth:.18,bevelEnabled:false});
     geo.rotateX(-Math.PI/2);
@@ -266,28 +264,27 @@ function structure(f){
     box(x,1.14,45.66,.11,.09,4.67,dark);
     for(const z of [43.4,47.94])box(x,2.07,z,.13,4.17,.13,aluminium);
   }
-  const railStart=f?escalator-6:escalator-3.8;
-  const span=escalator+6-railStart;
+  const railStart=escalator-6,span=f?12:9.8;
   box(railStart+span/2,.56,48,span,1.12,.08,0xffffff,glass);
   box(railStart+span/2,1.13,48,span,.085,.09,dark);
   for(let i=0;i<=6;i++)box(railStart+span*i/6,.57,48,.064,1.14,.064,aluminium);
-  if(f<2){
-    const angle=Math.atan2(H,high-low),len=Math.hypot(H,high-low);
+  if(f===0){
+    const angle=-Math.atan2(H,high-low),len=Math.hypot(H,high-low);
     box(escalator,H/2-.43,45.65,len,.36,4,0x71838a,paint,angle);
     for(const z of [43.65,45.65,47.65]){
       box(escalator,H/2+.45,z,len,1.04,.089,0xffffff,glass,angle);
       for(const [h,c] of [[.96,dark],[-.064,aluminium]])
         box(escalator,H/2+h,z,len,.12,.14,c,paint,angle);
     }
-    box(low,.54,43.65,.13,1.08,.15,0x277f61);
+    box(high,.54,47.65,.13,1.08,.15,0x277f61);
   }
-  for(const dir of [-1,1]){
+  if(f<2)for(const dir of [-1,1]){
     const z=45.65-dir,entry=dir>0?low:high;
-    const allowed=dir>0?f<2:f>0;
-    if(f===0&&dir<0||f===2&&dir>0)box(entry,.54,z,.12,1.08,2,aluminium);
+    const allowed=dir<0?f===0:f===1;
+    if(!allowed)box(entry,.54,z,.12,1.08,2,aluminium);
     if(allowed){
       box(entry-dir*.44,.018,z,.85,.036,1.87,0x829099);
-      box(entry,2.86,z,1.8,.43,.086,0xffffff,sign(dir>0?'↑ 上行':'↓ 下行'),0,-dir*Math.PI/2);
+      box(entry,2.86,z,1.8,.43,.086,0xffffff,sign(dir<0?'↑ 上行':'↓ 下行'),0,-dir*Math.PI/2);
       box(entry,3.59,z,.04,1.05,.04,aluminium);
     }
   }
@@ -492,7 +489,7 @@ function restaurant(ground){
 function street(){
   const {box,finish}=builder();
   // Stone thresholds bridge the grass verge between each door and the campus paving.
-  for(const [x,z,w,d] of [[escalator-4.8,48.6,2.25,1.26],[E+.57,northDoor,1.25,5.15]]){
+  for(const [x,z,w,d] of [[escalator+4.8,48.6,2.25,1.26],[E+.57,northDoor,1.25,5.15]]){
     box(x,.046,z,w,.1,d,0xc9bbab);
     for(let k=-3;k<=3;k++)box(x+w*k/7,.097,z,.015,.002,d,0x93887e);
   }
@@ -699,7 +696,7 @@ function connectingDoor(box,x){
 // Both banks share the same tread phase and speed as the walk controller.
 function movingSteps(shell){
   const count=24,pitch=(high-low)/count;
-  const mesh=new T.InstancedMesh(new T.BoxGeometry(),paint,count*4*2);
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(),paint,count*4);
   const step=new T.Object3D();
   mesh.frustumCulled=false;
   mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
@@ -709,11 +706,11 @@ function movingSteps(shell){
     if(Math.hypot(pos.x-escalator,pos.z-45.65)>65)return false;
     phase=(phase+dt*beltSpeed)%pitch;
     let n=0;
-    for(const dir of [-1,1])for(let f=0;f<2;f++)for(let j=0;j<count;j++){
+    for(const dir of [-1,1])for(let j=0;j<count;j++){
       const offset=j*pitch+(dir>0?phase:pitch-phase);
-      const x=low+offset,y=base+f*H+H*offset/(high-low),z=45.65-dir;
+      const x=low+offset,y=base+H*(high-x)/(high-low),z=45.65-dir;
       for(const edge of [false,true]){
-        step.position.set(x+(edge ? .123:0),y-(edge ? .006:.16),z);
+        step.position.set(x-(edge ? .123:0),y-(edge ? .006:.16),z);
         step.scale.set(edge ? .044:pitch,edge ? .014:.32,1.86);
         step.updateMatrix();
         mesh.setMatrixAt(n++,step.matrix);
