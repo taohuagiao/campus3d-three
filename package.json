@@ -12,6 +12,7 @@
     "model": "node scripts/export-model.mjs"
   },
   "dependencies": {
+    "polygon-clipping": "^0.15.7",
     "three": "^0.174.0"
   },
   "devDependencies": {

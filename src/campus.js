@@ -27,6 +27,7 @@ export const GROUND_STYLES = {
   slope: { color: "#dbac94", offset: 0.291 },
   path: { color: '#ddcdb2', offset: 0.26 },
   apron: { color: '#a7a7a1', offset: 0.20 },
+  sidewalk: { color: '#d0c2aa', offset: .30 },
   road: { color: '#879298', offset: 0.3 },
   sports: { color: '#cd6759', offset: 0.34 },
   track: { color: '#ac5748', offset: 0.38 },
@@ -97,14 +98,14 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
   const style = GROUND_STYLES[props.paving ?? props.groundType];
   if (!style || props.id==='survey-power-steps' || props.id==='survey-rear-stair' || props.id==='survey-court-stairs' || props.id.startsWith('survey-entry-steps')) return;
   const square=props.id==='survey-entry';
-  for (const rings of polygonRings(feature.geometry)) {
+  for (const rings of feature.pavement ?? polygonRings(feature.geometry)) {
     let geometry = makeFlatGeometry(rings,granite && props.groundType==='base');
     if (!geometry) continue;
     const bounds=ringBounds(ringToLocal(rings[0]));
     // The base remains below the sculpted terrain. Subdivide only local
     // surfaces that may span more than one elevation.
     if (!square && props.groundType!=='base' && !props.offCampus &&
-        bounds.maxX>-218 && bounds.minX<260 && bounds.minZ<46 && bounds.maxZ>-340) {
+        bounds.maxX>-218 && bounds.minX<260 && bounds.minZ<65 && bounds.maxZ>-340) {
       geometry = new TessellateModifier(1.45, 18).modify(geometry);
       const pos=geometry.attributes.position;
       for(let i=0;i<pos.count;i++) pos.setY(i,terraceHeight(pos.getX(i),pos.getZ(i)));
@@ -113,7 +114,7 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
     const sidewalk=['survey-entry-walk','survey-lab-walk'].includes(props.id);
     const rear={'survey-rear-yard':'clay','ground-70':'concrete','survey-rear-top':'concrete'}[props.id];
     const trail=props.trailFinish;
-    const map = surface(geometry, trail || rear || (square?'square':sidewalk?'sidewalk':props.groundType), bounds);
+    const map = surface(geometry, props.groundType==='sidewalk'?'pavers':trail || rear || (square?'square':sidewalk?'sidewalk':props.groundType), bounds);
     if(trail==='steppingStone'){
       const r=ringToLocal(rings[0]),n=(r.length-1)/2;
       const line=r.slice(0,n).map(([x,z],i)=>new THREE.Vector2((x+r[2*n-1-i][0])/2,(z+r[2*n-1-i][1])/2));
@@ -144,7 +145,8 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
     }
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = props.name || props.id;
-    mesh.position.y = square?squareTop:style.offset + (index % 11)*0.0008;
+    const flush=roadPaving || props.groundType==='sidewalk';
+    mesh.position.y = square?squareTop:style.offset + (flush?0:(index % 11)*0.0008);
     mesh.receiveShadow = true;
     group.add(mesh);
   }

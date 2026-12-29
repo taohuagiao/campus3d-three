@@ -192,12 +192,13 @@ export function buildTerrainMesh(terrain, baseRing) {
   const hillMinX = -218;
   const hillMaxX = 260;
   const hillMinZ = -310;
-  const hillMaxZ = 46;
+  const hillMaxZ = 65;
   const hillXs = refineAxis(coarseX, hillMinX, hillMaxX);
   const xs = refineAxis(refineAxis(hillXs,390,520),-508,-470);
   const zs = refineAxis(refineAxis(coarseZ, hillMinZ, hillMaxZ),-435,-310);
   // Keep the triangulated embankment inside the narrow retaining wall.
-  for(const v of [735.5,736])zs.push(local(1104,v).z);
+  for(const v of [722,734.5,736])zs.push(local(1104,v).z);
+  for(const u of [1121,1122,1128,1129])xs.push(local(u,736).x);
   // Pin terrain edges to the embankment and the two road shoulders.
   for(const u of [1160.5,1164,1168,1172.6,1174])xs.push(local(u,636).x);
   // Match the grid diagonals to u + v = 1899 at the foot of the bank.

@@ -71,7 +71,7 @@ test('卫星坐标往返、实景锚点与地标模型共用位置',()=>{
   }
   const source=JSON.parse(readFileSync('public/data/campus.geojson'));
   assert.deepEqual(geo,registerCampus(source));
-  assert.equal(geo.features.filter(f=>f.properties.kind==='ground').length,178);
+  assert.equal(geo.features.filter(f=>f.properties.kind==='ground').length,177);
   assert.equal(new Set(geo.features.map(f=>f.properties.id)).size,geo.features.length);
 });
 
@@ -485,7 +485,7 @@ test('广场两侧踏步可逐级通行并接上同一铺面',()=>{
   }
 });
 
-import { courts } from '../src/survey.js';
+import { courts, rearSteps } from '../src/survey.js';
 
 function walkHeight(u,v){
   const {x,z}=local(u,v);
@@ -666,23 +666,25 @@ test('图书馆侧入时步行与跟随相机保持在梯下，正面上楼可�
 });
 
 test('从馆后低庭院沿东北角楼梯上到林荫道，两段之间可以转身',()=>{
-  const heights=[walkHeight(1089,739)];
-  for(let i=0;i<18;i++)heights.push(walkHeight(1090+11*(i+.5)/18,739));
-  for(let u=1101;u<=1105;u++)assert.equal(walkHeight(u,739),heights.at(-1));
-  for(let i=0;i<7;i++)heights.push(walkHeight(1104,736-6*(i+.5)/7));
-  for(let i=1;i<heights.length;i++)assert.ok(Math.abs(heights[i]-heights[i-1]-.16)<.001);
-  for(let v=730;v>=717;v--)assert.ok(Math.abs(walkHeight(1104,v)-heights.at(-1))<.04);
-  assert.ok(Math.abs(heights.at(-1)-heights[0]-4)<.001);
+  const {west,turn,east,wall,head,first,second,bottom,top}=rearSteps;
+  const heights=[walkHeight(west-1,739)];
+  for(let i=0;i<first;i++)heights.push(walkHeight(west+(turn-west)*(i+.5)/first,739));
+  for(let u=turn;u<=east-2;u++)assert.ok(Math.abs(walkHeight(u,739)-heights.at(-1))<.001);
+  for(let i=0;i<second;i++)heights.push(walkHeight(1125,wall-(wall-head)*(i+.5)/second));
+  for(let i=1;i<heights.length;i++)assert.ok(Math.abs(heights[i]-heights[i-1]-(top-bottom)/(first+second))<.001);
+  for(let v=head;v>=717;v--)assert.ok(Math.abs(walkHeight(1125,v)-top)<.04);
+  assert.ok(Math.abs(heights.at(-1)-heights[0]-6.1)<.001);
 });
 
-test('馆后小道沿北立面保持高位，挡墙和扶手不能直接穿过',()=>{
-  for(let u=933;u<=1104;u+=3)
-    assert.ok(Math.abs(walkHeight(u,717)-4.2)<.01);
-  for(const [u,v] of [[1050,736],[1095,742],[1107,733]]){
+test('馆后小道沿北立面保持高位，陡坡、挡墙和扶手不能直接穿过',()=>{
+  for(let u=933;u<=1125;u+=3)
+    assert.ok(Math.abs(walkHeight(u,717)-6.3)<.01);
+  for(const [u,v] of [[1050,736],[1110,742],[1128,733]]){
     const p=local(u,v);
     assert.ok(collides(campus.obstacles,p.x,p.z));
   }
   assert.ok(walkHeight(1070,746)<.3);
+  assert.ok(walkHeight(1070,732)-walkHeight(1070,738)>5.5);
 });
 
 test('宿舍侧弯道无楼梯或平台，护坡连续且上下道路分别可走',()=>{
@@ -880,4 +882,46 @@ test('奶龙边跑跳边叫，奶蛙大笑暂停键盘与摇杆输入但不清�
     assert.equal(calls.at(-1),'laugh');
     w.end();tick();assert.ok(camera.position.distanceTo(initial)>.2);
   }finally{c.orbit.dispose();delete globalThis.document;delete globalThis.window}
+});
+
+test('校内车道每半米检查纵坡与两侧高差，交叉口只铺一次沥青',()=>{
+  const roads=routes.filter(r=>r.groundType==='road' && !r.offCampus);
+  const asphalt=geo.features.filter(f=>f.properties.groundType==='road'||f.properties.paving==='road')
+    .flatMap(f=>(f.pavement??polygonRings(f.geometry)).map(p=>p.map(ringToLocal)));
+  for(const road of roads){
+    const r=road.rings[0], n=(r.length-1)/2;
+    const edge=(i,side)=>new THREE.Vector2(...r[side?2*n-1-i:i]);
+    for(let i=1;i<n;i++){
+      const l=edge(i-1,0),r0=edge(i-1,1),a=edge(i,0),b=edge(i,1);
+      const count=Math.ceil(Math.max(l.distanceTo(a),r0.distanceTo(b))/.5);
+      let last=l.clone().lerp(r0,.5);
+      for(let k=1;k<=count;k++){
+        const left=l.clone().lerp(a,k/count),right=r0.clone().lerp(b,k/count);
+        const p=left.clone().lerp(right,.5), h=v=>terraceHeight(v.x,v.y);
+        assert.ok(Math.abs(h(left)-h(right))<.36,road.name+' 横向高差 '+p.toArray());
+        assert.ok(Math.abs(h(p)-h(last))<.19*last.distanceTo(p)+.001,road.name+' 纵坡 '+p.toArray());
+        if(k!==count)assert.ok(asphalt.filter(poly=>pointInPolygon(p.x,p.y,poly)).length<=1,road.name);
+        last=p;
+      }
+    }
+  }
+});
+
+test('东湖东侧使用统一沥青，沿湖步道保留，东北斜路和重复小道已移除',()=>{
+  const asphalt=campus.group.getObjectByName('东湖东侧校道');
+  assert.equal(asphalt.material,campus.group.getObjectByName('南侧主路').material);
+  const at=(u,v,list)=>{
+    const {x,z}=local(u,v);
+    return list.filter(p=>pointInPolygon(x,z,p.rings)).map(p=>p.id);
+  };
+  assert.deepEqual(at(1130,754,routes),[]);
+  assert.deepEqual(at(1176,807,routes),[]);
+  assert.deepEqual(at(1213,812,routes),[]);
+  assert.deepEqual(at(1190,815,routes),['survey-east-lake-road']);
+  assert.deepEqual(at(1158,917,routes),['ground-71']);
+  const sidewalks=polygons.filter(p=>p.groundType==='sidewalk');
+  for(const [u,v] of [[1182,815],[1198,815],[770.5,1040],[785.5,1040],[1412,550],[1426,550]]){
+    assert.ok(at(u,v,sidewalks).length,[u,v].join(','));
+    assert.deepEqual(at(u,v,routes),[]);
+  }
 });

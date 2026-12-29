@@ -1,10 +1,10 @@
 import * as THREE from 'three';
-import { local } from './survey.js';
+import { local, rearSteps as st } from './survey.js';
 import { terraceHeight } from './terraces.js';
 
-const base=local(1090,742), corner=local(1101,736), exit=local(1107,730);
-const bottom=.2, mid=3.08, top=4.2;
-const first=18, second=7;
+const base=local(st.west,st.south), corner=local(st.turn,st.wall), exit=local(st.east,st.head);
+const {bottom,top,first,second}=st;
+const mid=bottom+(top-bottom)*first/(first+second);
 const run=(corner.x-base.x)/first, step=(corner.z-exit.z)/second;
 const height=(i)=>bottom+i*(mid-bottom)/first;
 const upper=(i)=>mid+i*(top-mid)/second;
@@ -50,23 +50,29 @@ export function buildRear(group,{box,post,crown},obstacles,tree){
   const metal='#a2afb2', limestone='#dbd5c8', granite='#ada89b';
   const block=(x1,z1,x2,z2)=>obstacles.push([[[x1,z1],[x2,z1],[x2,z2],[x1,z2],[x1,z1]]]);
   const stone=stoneMaterial();
-  for(const [left,right] of [[894,1101],[1107,1120]]){
+  for(const [left,right] of [[894,st.turn],[st.east,1130]]){
     for(let u=left;u<right;u+=2){
       const x=local(u,736).x, end=local(Math.min(right,u+2),736).x;
       const width=end-x,cx=(x+end)/2;
-      const y=terraceHeight(cx,local(u,735.5).z)+.13;
+      const y=terraceHeight(cx,local(u,734.5).z)+.13;
       const geo=new THREE.BoxGeometry(width,y+.22,.48);
+      // Batter the stone face back into the bank, keeping its toe at the yard.
+      geo.translate(0,(y+.22)/2,0);
+      geo.applyMatrix4(new THREE.Matrix4().makeShear(0,0,0,-.135,0,0));
       const uv=geo.attributes.uv;
       for(let i=0;i<uv.count;i++)uv.setXY(i,(x+width*uv.getX(i))/5,(y+.22)*uv.getY(i)/2.5);
       const wall=new THREE.Mesh(geo,stone);
       wall.name='图书馆后毛石挡墙';
-      wall.position.set(cx,(y-.22)/2,corner.z-.04);
+      wall.position.set(cx,-.22,corner.z-.04);
       wall.castShadow=wall.receiveShadow=true;
       group.add(wall);
-      box(cx,y,corner.z-.04,width+.01,.16,.56,'#938e81');
+      box(cx,y,corner.z-.04-.135*(y+.22),width+.01,.16,.56,'#938e81');
     }
-    block(local(left,736).x,corner.z-.3,local(right,736).x,corner.z+.2);
+    block(local(left,736).x,corner.z-1.1,local(right,736).x,corner.z+.2);
   }
+  // Close the steep return along the east edge of the courtyard. Leave
+  // the flat path to the south open, but do not allow a shortcut up the bank.
+  rail(exit.x+.10,base.z,bottom,exit.x+.10,local(st.east,779).z,bottom);
   // Lower flight rises east. Turn north on the square landing.
   for(let i=1;i<=first;i++){
     const x=base.x+run*(i-.5),y=height(i);
@@ -96,10 +102,11 @@ export function buildRear(group,{box,post,crown},obstacles,tree){
 
   // Flanking planting strips, concrete kerbs and lights on the upper walk.
   for(const v of [711.7,722.3]){
-    for(let u=924;u<1100;u+=4){
+    for(let u=924;u<1116;u+=4){
       const {x,z}=local(u+2,v);
-      box(x,4.23,z,2.23,.19,.2,'#837e73');
-      if(v>717)crown(x,4.44,z,2.5,.7,1.25,u%8?'#628543':'#78954a');
+      const grade=terraceHeight(x,z);
+      box(x,grade+.32,z,2.23,.19,.2,'#837e73');
+      if(v>717)crown(x,grade+.53,z,2.5,.7,1.25,u%8?'#628543':'#78954a');
     }
   }
   for(let u=930;u<=1092;u+=12){
@@ -109,12 +116,12 @@ export function buildRear(group,{box,post,crown},obstacles,tree){
     }
     if(u%36===30){
       const {x,z}=local(u,711);
-      post(x,5.72,z,.13,3.65,.13,metal);
-      post(x,7.5,z,.32,.68,.32,'#f4f0d4');
-      post(x,7.86,z,.38,.1,.38,'#53616b');
+      post(x,top+1.52,z,.13,3.65,.13,metal);
+      post(x,top+3.3,z,.32,.68,.32,'#f4f0d4');
+      post(x,top+3.66,z,.38,.1,.38,'#53616b');
     }
   }
-  for(const u of [1038,1060,1078,1114]){
+  for(const u of [1038,1060,1078,1092]){
     const {x,z}=local(u,739);
     box(x,.215,z,1.7,.045,1.7,'#786e53');
     tree(x,z,.92);

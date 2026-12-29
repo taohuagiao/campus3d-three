@@ -2,7 +2,7 @@ import { lonLatToPixel, pixelToLonLat } from './survey.js';
 import { localToLonLat, polygonRings } from './geo.js';
 
 const colors = {
-  base:'#c0db98', apron:'#e6e5df', road:'#fffdf8', path:'#fdf4d6', slope:'#fdf4d6', water:'#63b9db',
+  base:'#c0db98', apron:'#e6e5df', road:'#fffdf8', sidewalk:'#e6ddc8', path:'#fdf4d6', slope:'#fdf4d6', water:'#63b9db',
   courtBlue:'#388ed0', courtGreen:'#58aa7a', field:'#78b972', track:'#d97558',
   sports:'#ec927e', plaza:'#efe6cd', building:'#fbfaf5', green:'#93bf76',
 };
@@ -32,9 +32,9 @@ export function campusPlan(geo, campus, select) {
         path.closePath();
       }
     }
-    shapes.push({kind:groundType || kind,path,id});
+    shapes.push({kind:f.properties.paving || groundType || kind,path,id});
   }
-  const order=['base','green','apron','plaza','plazaSteps','plazaStage','path','slope','road','sports',
+  const order=['base','green','apron','plaza','plazaSteps','plazaStage','sidewalk','path','slope','road','sports',
     'track','field','courtGreen','courtBlue','water','stairs','corridor','building'];
   shapes.sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind));
   function draw(mini=false){

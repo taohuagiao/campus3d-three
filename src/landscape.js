@@ -122,6 +122,13 @@ export function surfaces() {
         ctx.fillStyle='#99978f';
         ctx.fillRect(0,0,1,128);
       }],
+      pavers: [128,128,ctx=>{
+        ctx.fillStyle='#d6cdbb';
+        ctx.fillRect(0,0,128,128);
+        ctx.strokeStyle='#b7ab96';
+        ctx.lineWidth=1;
+        for(let i=0;i<4;i++)for(let j=0;j<4;j++)ctx.strokeRect(i*32,j*32,32,32);
+      }],
       sidewalk: [256,256,ctx=>{
         ctx.fillStyle='#ae8171';
         ctx.fillRect(0,0,256,256);
@@ -169,7 +176,8 @@ export function surfaces() {
     const repeat = type==='courtBlue' ? Math.max(1,Math.round((maxX-minX)/19)) : 1;
     for (let i=0; i<uv.count; i++) {
       const x = position.getX(i), z = position.getZ(i);
-      if(type==='trailBrick') uv.setXY(i,x/2.4,z/2.4);
+      if(type==='pavers') uv.setXY(i,x/2,z/2);
+      else if(type==='trailBrick') uv.setXY(i,x/2.4,z/2.4);
       else if(type==='steppingStone') uv.setXY(i,x/2,z/3.3);
       else if(type==='clay'||type==='concrete')uv.setXY(i,x/3.4,z/3.4);
       else if(type==='sidewalk') uv.setXY(i,x/5,(z-minZ)/(maxZ-minZ));
@@ -246,7 +254,7 @@ export function landscape(geo, terrain, group, batch, obstacles) {
       if(id==='survey-power-steps'||id==='survey-court-stairs'||id.startsWith('survey-entry-steps'))continue;
       // Stone facing closes the exposed sides of hillside paths.
       if(t==='slope'||(['path','plaza','apron','sports'].includes(t) &&
-          bounds.maxX>-218 && bounds.minX<260 && bounds.minZ<46 && bounds.maxZ>-340)){
+          bounds.maxX>-218 && bounds.minX<260 && bounds.minZ<65 && bounds.maxZ>-340)){
         const top=f.properties.paving === "road" ? .29 : {slope:.28,path:.25,plaza:.13,apron:.19,sports:.33}[t];
         for(const ring of rings)for(let i=1;i<ring.length;i++)
           line(ring[i-1],ring[i],.16,.9,top-.45,t==='slope'?'#ba9b7e':'#b8ac98');
@@ -331,8 +339,8 @@ export function landscape(geo, terrain, group, batch, obstacles) {
         }
       }
       for (;nextLamp<walked+len;nextLamp+=32) {
-        const px=x+(nextLamp-walked)*ux+(half+.7)*uz;
-        const pz=z+(nextLamp-walked)*uz-(half+.7)*ux;
+        const px=x+(nextLamp-walked)*ux+(half+2.05)*uz;
+        const pz=z+(nextLamp-walked)*uz-(half+2.05)*ux;
         if(vacant(px,pz,.3))lamp(px,pz);
       }
       walked+=len;

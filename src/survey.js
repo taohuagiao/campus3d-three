@@ -1,3 +1,4 @@
+import { preparePaving } from './paving.js';
 import { lonLatToLocal } from './geo.js';
 
 // Web Mercator pixel frame of the existing 1994 × 1523 satellite reference.
@@ -32,6 +33,11 @@ export const courtBend={low:6, high:courts.upper};
 export const powerSteps={
   west:1164, east:1166.5, half:3.6, foot:656, landing:646, turn:644, head:638,
   first:17, second:10, low:courtBend.low, high:10.6
+};
+// Two flights, turning north at the east end of the library courtyard.
+export const rearSteps={
+  west:1103,turn:1122,east:1128,south:742,wall:736,head:722,
+  bottom:.2,top:6.3,first:22,second:16
 };
 export const garden = local(1117,373);
 export const squareTop=5.2;
@@ -277,7 +283,7 @@ export function registerCampus(source) {
   path('dorm-west','宿舍楼间连通步道',6,[1265,517],[1273,525],[1273,582],[1265,593]);
   path('dorm-se','宿舍东南步道',7,[1332,751],[1340,730],[1358,716],[1392,706],[1419,709]);
   path('east-garden','东湖花园步道',5,[1248,877],[1256,852],[1248,841],[1255,828],
-    [1277,821],[1289,829],[1314,820],[1329,803],[1352,798],[1375,804]);
+    [1277,817],[1289,817],[1310,810],[1329,797],[1352,789],[1375,798]);
 
   // First canteen, west courts, residences and the southern laboratory.
   route(15,11,[230,1005],[289,934],[344,877],[364,865],[421,865],[552,865],[592,865]);
@@ -331,14 +337,15 @@ export function registerCampus(source) {
   const teachJunction=[723,645];
   path('teach','四教东侧步道',9,teachJunction,[750,648],[797,648],[808,652],[814,662],[816,688],[819,700],[827,755],[827,805]);
   route(70,10,[511,662],[590,661],[613,666],[656,692],[674,701],[698,707],
-    [787,708],[803,706],[819,700],[866,700],[881,703],[906,715],[919,717],[1110,717],[1129,721],[1151,734]);
+    [787,708],[803,706],[819,700],[866,700],[881,703],[906,715],[919,717],[1104,717],[1125,717],[1150,722]);
   ground(70).properties.groundType='slope';
   ground(70).properties.name='教学区至图书馆后山步道';
-  add('rear-yard','图书馆东北铺砖庭院','apron',[[894,736],[1120,736],[1120,779],
+  const {west,turn,east,south,wall,head}=rearSteps;
+  add('rear-yard','图书馆东北铺砖庭院','apron',[[894,wall],[east,wall],[east,779],
     [1090,779],[1090,752],[894,752]]);
-  add('rear-stair','图书馆东北转角楼梯','plazaSteps',[[1090,736],[1101,736],
-    [1101,730],[1107,730],[1107,742],[1090,742]]);
-  path('rear-top','馆后楼梯上平台',6,[1104,730],[1104,717]);
+  add('rear-stair','图书馆东北转角楼梯','plazaSteps',[[west,wall],[turn,wall],
+    [turn,head],[east,head],[east,south],[west,south]]);
+  path('rear-top','馆后楼梯上平台',east-turn,[(turn+east)/2,head],[(turn+east)/2,717]);
   path('lake-walk','西湖观景步道',15,[697,803],[738,769],[819,700]);
   add('lake-circle','湖畔圆形广场','plaza',oval(738,769,27));
   path('lake-bank','西湖亲水步道',7,[668,789],[679,791],[697,803],[710,819],[729,828],
@@ -373,16 +380,16 @@ export function registerCampus(source) {
   route(69,6,[889,906],[1090,906]);
   for(const x of [941,1043])path('garden'+x,'中轴花园侧道',12,[x,860],[x,977]);
   path('library-west','图书馆西侧步道',7,[827,755],[840,766],[840,779]);
-  path('library-east','图书馆东侧步道',7,[1102,745],[1103,787]);
   path('library','图书馆南入口步道',8,[881,834],[933,825],[965,825],[965,858]);
   path('library-wing','图书馆东翼步道',8,[1018,858],[1018,825],[1054,825],[1096,836]);
-  route(71,7,[1093,955],[1158,917],[1199,891],[1207,878],[1204,854],[1191,826],[1175,807],[1180,763]);
-  route(72,9,[1151,734],[1131,753],[1103,778],[1103,805]);
-  path('east','东湖东北步道',6,[1151,734],[1182,780],[1213,812],[1230,842],[1248,879]);
-  add('east-circle','东湖观景台','plaza',oval(1248,879,13));
+  // Keep the shoreline promenade, with just one asphalt link east of it.
+  route(71,7,[1093,955],[1158,917],[1199,891],[1207,878],[1216,878]);
+  route(72,7,[1100,743],[1100,749],[1103,779],[1103,805]);
+  road('east-lake-road','东湖东侧校道',11,[1168,759],[1178,783],[1190,815],
+    [1205,849],[1215,878],[1221,898]);
+  add('east-circle','东湖观景台','plaza',oval(1256,852,10));
   shape(75,[[1428,332],[1518,327],[1567,377],[1587,467],[1590,520],[1430,520]]);
 
-  path('lake-east','东湖东岸连接道',8,[1207,878],[1223,885],[1248,879]);
   path('east-bank','东湖西岸步道',6,[1091,860],[1091,914],[1092,970]);
   path('west-bank','西湖东岸步道',5,[890,861],[890,914],[890,977]);
   for(const x of [971,1015])path('rear-'+x,'图书馆后门步道',6,[x,740],[x,750]);
@@ -412,5 +419,6 @@ export function registerCampus(source) {
     if(slabs.has(p.id))p.trailFinish='steppingStone';
     if(p.id==='survey-meadow-pad'||p.id==='survey-hill-circle')p.trailFinish='concrete';
   }
+  preparePaving(geo,lonLatToPixel,pixelToLonLat,strip);
   return geo;
 }
