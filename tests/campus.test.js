@@ -653,6 +653,14 @@ test('总览进入漫游时跟随镜头与过渡终点一致',async ()=>{
     assert.ok(lens.position.distanceTo(end.position)<1e-5);
     assert.ok(lens.quaternion.angleTo(end.quaternion)<1e-5);
     assert.equal(lens.fov,end.fov);
+    // A drag can arrive between the last rendered frame and the mode click.
+    c.yaw+=.25;
+    c.setMode("overview");
+    c.update(0);
+    const start=walker.update(0);
+    assert.ok(start.position.distanceTo(lens.position)<1e-5);
+    assert.ok(start.quaternion.angleTo(lens.quaternion)<1e-5);
+    assert.equal(start.fov,lens.fov);
   }finally{delete globalThis.document;delete globalThis.window}
 });
 

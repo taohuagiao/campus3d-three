@@ -284,6 +284,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     follow.lookAt(target);
     if(blend<1)follow.quaternion.slerp(camera.quaternion,1-blend);
     follow.updateMatrixWorld();
+    controls.lastWalkLens=follow;
     return follow;
   }
   let selection=0;

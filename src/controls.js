@@ -508,7 +508,7 @@ export class TourControls {
       }
     }
     const leavingWalk = previous === 'walk' && mode !== 'walk' && this.walkThirdPerson && !this.transition;
-    this._startTransition(mode, this._poseFor(mode), leavingWalk ? this._thirdPersonPose() : null);
+    this._startTransition(mode, this._poseFor(mode), leavingWalk ? (this.lastWalkLens ?? this._thirdPersonPose()) : null);
     this.onModeChange(mode);
   }
 
