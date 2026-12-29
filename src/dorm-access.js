@@ -34,11 +34,11 @@ export function dormRows(id){
 }
 
 const green=0x176747;
-export function wire(box,x,z,length,vertical=false){
+export function wire(box,x,z,length,vertical=false,height=2){
   const part=(u,y,w,h)=>box(x+(vertical?0:u),y,z+(vertical?u:0),vertical?.03:w,h,vertical?w:.03,green);
   const n=Math.ceil(length/.16);
-  for(let i=0;i<=n;i++)part(length*(i/n-.5),1,i%12?.015:.065,2);
-  for(let i=1;i<=12;i++)part(0,i/6,length,.015);
+  for(let i=0;i<=n;i++)part(length*(i/n-.5),height/2,i%12?.015:.065,height);
+  for(let i=1;i<=height*6;i++)part(0,i/6,length,.015);
 }
 
 export function dormGate(p,box,parent){

@@ -64,9 +64,15 @@ function furnish(box,blocks,r,H,kind,variant){
     }
     part(0,(h+2.35)/2,d,1.7,h-2.35,.12,wall);
     part(0,2.65,(d+edge)/2,w-.22,.045,.045,steel);
-    part(0,.34,edge,w,.68,.13,0xc88469,true);
-    part(0,1.13,edge,w,.07,.08,steel);
-    for(let u=.1;u<w;u+=.36)part(u-w/2,.89,edge,.035,.47,.035,steel);
+    part(0,.014,edge,w,.5,.22,0xb97563,true);
+    for(const y of [.36,.97,1.15])part(0,y,edge,w,.055,.08,0xc4cbce);
+    for(let u=.12;u<w;u+=.265)part(u-w/2,.69,edge,.038,.93,.043,0xbcc5ca);
+    for(const s of [-1,1])part(s*(w/2-.1),h/2,edge,.2,h,.24,0xe7eaeb);
+    if(variant%3!==1){
+      const offset=w*.28;
+      part(offset,2.24,(d+edge)/2,.49,.8,.055,[0x45627a,0xf4ecdd,0x965f57][variant%3]);
+      part(offset,2.45,(d+edge)/2,.76,.2,.057,0xe5e8eb);
+    }
   }else if(!classroom)part(0,h/2,d,w-.08,h,.09,wall,true);
   part(0,(h+2.32)/2,0,1.72,h-2.32,.1,wall);
   part(0,2.54,-.07,1.42,.32,.05,white,false,sign(kind));
@@ -412,7 +418,7 @@ export function createStoreys(item,hall){
             const mid=(start+stop)/2;
             wire(box,mid,v,stop-start);
             for(let l=1;l<levels;l++){
-              box(mid,l*H+.35,v,stop-start,.7,.14,0xc88469);
+              box(mid,l*H+.014,v,stop-start,.5,.22,0xb97563);
               box(mid,l*H+1.13,v,stop-start,.075,.09,steel);
             }
           }
@@ -421,7 +427,7 @@ export function createStoreys(item,hall){
         for(const r of rooms){
           if(r.x<u-w||r.x>u+w)continue;
           for(const s of [-1,1])box(r.x+s*(r.w/2-.09),H/2,v,.2,H,.38,wall);
-          wire(box,r.x,v,r.w-.36);
+          wire(box,r.x,v,r.w-.36,false,H-.18);
         }
         continue;
       }

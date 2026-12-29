@@ -293,7 +293,7 @@ function dormitory(walls,kit,props,group,h,mainPart){
     const trim=wall.on(kit.layer('山墙与管线'));
     const gallery=wall.inner || (num<=10 && Math.abs(wall.nz)>.9 && wall.nz*(num%2?1:-1)>.99);
     if(num<=4&&Math.abs(wall.nz)>.9)continue;
-    if(num===5&&len>10&&!gallery){
+    if(len>=11&&!gallery&&Math.abs(wall.nz)>.9){
       const n=Math.ceil(len/4.2);
       for(let i=0;i<n;i++){
         const width=len/n,u=(i+.5)*width-len/2;
@@ -318,7 +318,7 @@ function dormitory(walls,kit,props,group,h,mainPart){
     }
     const bays=Math.max(2,Math.round((len-1)/4.2)), width=(len-1)/bays;
     const depth=gallery?1.61:1.88;
-    const accent=num>=11?'#c27b62':'#c88469';
+    const accent='#b97563';
     const core=bays>10?Math.floor(bays*.52):-1;
     const outer=gallery?ivory:accent;
     bal(0,h-0.11,depth/2,len,.31,depth+.42,cool);
@@ -326,7 +326,7 @@ function dormitory(walls,kit,props,group,h,mainPart){
     for(let j=0;j<bays;j++){
       const u=(j-(bays-1)/2)*width;
       const seed=j*7+num;
-      if(num===5&&wall.nz<-.9){
+      if(!gallery){
         win(u,rise*.48,.13,width-.22,rise*.86,.18,"#185448");
         for(let k=0;k<13;k++)rail(u,.33+k*.21,.25,width-.22,.032,.042,"#4a876e");
       }else windowBay(win,u,rise*.48,width-.31,rise*.89,j+num,4);
@@ -382,7 +382,7 @@ function dormitory(walls,kit,props,group,h,mainPart){
     for(let f=1;f<=5;f++){
       const y=f*rise;
       bal(0,y,depth*.5,len,.22,depth+.17,ivory);
-      bal(0,y+.014,depth,len,.46,.28,f===1||f===5?cool:outer);
+      bal(0,y+.014,depth,len,.5,.28,f===1?cool:outer);
       if(gallery){
         bal(0,y+.48,depth,len,.81,.18,ivory);
         rail(0,y+1.09,depth,len,.061,.078,steel);
@@ -391,7 +391,7 @@ function dormitory(walls,kit,props,group,h,mainPart){
         rail(0,y+.97,depth,len,.04,.045,cool);
         rail(0,y+.36,depth,len,.05,.05,cool);
         const count=Math.ceil(len/.265);
-        for(let i=0;i<count;i++)rail(-len/2+(i+.5)*len/count,y+.69,depth,.038,.93,.043,cool);
+        for(let i=0;i<count;i++)rail(-len/2+(i+.5)*len/count,y+.69,depth,.038,.93,.043,'#bcc5ca');
       }
     }
     if(core>0)bal((core-(bays-1)/2)*width,h*.58,depth+.17,width*.42,h*.84,.21,ivory);
