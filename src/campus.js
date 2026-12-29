@@ -174,6 +174,16 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
   const outerRings = [];
   let box = new THREE.Box3();
 
+  // Assign the detached link to the south wing so it has a continuous floor.
+  if(props.id==='building-13'||props.id==='building-14'){
+    feature=structuredClone(feature);
+    if(props.id==='building-13')feature.geometry.coordinates.shift();
+    else {
+      const ring=feature.geometry.coordinates[0];
+      const north=ring[8][1]+(ring[8][1]-ring[7][1]);
+      ring[8][1]=ring[9][1]=north;
+    }
+  }
   const parts=polygonRings(feature.geometry).map(part=>part.map(ringToLocal));
   const baseBounds=ringBounds(parts[0][0]);
   const baseY=terraceHeight(baseBounds.cx,baseBounds.cz);

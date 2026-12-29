@@ -1,3 +1,4 @@
+import {dormGate,dormLinks} from './dorm-access.js';
 import * as T from 'three';
 import {canteenDoor,local} from './survey.js';
 import {pointInPolygon,ringBounds} from './geo.js';
@@ -39,7 +40,8 @@ export function entryPlan(props,parts,base){
     x:a,z:b,nx:i,nz:j,yaw:Math.atan2(i,j),deck:deck-4.25,base,
     across:(u,v)=>j*(u-a)-i*(v-b),outward:(u,v)=>i*(u-a)+j*(v-b),at:(u,v)=>[a+j*u+i*v,b-i*u+j*v]
   })):[];
-  return {doors,id,court,main,x,z,nx,nz,yaw,at,across,outward,deck,base,height,w,d,solids:[]};
+  const links=dormLinks(id);
+  return {links,doors,id,court,main,x,z,nx,nz,yaw,at,across,outward,deck,base,height,w,d,solids:[]};
 }
 
 // Subdivide just the wall quad that contains the doorway. Interpolate the
@@ -55,6 +57,7 @@ export function openHall(geo,solid,p,offset){
   if(across(...ring[i])>0)cut.reverse();
   ring.splice(i+1,0,...cut.map(c=>at(...c)));
   cutQuad(geo,p,offset);
+  for(const link of p.links)cutQuad(geo,{...link,base:p.base,deck:p.base+offset,through:true},offset);
   for(const door of p.doors)cutQuad(geo,door,offset);
   if(p.court)cutQuad(geo,{...p,outward:(x,z)=>outward(x,z)+d},offset);
 }
@@ -67,7 +70,7 @@ function cutQuad(geo,p,offset){
     const u=k=>across(position.getX(k),position.getZ(k));
     if(Math.abs(outward(position.getX(j),position.getZ(j)))>.01||
        Math.abs(outward(position.getX(j+1),position.getZ(j+1)))>.01||u(j)*u(j+1)>=0)continue;
-    const bottom=p.deck-p.base-offset,top=bottom+2.92;
+    const bottom=p.deck-p.base-offset,top=p.through?position.getY(j+2):bottom+2.92;
     const h=position.getY(j+2),lo=Math.min(u(j),u(j+1)),hi=Math.max(u(j),u(j+1));
     const rects=[[lo,-gap,0,h],[gap,hi,0,h],[-gap,gap,0,bottom],[-gap,gap,top,h]];
     for(const [key,attr] of Object.entries(geo.attributes)){
@@ -93,13 +96,14 @@ function cutQuad(geo,p,offset){
 // Cut plinths, existing door leaves and trim in the same local coordinates.
 export function trimEntry(batch,p,base){
   if(!p)return batch;
+  for(const link of p.links??[])batch=trimEntry(batch,{...link,deck:base,through:true},base);
   for(const door of p.doors??[])batch=trimEntry(batch,door,base);
   return {...batch,box(x,y,z,w,h,d,c,yaw=0,...rest){
     const u=p.across(x,z),v=p.outward(x,z);
     const along=Math.abs(Math.cos(yaw-p.yaw))>.5;
     const span=(along?w:d)/2,thick=(along?d:w)/2;
     const bottom=p.deck-base;
-    if((Math.abs(v)>thick+2.15&&(!p.court||Math.abs(v+p.d)>thick+.15))||Math.abs(u)>span+1.68||y-h/2>=bottom+2.91||y+h/2<=bottom+.01)
+    if((Math.abs(v)>thick+2.15&&(!p.court||Math.abs(v+p.d)>thick+.15))||Math.abs(u)>span+1.68||y-h/2>=bottom+(p.through?23:2.91)||y+h/2<=bottom+.01)
       return batch.box(x,y,z,w,h,d,c,yaw,...rest);
     const draw=(a,b,cy,dy)=>{
       if(b-a<.002||dy<.002)return;
@@ -108,7 +112,7 @@ export function trimEntry(batch,p,base){
     };
     draw(u-span,-1.68,y,h);
     draw(1.68,u+span,y,h);
-    const top=bottom+2.92;
+    const top=bottom+(p.through?23:2.92);
     if(y+h/2>top)draw(Math.max(u-span,-1.68),Math.min(u+span,1.68),(y+h/2+top)/2,y+h/2-top);
   }};
 }
@@ -134,11 +138,11 @@ export function buildHall(p,props,parent){
   }else if(props.category==='lab'){
     for(const s of [-1,1])block(s*(w+1.5)/2,H/2,-d,w-1.5,H,.14,white);
     box(0,(H+2.7)/2,-d,3,H-2.7,.14,white);
-  }else block(0,H/2,-d,w*2,H,.14,white);
+  }else if(!p.links.length)block(0,H/2,-d,w*2,H,.14,white);
   for(const s of [-1,1]){
-    const gap=gym?0:props.category==='dorm'?2:2.65;
+    const gap=p.links.length?d:gym?0:props.category==='dorm'?2:2.65;
     const end=p.court?d-3:d;
-    block(s*w,H/2,-(end+gap)/2,.13,H,end-gap,white);
+    if(end>gap)block(s*w,H/2,-(end+gap)/2,.13,H,end-gap,white);
     if(gap)box(s*w,(H+2.45)/2,-gap/2,.13,H-2.45,gap,white);
     box(s*(w+1.68)/2,H/2,-.37,w-1.68,H,.15,white);
     box(s*1.68,1.5,-.15,.12,3,.67,steel);
@@ -146,7 +150,7 @@ export function buildHall(p,props,parent){
     box(s*1.75,1.44,1.31,.08,2.78,.08,steel);
     box(s*1.71,1.13,1.13,.075,.64,.046,wood);
     box(s*1.75,1.45,.66,.04,2.69,1.32,0xffffff,doorGlass);
-    box(s*(w-.09),.1,-(end+gap)/2,.08,.2,end-gap,steel);
+    if(end>gap)box(s*(w-.09),.1,-(end+gap)/2,.08,.2,end-gap,steel);
   }
   box(0,(H+2.9)/2,-.36,3.38,H-2.9,.15,white);
   box(0,2.94,.03,3.55,.14,.98,steel);
@@ -174,7 +178,10 @@ export function buildHall(p,props,parent){
     }
     if(!p.court)text(0,H-.66,-d+.12,3.3,.56,props.name);
   }
-  if(props.category==='dorm')dormRoom(data,id===24);
+  if(props.category==='dorm'){
+    dormGate(p,box,parent);
+    if(!p.links.length)dormRoom(data,id===24);
+  }
   else if(gym)sportsHall(data);
   else if(props.category==='lab'){ /* Unfurnished entrance bay. */ }
   else if(id===31){
@@ -273,6 +280,7 @@ export function hallAccess(p,props){
     ceiling:(x,z)=>inside(x,z)?deck+height:Infinity,
     blocked(x,z,r){
       const u=across(x,z),v=outward(x,z);
+      if(p.gate?.blocked(u,v,r))return true;
       if(Math.abs(u)>w+1||v>1.6||v< -d-1&&!p.court)return false;
       if(p.court&&v< -d){
         if(z<p.court.minZ||Math.abs(u)>10.5)return false;
