@@ -103,8 +103,6 @@ async function setupScene(geojson, terrain, frog) {
   const campus = buildCampus(geojson, terrain);
   scene.add(campus.group);
   const touch=matchMedia('(pointer: coarse)').matches;
-  const indoorLight=new THREE.AmbientLight(0xfffdf5,1.62);
-  scene.add(indoorLight);
 
   const controls = new TourControls(camera, renderer.domElement, {
     terrain,
@@ -164,8 +162,6 @@ async function setupScene(geojson, terrain, frog) {
       const label=area.update(walking ? camera.position : null,camera.position.y-1.7-controls.jumpOffset);
       if(label)locationText=label;
     }
-    indoorLight.visible=!!locationText;
-    sun.intensity=locationText ? .78 : 2.15;
     $('#labels').style.visibility=locationText?'hidden':'';
     $('#hud').classList.toggle('indoors',!!locationText);
     if(walking){
