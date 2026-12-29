@@ -99,6 +99,10 @@ p{color:#596c80;font-size:13px}
 #hud{left:50%;transform:translateX(-50%);bottom:var(--edge);font-size:13px;white-space:nowrap;padding:10px 18px;pointer-events:none}
 #crosshair{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);height:7px;width:7px;border-radius:50%;background:white;box-shadow:0 0 3px #283d4f;pointer-events:none}
 body[data-mode=overview] :is(#hud,#crosshair),body:not([data-mode=overview]) :is(.dock,.zoom){display:none}
+/* Crossfade the mode-specific UI instead of popping it at handoff. */
+#hud,#walk-actions,#crosshair,.dock,.zoom,#joystick,#vertical-keys,.aerial,#map,#net-pill,#voice-button{transition:opacity .22s ease,visibility .22s ease}
+body.mode-pending #hud,body.mode-pending #walk-actions,body.mode-pending #crosshair,body.mode-pending .dock,body.mode-pending .zoom,body.mode-pending #joystick,body.mode-pending #vertical-keys,body.mode-pending .aerial,body.mode-pending #map,body.mode-pending #net-pill,body.mode-pending #voice-button{opacity:0}
+body.mode-pending :is(#hud,#walk-actions,#crosshair,.dock,.zoom,#joystick,#vertical-keys,.aerial,#map,#net-pill,#voice-button){pointer-events:none}
 #joystick{position:absolute;bottom:32px;left:24px;width:114px;height:114px;border:2px solid #fff8;background:#17365244;border-radius:50%;touch-action:none}
 .joystick-knob{position:absolute;left:50%;top:50%;width:42px;height:42px;border-radius:50%;background:#fffd;transform:translate(-50%,-50%)}
 #vertical-keys{position:absolute;bottom:32px;right:24px;display:grid;gap:10px;touch-action:none}

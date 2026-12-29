@@ -110,6 +110,7 @@ async function setupScene(geojson, terrain, frog) {
     floorAt: campus.floorAt,
     baseRingLocal,
     onModeChange: handleModeChange,
+    onTransitionEnd: (mode) => applyModeUI(mode),
   });
 
   const walker = createWalker(controls, frog);
@@ -156,7 +157,7 @@ async function setupScene(geojson, terrain, frog) {
     net.update(dt);
     voice.update();
     if(net.count) redraw = true;
-    if(lastMode!==controls.mode) {
+    if(lastMode!==controls.mode && !controls.transitioning) {
       const overviewFov=camera.userData.overviewFov;
       camera.fov=controls.mode==='overview'?overviewFov:Math.max(62,overviewFov);
       camera.updateProjectionMatrix();
@@ -164,7 +165,7 @@ async function setupScene(geojson, terrain, frog) {
     camera.updateMatrixWorld();
     const previousLens=lens;
     lens=updateWalker(dt);
-    if (lens===previousLens && !walker.root.visible && lastView.equals(camera.matrixWorld) && lastProjection.equals(camera.projectionMatrix)
+    if (!controls.transitioning && lens===previousLens && !walker.root.visible && lastView.equals(camera.matrixWorld) && lastProjection.equals(camera.projectionMatrix)
       && lastMode === controls.mode && lastItem === selectedItem && lastLabels === labelsVisible
       && !renderer.shadowMap.needsUpdate && !redraw) return;
     redraw=false;
@@ -184,8 +185,10 @@ let labelEntries = [];
 let labelsVisible = true;
 let selectedItem = null;
 
-function handleModeChange(mode) {
+let uiMode = 'overview';
+function applyModeUI(mode) {
   document.body.dataset.mode = mode;
+
   document.querySelectorAll('.mode-switch button').forEach(button=>{
     button.classList.toggle('active',button.dataset.mode===mode);
     button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
@@ -194,6 +197,12 @@ function handleModeChange(mode) {
   $('#hud').textContent=touch ? '左侧摇杆移动 · 拖动转向' : MODE_HINTS[mode];
   $('#joystick').hidden=!(mode!=='overview' && touch);
   $('#vertical-keys').hidden=!(mode==='fly' && touch);
+  requestAnimationFrame(()=>document.body.classList.remove('mode-pending'));
+}
+
+function handleModeChange(mode) {
+  uiMode = mode;
+  document.body.classList.add('mode-pending');
 }
 
 function setupInterface(renderer, scene, camera, controls, campus, geojson, activeLens) {
@@ -469,7 +478,8 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
     else if(!key)reset();
   }
   window.addEventListener('hashchange',focusFromHash);
-  handleModeChange(controls.mode);
+  uiMode = controls.mode;
+  applyModeUI(controls.mode);
   if(location.hash)focusFromHash();
   return updatePlan;
 }

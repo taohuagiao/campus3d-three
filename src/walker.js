@@ -81,13 +81,24 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   }
   function update(dt) {
     const p=camera.position;
-    if(controls.transitioning && walking() && controls.walkState){
-      const state=controls.walkState;
-      const ground=controls.groundHeightAt(state.position.x,state.position.z);
-      root.visible=enabled;
-      root.position.set(state.position.x,ground,state.position.z);
-      root.rotation.y=state.yaw+Math.PI;
-      heading=state.yaw+Math.PI;
+    if(controls.transitioning){
+      const t=controls.transition;
+      // Appear at the destination while the camera approaches, and stay put
+      // until the camera has pulled away when leaving walk mode.
+      if(t.mode==='walk' && controls.walkState){
+        const state=controls.walkState;
+        const ground=controls.groundHeightAt(state.position.x,state.position.z);
+        root.visible=enabled;
+        root.position.set(state.position.x,ground,state.position.z);
+        root.rotation.y=state.yaw+Math.PI;
+        heading=state.yaw+Math.PI;
+        return camera;
+      }
+      if(t.fromMode==='walk' && root.visible){
+        const ground=controls.groundHeightAt(root.position.x,root.position.z);
+        root.position.y=ground+controls.jumpOffset;
+        return camera;
+      }
       return camera;
     }
     if(!walking()){

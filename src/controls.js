@@ -24,7 +24,7 @@ function easeInOutCubic(t) {
 }
 
 export class TourControls {
-  constructor(camera, domElement, { terrain, floorAt, obstacles, interactiveMeshes = [], baseRingLocal, onModeChange }) {
+  constructor(camera, domElement, { terrain, floorAt, obstacles, interactiveMeshes = [], baseRingLocal, onModeChange, onTransitionEnd }) {
     this.camera = camera;
     this.domElement = domElement;
     this.terrain = terrain;
@@ -34,6 +34,7 @@ export class TourControls {
     this.baseRingLocal = baseRingLocal;
     this.zoom = null;
     this.onModeChange = onModeChange || (() => {});
+    this.onTransitionEnd = onTransitionEnd || (() => {});
     this.mode = 'overview';
     this.keys = new Set();
     this.joystick = { x: 0, y: 0 };
@@ -324,7 +325,7 @@ export class TourControls {
     const duration = clamp(.45 + distance / 900 + angular * .28, .45, 1.35);
     if (mode === 'overview') pose.quaternion = new THREE.Quaternion().setFromRotationMatrix(
       new THREE.Matrix4().lookAt(pose.position, pose.target, this.camera.up));
-    this.transition = { from, to: pose, mode, elapsed: 0, duration };
+    this.transition = { from, to: pose, mode, fromMode: this._previousMode ?? this.mode, elapsed: 0, duration };
     this.orbit.enabled = false;
     this.flight = null;
     this.zoom = null;
@@ -350,19 +351,25 @@ export class TourControls {
     }
     this.camera.fov = t.to.fov;
     this.camera.updateProjectionMatrix();
+    this.onTransitionEnd(t.mode);
   }
 
   setMode(mode, { item = null } = {}) {
     if (mode === this.mode && !this.transition) return;
     if (mode === this.mode && this.transition && this.transition.mode === mode) return;
     const previous = this.mode;
-    if (previous === 'overview') {
-      this.overviewState.position.copy(this.camera.position);
-      this.overviewState.target.copy(this.orbit.target);
-    } else if (previous === 'walk') {
-      this.walkState = { position: this.camera.position.clone(), yaw: this.yaw, pitch: this.pitch };
-    } else {
-      this.flyState = { position: this.camera.position.clone(), yaw: this.yaw, pitch: this.pitch };
+    // While a transition is in flight the camera is between poses, so do not
+    // overwrite a mode's saved pose with a mid-air position.
+    this._previousMode = previous;
+    if (!this.transition) {
+      if (previous === 'overview') {
+        this.overviewState.position.copy(this.camera.position);
+        this.overviewState.target.copy(this.orbit.target);
+      } else if (previous === 'walk') {
+        this.walkState = { position: this.camera.position.clone(), yaw: this.yaw, pitch: this.pitch };
+      } else {
+        this.flyState = { position: this.camera.position.clone(), yaw: this.yaw, pitch: this.pitch };
+      }
     }
     this.mode = mode;
     this.keys.clear();
@@ -443,7 +450,7 @@ export class TourControls {
     pose.quaternion = new THREE.Quaternion().setFromRotationMatrix(
       new THREE.Matrix4().lookAt(pose.position, pose.target, this.camera.up));
     const from = { position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), fov: this.camera.fov };
-    this.transition = { from, to: pose, mode: 'overview', elapsed: 0, duration };
+    this.transition = { from, to: pose, mode: 'overview', fromMode: this._previousMode ?? this.mode, elapsed: 0, duration };
     this.orbit.enabled = false;
     this.flight = null;
     this.zoom = null;
