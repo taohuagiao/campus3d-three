@@ -26,7 +26,7 @@ export function entryPlan(props,parts,base){
   const at=(u,v)=>[x+nz*u+nx*v,z-nx*u+nz*v];
   const across=(a,b)=>nz*(a-x)-nx*(b-z);
   const outward=(a,b)=>nx*(a-x)+nz*(b-z);
-  const deck=id===27?terraceHeight(x,z)+4.4:id===14?terraceHeight(x-2,z)+.3:base+.3;
+  const deck=id===27?terraceHeight(x,z)+4.4:id===14?base+.3+(props.height-.56)/props.levels:base+.3;
   const height=id===28?9:props.category==='dorm'?3.25:3.9;
   const half=id===28?23:props.category==='lab'?(id===5?10:6):id===27?7:6;
   const depth=id===28?47:id===27?21:props.category==='lab'?9:9.5;
@@ -295,7 +295,9 @@ export function hallAccess(p,props){
   const inCourt=(x,z)=>p.court&&Math.abs(across(x,z))<=10&&outward(x,z)<-d&&z>=p.court.minZ+.8;
   const inside=(x,z)=>Math.abs(across(x,z))<=w&&outward(x,z)<=0&&outward(x,z)>=-d;
   const hall={
-    floor:(x,z)=>inside(x,z)||inCourt(x,z)||(p.id===6&&Math.abs(across(x,z))<1.62&&outward(x,z)>=0&&outward(x,z)<.2)||(p.id===14&&Math.abs(across(x,z))<3.3&&outward(x,z)>=0&&outward(x,z)<3.9)?deck:undefined,
+    floor:(x,z)=>p.id===14&&Math.abs(across(x,z))<3.3&&outward(x,z)>0&&outward(x,z)<3.9
+      ?terraceHeight(p.x-2,p.z)+.3
+      :inside(x,z)||inCourt(x,z)||(p.id===6&&Math.abs(across(x,z))<1.62&&outward(x,z)>=0&&outward(x,z)<.2)?deck:undefined,
     ceiling:(x,z)=>inside(x,z)?deck+height:Infinity,
     blocked(x,z,r){
       const u=across(x,z),v=outward(x,z);

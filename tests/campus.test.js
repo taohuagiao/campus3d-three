@@ -1332,3 +1332,26 @@ test('宿舍山墙从室内可见，跨层时寝室不移动',()=>{
   }
   for(const area of campus.interiors)area.update(null,0);
 });
+
+test('宿舍入口至楼梯、住宅层楼梯至各寝室均连续可达',()=>{
+  const failed=[];
+  for(const item of campus.items.filter(i=>i.category==='dorm'&&i.layout)){
+    const p=item.layout;
+    const area=campus.interiors.find(a=>a.dormId===p.id);
+    const {ground,H,stair,rooms}=area;
+    for(const l of [p.id===14?1:0,2]){
+      const y=ground+l*H,queue=[[Math.round((stair.x-1)*2),Math.round((stair.z-1)*2)]],seen=new Set();
+      const goals=l===2?rooms.map(r=>[r.x,r.z+(r.dir??1)*2]):[item.interior.position];
+      for(let i=0;i<queue.length&&goals.length;i++){
+        const [x,z]=queue[i],key=x*10000+z;
+        if(seen.has(key))continue;
+        seen.add(key);
+        if(area.floor(x/2,z/2,y)!==y||area.blocked(x/2,z/2,.44,y))continue;
+        for(let j=goals.length-1;j>=0;j--)if(Math.hypot(x/2-goals[j][0],z/2-goals[j][1])<.45)goals.splice(j,1);
+        queue.push([x+1,z],[x-1,z],[x,z+1],[x,z-1]);
+      }
+      if(goals.length)failed.push([p.id,l,goals.length]);
+    }
+  }
+  assert.equal(failed.length,0,JSON.stringify(failed));
+});

@@ -1,4 +1,4 @@
-import {dormRows,wire} from './dorm-access.js';
+import {dormRows,standardWing,wire} from './dorm-access.js';
 import {secondDining} from './second-dining.js';
 import * as T from 'three';
 import clip from 'polygon-clipping';
@@ -116,6 +116,13 @@ function furnish(box,blocks,r,H,kind,variant){
       }
       part(u,1.05,d-.48,1.05,2.1,.68,0xb5c5cb,true);
       part(u,1,d-.84,.05,.38,.05,steel);
+      if(loft&&d>=8){
+        part(u,.84,5.84,1.1,.16,.69,white,true);
+        part(u,.93,5.84,.74,.035,.42,0x94b5bf);
+        part(u,1.08,6.1,.06,.32,.06,steel);
+        part(u,1.24,5.99,.06,.05,.26,steel);
+        part(u,.45,5.84,1,.8,.59,0x96aaa9);
+      }
     }else if(kind==='卫生间'){
       part(u,.8,1.25,1,.18,.72,white,true);
       part(u,1.54,1.55,.85,.98,.06,0x99bdc4);
@@ -242,16 +249,18 @@ export function createStoreys(item,hall){
   const outline=food||p.indirect?[main]:clip.difference(main,...reserve);
   const lab=item.category==='lab'?labPlan(p,bounds):null;
   const cluster=p.links?.length?dormRows(id):null;
-  const rooms=cluster?.rooms??dining?.rooms??(lab?lab.rooms.filter(r=>r.side!=='entry'):bays(outline,dorm?5.05:6.85));
+  const housing=cluster??(residence?standardWing(id):null);
+  const rooms=housing?.rooms??dining?.rooms??(lab?lab.rooms.filter(r=>r.side!=='entry'):bays(outline,dorm?5.05:6.85));
   if(id===31){
     for(const offset of [-6,0,6])rooms.push({x:x+offset,z:bounds.minZ+1.7,w:5.7,d:5.4});
   }
   rooms.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));
-  const stair=cluster?cluster.stair:food?dining.flights[0]:lab?lab.stairs[0]:levels>1?rooms.shift():null;
+  if(residence)rooms.sort((a,b)=>a.z-b.z||a.x-b.x);
+  const stair=housing?housing.stair:food?dining.flights[0]:lab?lab.stairs[0]:levels>1?rooms.shift():null;
   const flights=dining?.flights??lab?.stairs??(stair?[stair]:[]);
   const run=3.75,end=5.5,N=13;
   const slots=flights.map(s=>rect(s.x-2,s.z,s.x+2,s.z+end));
-  const kind=i=>dorm?(id===24?'上床下桌':'八人间'):lib?(i%2?'书库':'阅览室'):
+  const kind=i=>residence?'上床下桌':dorm?'八人间':lib?(i%2?'书库':'阅览室'):
     gym?'器材室':id===31?'设备间':id===27?'用餐区':id===29?(i%3?'办公室':'会议室'):'实训室';
   const root=new T.Group();
   root.name='楼层与房间';
@@ -275,7 +284,7 @@ export function createStoreys(item,hall){
   const repeated=kit.finish();
   const atrium=lib||gym;
   const upperBlocks=[],upperKit=builder();
-  const extra=cluster||food||lab||atrium||levels===1?[]:bays(reserve,dorm?5.05:6.85);
+  const extra=residence||food||lab||atrium||levels===1?[]:bays(reserve,dorm?5.05:6.85);
   extra.forEach((r,i)=>furnish(upperKit.box,upperBlocks,r,H,kind(i),i));
   const upper=upperKit.finish();
   upper.position.y=entry===0?H:0;
@@ -528,7 +537,7 @@ export function createStoreys(item,hall){
     if(inside(a,b)&&((!atrium&&index(y)!==entry)||!reserved(a,b)))return stairs(a,b,y)??ground+index(y)*H;
   }
   const hits=(list,a,b,r)=>list.some(([u,v,w,d])=>Math.abs(a-u)<w+r&&Math.abs(b-v)<d+r);
-  return {rooms,stair,flights,levels,ground,H,floor,
+  return {dormId:residence?id:null,rooms,stair,flights,levels,ground,H,floor,
     blocked(a,b,r,y){
       if(!near(a,b))return false;
       const first=index(y)===entry;
@@ -588,6 +597,7 @@ export function createStoreys(item,hall){
         return item.name+' · '+(l+1)+' 层 · '+(room?.kind??(stairs(pos.x,pos.z,y)!=null?'楼梯间':'走廊'));
       }
       const i=(l!==entry&&reserved(pos.x,pos.z)?extra:rooms).findIndex(r=>Math.abs(pos.x-r.x)<r.w/2&&(pos.z-r.z)*(r.dir??1)>=0&&(pos.z-r.z)*(r.dir??1)<r.d);
+      if(residence&&i>=0)return `${item.name} · ${l+1}${String(i+1).padStart(2,'0')} 室 · 四人间`;
       return item.name+' · '+(l+1)+' 层 · '+(i>=0?kind(i):stairs(pos.x,pos.z,y)!=null?'楼梯间':'走廊');
     }
   };

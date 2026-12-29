@@ -14,6 +14,28 @@ export function dormLinks(id){
   return links;
 }
 
+// [stair x, stair z, [wing start, wing end, door line][]].
+export function standardWing(id){
+  const [x,z,rows]={
+    15:[130,-131,[[135,179,-131]]],
+    16:[130,-104,[[135,179,-104]]],
+    17:[123,-65,[[128,162,-65],[174,181,-65]]],
+    18:[157,-37,[[134,152,-37],[161,170,-37]]],
+    19:[73,-37,[[78,130,-37]]],
+    20:[73,-10,[[78,130,-10]]],
+    21:[-339,85,[[-334,-296,85],[-347,-278,114]]],
+    22:[-264,142,[[-259,-188,142],[-242,-188,171]]],
+    23:[-234,209,[[-229,-191,209],[-248,-191,251]]],
+    24:[-228,293,[[-238,-231,293],[-224,-190,293]]]
+  }[id];
+  const rooms=[];
+  for(const [left,right,front] of rows){
+    const n=Math.floor((right-left)/5.3),w=(right-left)/n;
+    for(let i=0;i<n;i++)rooms.push({x:left+(i+.5)*w,z:front,w,d:8});
+  }
+  return {rooms,stair:{x,z}};
+}
+
 export function dormRows(id){
   const rooms=[];
   function row(a,b,z,d){
