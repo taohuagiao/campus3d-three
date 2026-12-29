@@ -155,11 +155,12 @@ async function setupScene(geojson, terrain) {
     if(!$('#survey').open && !stepFilm(dt))controls.update(dt);
     const move=controls.transition;
     if(move?.mode==='walk' && move.fromMode==='fly'){
-      const remaining=(move.duration-move.elapsed)/Math.min(.42,move.duration*.3);
-      if(remaining<1){
-        const offset=remaining*remaining*(3-2*remaining);
-        document.body.style.setProperty('--walk-offset',String(offset));
-      }
+      // Follow the camera's own easing over the last 12 m, including sideways landings.
+      const landing=move.to.position;
+      const range=Math.min(12,move.from.position.distanceTo(landing));
+      const offset=range>.01 ? camera.position.distanceTo(landing)/range
+        : 1-move.elapsed/move.duration; // rotation-only switch
+      document.body.style.setProperty('--walk-offset',String(Math.min(1,offset)));
     }
     const walking=controls.mode==='walk' && !controls.transitioning;
     if(campus.dining?.animate(dt,camera.position))redraw=true;
