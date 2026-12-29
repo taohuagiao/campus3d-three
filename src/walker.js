@@ -1,5 +1,4 @@
 import { companions,loadCompanion } from './companions.js';
-import { preloadCharacters } from './character-glb.js';
 import { WALK_SPEED, RUN_SPEED, walkFraming } from './controls.js';
 import { libraryBlocked, libraryCeiling } from './library-entry.js';
 import * as THREE from 'three';
@@ -7,7 +6,7 @@ import { createTransform } from './transform.js';
 import { collides, indoorCeiling } from './campus.js';
 import { stanceDuration } from './stance.js';
 import { laughAudio,dragonCall } from './laughter.js';
-import { FROG_SCALE } from './baby.js';
+import { FROG_SCALE, loadFrog } from './baby.js';
 
 export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall()){
   const {camera,obstacles}=controls;
@@ -43,6 +42,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     finishSwap();
     const selected=transform.model(transform.avatar);
     const actor=selected?.stance?selected:frog;
+    if(!actor)return;
     clip={actor,avatar:transform.avatar,time:0,yaw,pitch};
     transform.select(actor===frog?'frog':clip.avatar);
     transform.update(0,false,time,stride,0,0,null,motion);
@@ -289,22 +289,27 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   }
   let selection=0;
   const loading=new Map();
-  // Warm every companion model once so switching characters never waits.
-  function preload(){
-    return Promise.all(Object.keys(companions).map((id)=>{
-      if(transform.model(id))return null;
-      if(!loading.has(id))loading.set(id,loadCompanion(id)
-        .then(model=>transform.add(id,model)).finally(()=>loading.delete(id)));
-      return loading.get(id).catch(()=>{});
-    }));
+  function ensureModel(id){
+    if(transform.model(id))return Promise.resolve();
+    if(!loading.has(id)){
+      const task=id==='frog'?loadFrog():loadCompanion(id);
+      loading.set(id,task.then(model=>{
+        if(id==='frog')frog=model;
+        transform.add(id,model);
+      }).finally(()=>loading.delete(id)));
+    }
+    return loading.get(id);
+  }
+  async function preload(){
+    for(const id of ['frog',...Object.keys(companions)]){
+      try{await ensureModel(id)}catch(error){console.warn(error)}
+    }
   }
   async function selectAvatar(id){
     if(!['frog','pink','dragon'].includes(id))return;
     const ticket=++selection;
-    if(Object.hasOwn(companions,id) && !transform.model(id)){
-      if(!loading.has(id))loading.set(id,loadCompanion(id)
-        .then(model=>transform.add(id,model)).finally(()=>loading.delete(id)));
-      await loading.get(id);
+    if(id!=='dragon' && !transform.model(id)){
+      await ensureModel(id);
       if(ticket!==selection)return;
     }
     end();
@@ -321,7 +326,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     get enabled(){return enabled},get laughing(){return laughing},get muted(){return muted}};
 }
 
-export function bindWalker(walker,controls){
+export function bindWalker(walker,controls,defer=false){
   const stance=document.querySelector('#stance');
   stance.onclick=()=>{walker.toggleClip();refresh()};
   const laugh=document.querySelector('#laugh');
@@ -349,10 +354,13 @@ export function bindWalker(walker,controls){
     refresh();
   }
   avatar.value=walker.avatar;
-  try {
-    const stored=localStorage.getItem('campus.avatar');
-    if(stored)choose(stored);
-  }catch { /* Storage may be disabled. */ }
+  function restore(){
+    if(request)return;
+    let stored;
+    try {stored=localStorage.getItem('campus.avatar')} catch { /* Storage may be disabled. */ }
+    if(stored || defer)return choose(['dragon','pink'].includes(stored)?stored:'frog');
+  }
+  if(!defer)restore();
   avatar.onchange=()=>{
     choose(avatar.value);
     avatar.blur();
@@ -406,10 +414,12 @@ export function bindWalker(walker,controls){
   document.addEventListener('visibilitychange',cancel);
   document.addEventListener('focusin',e=>{if(e.target.closest('dialog,input,textarea'))cancel()});
   let lastState='';
-  return dt=>{
+  const update=dt=>{
     const active=walker.update(dt);
     const state=[walker.avatar,walker.inClip,walker.enabled,walker.laughing,walker.muted,walker.root.visible].join();
     if(lastState!==state){refresh();lastState=state}
     return active;
   };
+  update.restore=restore;
+  return update;
 }

@@ -4,14 +4,15 @@ import { buildMilkDragon } from './milk-dragon.js';
 export function createTransform(root,frog) {
   const dragon=buildMilkDragon();
   const {shadow}=dragon;
-  root.add(dragon.root,frog.root,shadow);
-  const models=new Map([['frog',frog]]);
+  root.add(dragon.root,shadow);
+  if(frog)root.add(frog.root);
+  const models=new Map(frog ? [['frog',frog]] : []);
   function add(id,model){
     model.root.visible=false;
     root.add(model.root);
     models.set(id,model);
   }
-  let avatar='frog',progress=0,elapsed=0,interrupted=false;
+  let avatar=frog?'frog':'dragon',progress=0,elapsed=0,interrupted=false;
   const isDragon=()=>avatar==='dragon';
   function show(active){
     for(const [id,model] of models)model.root.visible=id===active;

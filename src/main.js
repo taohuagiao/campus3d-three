@@ -1,4 +1,3 @@
-import { loadFrog } from './baby.js';
 import { createWalker, bindWalker } from './walker.js';
 import { tour, panorama } from './visits.js';
 import { icon, pin } from './icons.js';
@@ -10,8 +9,6 @@ import { buildCampus, getBaseRing } from './campus.js';
 import { TourControls } from './controls.js';
 import { polygonRings, ringToLocal } from './geo.js';
 import { buildTerrainMesh, createSkyDome, loadTerrain } from './terrain.js';
-import { preloadCharacters } from './character-glb.js';
-import { characterModels } from './companions.js';
 import { createNet } from './net.js';
 import { createVoice } from './voice.js';
 import { createCampusLabels } from './labels.js';
@@ -35,7 +32,7 @@ const DEEP_LINK_ALIASES = {
   library: 'building-25',
 };
 
-async function setupScene(geojson, terrain, frog) {
+async function setupScene(geojson, terrain) {
   const canvas = $('#scene');
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -115,15 +112,12 @@ async function setupScene(geojson, terrain, frog) {
     onTransitionEnd: (mode) => applyModeUI(mode),
   });
 
-  const walker = createWalker(controls, frog);
+  const walker = createWalker(controls);
   scene.add(walker.root);
-  const updateWalker = bindWalker(walker, controls);
+  const updateWalker = bindWalker(walker, controls, true);
   let lens = camera;
   const updatePlan = setupInterface(renderer, scene, camera, controls, campus, geojson, () => lens, walker);
-  const loadingLabel = $('#loading-text');
-  if (loadingLabel) loadingLabel.textContent = '正在准备角色模型…';
-  await walker.preload();
-  $('#loading').hidden = true;
+  let firstFrame=true;
 
   const net = createNet({ scene, controls, walker, camera });
   const voice = createVoice({ net, camera, controls });
@@ -200,6 +194,16 @@ async function setupScene(geojson, terrain, frog) {
     updateLabels(lens, controls);
     updateCompass(controls);
     renderer.render(scene, lens);
+    if(firstFrame){
+      firstFrame=false;
+      $('#loading').hidden=true;
+      requestAnimationFrame(async()=>{
+        await updateWalker.restore();
+        const warm=()=>walker.preload();
+        if(window.requestIdleCallback)window.requestIdleCallback(warm,{timeout:2500});
+        else setTimeout(warm,300);
+      });
+    }
   });
 }
 
@@ -646,18 +650,18 @@ function updateCompass(controls) {
 async function boot() {
   const loadingText = $('#loading-text');
   try {
-    loadingText.textContent = '正在加载校园地形与角色资源…';
-    const [terrain, , frog] = await Promise.all([
+    loadingText.textContent = '正在加载校园地形与地图…';
+    const [terrain, data] = await Promise.all([
       loadTerrain(),
-      preloadCharacters(Object.values(characterModels)),
-      loadFrog(),
+      fetch('./data/campus.geojson').then(response=>{
+        if(!response.ok)throw new Error(`校园数据加载失败 (HTTP ${response.status})`);
+        return response.json();
+      }),
     ]);
     loadingText.textContent = '正在生成校园场景…';
-    const response = await fetch('./data/campus.geojson');
-    if (!response.ok) throw new Error(`校园数据加载失败 (HTTP ${response.status})`);
-    const geojson = registerCampus(await response.json());
+    const geojson = registerCampus(data);
     await new Promise((resolve) => requestAnimationFrame(resolve));
-    await setupScene(geojson, terrain, frog);
+    await setupScene(geojson, terrain);
   } catch (error) {
     console.error(error);
     loadingText.textContent = `加载失败：${error.message}`;
