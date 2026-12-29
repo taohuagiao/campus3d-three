@@ -1,7 +1,7 @@
 import {courtyard} from './courtyard.js';
 import {bridgeAccess} from './teaching-access.js';
 import * as T from 'three';
-import { makeFloor, furnish, distantRoom } from './classroom.js';
+import { makeFloor, galleryPosts, furnish, distantRoom } from './classroom.js';
 
 const H=4.2, base=.05, flight=3.84, half=2.35;
 const level=y=>Number.isFinite(y)?T.MathUtils.clamp(Math.round((y-base)/H),0,4):0;
@@ -48,14 +48,20 @@ function plan(item,left,right,index){
   wall(b,n,b,hall);
   const main=rooms[Math.floor(count/2)],door=main.rear;
   // The two galleries face each other. Reflection is its own inverse.
-  const mapZ=index===1?z=>n+s-z:z=>z;
+  const reflected=index===1||index===2;
+  const mapZ=reflected?z=>n+s-z:z=>z;
   item.entrance=[door,mapZ(s+3.3)];
-  if(index===1)item.entranceYaw=Math.PI;
+  if(reflected)item.entranceYaw=Math.PI;
   item.interior={position:[door,mapZ(main.banks[1].z-.975)],yaw:Math.PI/2,label:'进教室'};
   wall(west,n,west,s);wall(east,n,east,s);
   const partitions=walls.slice();
   wall(west,n,index===0?east:x1,n);
-  wall(west,s,door-1.55,s);wall(door+1.55,s,index===3?east:x1,s);
+  if(index===2){
+    wall(west,s,a,s);
+    for(const x of galleryPosts({a,b,door}))wall(x,s,x,s);
+  }else{
+    wall(west,s,door-1.55,s);wall(door+1.55,s,index===3?east:x1,s);
+  }
   if(index===3) {
     wall(right,n,east,n);
   }
@@ -63,7 +69,7 @@ function plan(item,left,right,index){
     for(const x of [t.x0,t.mid,t.x1])wall(x,x===t.mid?t.turn:t.back,x,t.hall);
     wall(t.x0,t.back,t.x1,t.back);
   }
-  return {item,mapZ,west,east,n,s,a,b,left,right,index,door,rooms,walls,partitions,furniture,
+  return {item,reflected,mapZ,west,east,n,s,a,b,left,right,index,door,rooms,walls,partitions,furniture,
     x0,mid,x1,hall,turn,back,H,base,stairs};
 }
 
@@ -106,7 +112,7 @@ export function createTeaching(items,group){
     z=p.mapZ(z);
     const hit=([a,b,c,d])=>x>=a-r&&x<=c+r&&z>=b-r&&z<=d+r;
     if(p.walls.some(hit)||p.furniture.some(hit))return true;
-    if(upper&&Math.abs(z-p.s)<r+.1&&Math.abs(x-p.door)<1.6)return true;
+    if(upper&&Math.abs(z-p.s)<r+.1&&(p.index===2?x<=p.x1:Math.abs(x-p.door)<1.6))return true;
     if(inStair(p,x,z)&&Number.isFinite(feet)&&Math.abs(surface(p,x,z,feet)-feet)>.32)return true;
     return false;
   }
@@ -120,7 +126,7 @@ export function createTeaching(items,group){
     p.item.group.visible=false;
     p.shell=new T.Group();
     p.shell.name=p.item.name+' · 室内';
-    if(p.index===1){
+    if(p.reflected){
       p.shell.scale.z=-1;
       p.shell.position.z=p.n+p.s;
     }

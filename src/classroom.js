@@ -3,14 +3,22 @@ import * as T from 'three';
 const white=0xf3f5ef, trim=0xd3dad5, steel=0x394744, wood=0xe3a14c;
 import { builder, texture, timber, shade, sign, paint, lit, round, cache } from './indoor-kit.js';
 
+export function galleryPosts({a,b,door}){
+  const n=Math.round((b-a)/4.4);
+  return Array.from({length:n+1},(_,i)=>{
+    const x=a+i*(b-a)/n;
+    return Math.abs(x-door)<1.5?door+Math.sign(x-door||1)*1.55:x;
+  });
+}
+
 export function makeFloor(p,f){
   const {box,finish}=builder();
   const {west,east,n,s,a,b,x0,mid,x1,hall,turn,back,H,door,index,right}=p;
-  const court=index<2;
+  const court=index<3;
   // Keep lettering readable on the reflected courtyard wing.
   function label(text){
     const mat=sign(text);
-    if(index!==1)return mat;
+    if(!p.reflected)return mat;
     const key='north-sign:'+text;
     if(!cache.has(key)){
       const copy=mat.clone();
@@ -42,7 +50,35 @@ export function makeFloor(p,f){
   const end=index===0?east:x1;
   box((west+end)/2,1.97,n,end-west,3.94,.13,0xadcfd0);
   if(index===3)box((right+east)/2,1.97,n,east-right,3.94,.13,0xadcfd0);
-  for(const r of p.rooms){
+  if(index===1){
+    // South elevation facing Wisdom Square.
+    const red=0x9f5141,frame=0x354348;
+    box((west+b)/2,2.08,n-.19,b-west,4.2,.24,red);
+    const split=p.rooms[1].hi;
+    for(const r of p.rooms){
+      const w=(r.hi-r.lo)/3;
+      const brick=r.lo<split;
+      if(!brick)box((r.hi+r.lo)/2,2.08,n-.32,r.hi-r.lo,4.2,.11,white);
+      for(let i=0;i<3;i++){
+        const x=r.lo+(i+.5)*w;
+        if(brick&&f)box(x,.52,n-.335,w-.54,1.05,.06,0xe1c383);
+        box(x,2.38,n-.4,w-.57,2.42,.12,frame);
+        for(let j=0;j<5;j++){
+          const d=(w-.72)/5,u=x+(j-2)*d;
+          box(u,2.33,n-.48,d-.05,2.2,.05,0x698895);
+          for(let k=0;k<5;k++)box(u+(k-2)*d/5,2.05,n-.52,d/5-.01,1.57,.04,
+            [0x91aeba,0xa4c0c5,0x799aa9,0x94b4be,0x678696][k]);
+        }
+        box(x,2.9,n-.56,w-.58,.065,.06,frame);
+      }
+    }
+    const cx=west+1.46;
+    box(cx,2.1,n-.36,2.84,4.17,.12,0x527180);
+    for(let j=-2;j<=2;j++)box(cx+j*.69,2.1,n-.46,.056,4.2,.08,trim);
+    for(let j=0;j<4;j++)box(cx,j*1.05,n-.46,2.82,.056,.08,trim);
+    box(west+3,2.1,n-.43,.48,4.2,.48,white,paint,0,0,0,round);
+    if(f===4)box((west+b)/2,H,n-.52,b-west+.6,.24,1.56,white);
+  }else for(const r of p.rooms){
     const width=r.hi-r.lo,bays=Math.round(width/4.35);
     box((r.lo+r.hi)/2,2.07,n-.09,width-.16,2.77,.08,0x68858f);
     for(let j=0;j<=bays*3;j++){
@@ -54,7 +90,18 @@ export function makeFloor(p,f){
   }
   box(door,3.17,s-.26,2.6,.65,.085,0xffffff,label(index===3?'← 楼梯间':'楼梯间 →'),0,Math.PI);
   box(door,3.69,s-.26,.036,.46,.036,steel);
-  for(const [l,r] of f?[[west,index===3?east:x1]]:[[west,door-1.55],[door+1.55,index===3?east:x1]]){
+  if(index===2){
+    box((west+a)/2,2.1,s,a-west,4.2,.46,white);
+    for(const x of galleryPosts(p)){
+      box(x,2.1,s,.46,4.2,.56,white);
+      box(x,3.76,s-1.68,.38,.48,3.48,white);
+    }
+    if(f){
+      box((a+x1)/2,.46,s,x1-a,.92,.24,white);
+      box((a+x1)/2,1.14,s,x1-a,.072,.076,steel);
+      for(let x=a;x<x1;x+=1.48)box(x,1,s,.041,.29,.041,steel);
+    }
+  }else for(const [l,r] of f?[[west,index===3?east:x1]]:[[west,door-1.55],[door+1.55,index===3?east:x1]]){
     if(court&&!f){
       for(let x=l;x<r;x+=.16)box(x,1.97,s,.022,3.94,.022,0x85857d);
       for(let y=.3;y<4;y+=.57)box((l+r)/2,y,s,r-l,.029,.036,0x989b92);

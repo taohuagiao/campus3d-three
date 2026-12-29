@@ -1011,3 +1011,12 @@ test('二教北廊与一教相向，庭院西门常开，砖柱护栏不可穿�
   for(let u=x-4;u<x+4;u+=.25)
     assert.ok(!collides(campus.obstacles,u,south.n-2.45,.75,0));
 });
+
+test('智慧广场西门贯通，三教朝向广场，铁栏两侧阻挡步行',()=>{
+  const [,north,south]=campus.teaching.plans;
+  const west=north.west+.4;
+  assert.ok(south.item.entrance[1]<south.n);
+  for(let x=west-4;x<south.left;x+=.3)
+    assert.ok(!collides(campus.obstacles,x,-85.06,.75,0),String(x));
+  for(const z of [-90,-77])assert.ok(campus.teaching.blocked(west,z,.4,0));
+});
