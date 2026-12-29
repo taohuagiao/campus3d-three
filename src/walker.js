@@ -87,8 +87,19 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   // stiff sway, then settles into the normal stance.
   let rise=1;
   const easeOut=t=>1-(1-t)**3;
+  // Avatar switch: sink the old model, swap, then let the new one rise.
+  let swap=null;
+  const SWAP_DOWN=.55, SWAP_UP=.85;
   function update(dt) {
     const p=camera.position;
+    if(swap){
+      swap.elapsed+=dt;
+      if(!swap.swapped && swap.elapsed>=SWAP_DOWN){
+        swap.swapped=true;
+        transform.select(swap.target);
+      }
+      if(swap.elapsed>=SWAP_DOWN+SWAP_UP) swap=null;
+    }
     if(controls.transitioning){
       const t=controls.transition;
       // Appear at the destination while the camera approaches, and stay put
@@ -176,10 +187,25 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     if(distance>.0001)rise=1;
     if(rise<1)rise=Math.min(1,rise+dt/1.25);
     const rp=easeOut(rise);
-    const bury=(1-rp)*1.55;
-    const shudder=(1-rp)*Math.sin(time*34)*.035;
+    let bury=(1-rp)*1.55;
+    let tilt=(1-rp)*.28;
+    let shudder=(1-rp)*Math.sin(time*34)*.035;
+    if(swap){
+      if(!swap.swapped){
+        const k=THREE.MathUtils.clamp(swap.elapsed/SWAP_DOWN,0,1);
+        bury=Math.max(bury,k*1.55);
+        tilt=Math.max(tilt,k*.28);
+        shudder=k*Math.sin(time*34)*.035;
+      }else{
+        const k=THREE.MathUtils.clamp((swap.elapsed-SWAP_DOWN)/SWAP_UP,0,1);
+        const p2=easeOut(k);
+        bury=Math.max(bury,(1-p2)*1.55);
+        tilt=Math.max(tilt,(1-p2)*.28);
+        shudder=(1-p2)*Math.sin(time*34)*.035;
+      }
+    }
     root.position.set(p.x,ground+controls.jumpOffset-bury,p.z);
-    root.rotation.set((1-rp)*.28,clip ? clip.yaw-.43 : heading,shudder);
+    root.rotation.set(tilt,clip ? clip.yaw-.43 : heading,shudder);
     if(clip)clip.actor.stance.play(clip.time);
     if(rise<1 && !clip){
       // Stiff forward-reaching arms during the rise.
@@ -277,6 +303,12 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
       if(ticket!==selection)return;
     }
     end();
+    if(walking() && enabled && id!==transform.avatar && controls.mode==='walk'){
+      swap={elapsed:0,swapped:false,target:id};
+      rise=1;
+      return;
+    }
+    swap=null;
     transform.select(id);
   }
   return {root,toggleClip,get inClip(){return !!clip},begin,end,update,toggleView,toggleSound,selectAvatar,preload,
