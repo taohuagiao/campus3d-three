@@ -1055,14 +1055,17 @@ test('图书馆正门接通大厅，绕过花池能进入左右侧廊',()=>{
   assert.ok(collides(campus.obstacles,x,z-9.2,.44,4.7));
 });
 
-test('四号宿舍商铺门前全段与横路齐平，步道直达入口',()=>{
+test('四号宿舍沿街商铺已移除，步道与横路齐平，步道直达入口',()=>{
   const level=walkHeight(1290,473);
   for(let u=1288;u<1409;u+=2){
     for(const v of [462,465,468,470,473])
       assert.ok(Math.abs(walkHeight(u,v)-level)<.015,[u,v].join());
   }
-  const door=local(1315,459);
-  assert.ok(collides(campus.obstacles,door.x,door.z,.35));
+  assert.equal(campus.group.getObjectByName('四号宿舍 · 沿街商铺'),undefined);
+  for(let u=1290;u<1407;u+=2){
+    const p=local(u,459);
+    assert.ok(!collides(campus.obstacles,p.x,p.z,.35),String(u));
+  }
   for(let v=440;v<464;v++)walkHeight(1282,v);
 });
 
