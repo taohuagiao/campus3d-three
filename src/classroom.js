@@ -6,6 +6,21 @@ import { builder, texture, timber, shade, sign, paint, lit, round, cache } from 
 export function makeFloor(p,f){
   const {box,finish}=builder();
   const {west,east,n,s,a,b,x0,mid,x1,hall,turn,back,H,door,index,right}=p;
+  const court=index<2;
+  // Keep lettering readable on the reflected courtyard wing.
+  function label(text){
+    const mat=sign(text);
+    if(index!==1)return mat;
+    const key='north-sign:'+text;
+    if(!cache.has(key)){
+      const copy=mat.clone();
+      copy.map=mat.map.clone();
+      copy.map.repeat.x=-1;
+      copy.map.offset.x=1;
+      cache.set(key,copy);
+    }
+    return cache.get(key);
+  }
   const slab=(l,r,u,v,y)=>box((l+r)/2,y-.12,(u+v)/2,r-l,.24,v-u,0xe1e5dc);
   // Split the slab around the full stair opening, including the return landing.
   let edge=west;
@@ -20,7 +35,7 @@ export function makeFloor(p,f){
   if(f===4)slab(west,east,n,s,H);
   for(const [l,u,r,v] of p.partitions){
     const w=r-l+.18,d=v-u+.18;
-    box((l+r)/2,1.98,(u+v)/2,w,3.96,d,white);
+    box((l+r)/2,1.98,(u+v)/2,w,3.96,d,index===0&&v===u?0xb36b51:white);
     box((l+r)/2,.09,(u+v)/2,w+.018,.18,d+.018,steel);
   }
   // Glazed north wall and an open-sided south gallery.
@@ -37,39 +52,68 @@ export function makeFloor(p,f){
     box((r.lo+r.hi)/2,2.83,n-.17,width,.084,.1,white);
     box((r.lo+r.hi)/2,3.67,n-.17,width,.16,.44,0xb75f43);
   }
-  box(door,3.17,s-.26,2.6,.65,.085,0xffffff,sign(index===3?'← 楼梯间':'楼梯间 →'),0,Math.PI);
+  box(door,3.17,s-.26,2.6,.65,.085,0xffffff,label(index===3?'← 楼梯间':'楼梯间 →'),0,Math.PI);
   box(door,3.69,s-.26,.036,.46,.036,steel);
   for(const [l,r] of f?[[west,index===3?east:x1]]:[[west,door-1.55],[door+1.55,index===3?east:x1]]){
-    box((l+r)/2,.46,s,r-l,.92,.19,0xefdfc5);
+    if(court&&!f){
+      for(let x=l;x<r;x+=.16)box(x,1.97,s,.022,3.94,.022,0x85857d);
+      for(let y=.3;y<4;y+=.57)box((l+r)/2,y,s,r-l,.029,.036,0x989b92);
+    }else box((l+r)/2,.46,s,r-l,.92,.19,court?white:0xefdfc5);
     box((l+r)/2,1,s,r-l,.09,.22,steel);
     const bays=Math.ceil((r-l)/4.6);
-    for(let k=0;k<=bays;k++)box(l+k*(r-l)/bays,1.95,s,.32,3.9,.38,white);
+    if(court){
+      box((l+r)/2,1.22,s,r-l,.06,.07,0x919392);
+      for(let k=0;k<bays;k++)box(l+k*(r-l)/bays,3.7,s-1.72,.33,.6,3.54,white);
+      for(let k=0;k<bays*3;k++)box(l+k*(r-l)/(3*bays),1.09,s,.038,.25,.04,steel);
+    }
+    for(let k=0;k<=bays;k++)box(l+k*(r-l)/bays,2.1,s,court?.46:.32,4.2,court?.64:.38,white);
   }
-  box((west+east)/2,3.72,s,east-west,.47,.46,0xf0d9b2);
-  box((west+east)/2,3.93,s+.18,east-west,.14,.34,0xb75f43);
-  if(!f){
+  box((west+east)/2,3.72,s,east-west,.47,.46,court?white:0xf0d9b2);
+  box((west+east)/2,3.93,s+.18,east-west,.14,.34,court?white:0xb75f43);
+  if(!f&&!court){
     box(door,3.13,s+.55,4.45,.17,1.9,white);
-    box(door,2.79,s+.35,2.4,.6,.12,0xffffff,sign(p.item.name));
+    box(door,2.79,s+.35,2.4,.6,.12,0xffffff,label(p.item.name));
   }
   for(const [i,r] of p.rooms.entries()){
     const {lo,hi}=r;
+    if(court){
+      const l=r.front+1.63,w=r.rear-l-1.64;
+      const bays=Math.round(w/3.4);
+      for(let j=0;j<bays;j++){
+        const span=w/bays-.52,x=l+(j+.5)*w/bays;
+        box(x,1.99,hall+.112,span,2.04,.054,0x506669);
+        for(let k=0;k<18;k++){
+          if(k===9)continue;
+          box(x+span*((k+.5)/18-.5),1.86,hall+.153,span/18,1.65,.04,
+            [0x94a578,0xb6c59b,0x809369][k%3]);
+        }
+        for(const y of [.99,2.69,3])box(x,y,hall+.196,span,.067,.062,steel);
+        for(let k=0;k<=4;k++)box(x+span*(k/4-.5),2,hall+.198,.05,2,.052,steel);
+      }
+      for(const x of [r.front,r.rear]){
+        box(x-.89,1.29,hall-.43,.09,2.57,1.02,0x405361);
+        box(x,2.36,hall,2.1,.41,.09,0x435463);
+      }
+      box((lo+hi)/2,3.32,hall+.18,hi-lo,.064,.09,steel);
+    }
     for(const x of [r.front,r.rear]){
       box(x,3.32,hall,2.25,1.28,.18,white);
       for(const side of [-1,1])box(x+side*1.1,1.34,hall,.1,2.68,.24,0x735747);
       box(x,2.64,hall,2.3,.12,.24,0x735747);
-      box(x,2.98,hall+.11,1.46,.365,.06,0xffffff,sign((f+1)+'0'+(i+1)+' 教室'));
+      box(x,2.98,hall+.11,1.46,.365,.06,0xffffff,label((f+1)+'0'+(i+1)+' 教室'));
     }
     box((lo+hi)/2,.37,n,hi-lo,.74,.22,white);
-    box((r.front+r.rear)/2,1.83,hall+.106,1.84,.46,.045,0xffffff,sign(index===3?'← 楼梯间':'楼梯间 →'));
+    if(!court)box((r.front+r.rear)/2,1.83,hall+.106,1.84,.46,.045,0xffffff,label(index===3?'← 楼梯间':'楼梯间 →'));
     box((lo+hi)/2,3.76,n,hi-lo,.4,.3,white);
     box(lo+1.07,.08,(n+hall-.35)/2,1.96,.16,hall-n-.35,0xaf7751,timber());
     box(lo+2.05,.13,(n+hall-.35)/2,.025,.055,hall-n-.35,0xffda8b);
-    for(let x=lo+2;x<hi;x+=4)box(x,3.86,hall+1.75,1.85,.09,.24,0xf2ffff,lit);
+    if(court)for(let x=lo+2;x<hi;x+=4)box(x,3.91,hall+1.75,.37,.105,.37,0xf1d69a,paint,0,0,0,round);
+    else for(let x=lo+2;x<hi;x+=4)box(x,3.86,hall+1.75,1.85,.09,.24,0xf2ffff,lit);
   }
   for(const {x0,mid,x1,hall,turn,back} of p.stairs){
     const width=mid-x0,run=hall-turn;
-    box(x1+.1,1.81,hall-1.1,1.74,.46,.065,0xffffff,sign(p.item.name[0]+'号楼  '+(f+1)+'F'),0,Math.PI/2);
-    box(x1+.1,1.81,turn,1.74,.46,.065,0xffffff,sign('教学连廊'),0,Math.PI/2);
+    box(x1+.1,1.81,hall-1.1,1.74,.46,.065,0xffffff,label(p.item.name[0]+'号楼  '+(f+1)+'F'),0,Math.PI/2);
+    box(x1+.1,1.81,turn,1.74,.46,.065,0xffffff,label('教学连廊'),0,Math.PI/2);
     const rail=(x,y,z,d,dy=0)=>{
       box(x,y+.99,z,.085,.085,Math.hypot(d,dy),0x78543c,paint,0,0,-Math.atan2(dy,d));
       for(let k=0;k<=8;k++)box(x,y+.49+dy*(k/8-.5),z+d*(k/8-.5),.038,.98,.038,steel);
@@ -81,7 +125,7 @@ export function makeFloor(p,f){
     box(mid,2,back,x1-x0,4.2,.18,white);
     if(f<4){
       slab(x0,x1,back,turn,H/2);
-      box(mid,3.74,back+.12,1.8,.45,.06,0xffffff,sign((f+1)+'F  ↗  '+(f+2)+'F'));
+      box(mid,3.74,back+.12,1.8,.45,.06,0xffffff,label((f+1)+'F  ↗  '+(f+2)+'F'));
       for(const side of [-1,1]){
         const x=mid+side*width/2;
         for(let i=0;i<12;i++){
@@ -98,7 +142,7 @@ export function makeFloor(p,f){
       box(x,1.06,hall,width,.07,.18,steel);
     }
     box(mid,3.26,hall,x1-x0,1.39,.17,white);
-    box(mid,2.98,hall+.11,1.8,.45,.06,0xffffff,sign((f<4?'↑ 上楼  ':'')+(f?'下楼 ↓':'')));
+    box(mid,2.98,hall+.11,1.8,.45,.06,0xffffff,label((f<4?'↑ 上楼  ':'')+(f?'下楼 ↓':'')));
   }
   for(const x of [x1+.15,right-.16])box(x,3.78,(n+s)/2,.25,.28,s-n,trim);
   const group=finish();

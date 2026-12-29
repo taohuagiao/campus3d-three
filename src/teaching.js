@@ -1,3 +1,4 @@
+import {courtyard} from './courtyard.js';
 import {bridgeAccess} from './teaching-access.js';
 import * as T from 'three';
 import { makeFloor, furnish, distantRoom } from './classroom.js';
@@ -46,8 +47,11 @@ function plan(item,left,right,index){
   }
   wall(b,n,b,hall);
   const main=rooms[Math.floor(count/2)],door=main.rear;
-  item.entrance=[door,s+3.3];
-  item.interior={position:[door,main.banks[1].z-.975],yaw:Math.PI/2,label:'进教室'};
+  // The two galleries face each other. Reflection is its own inverse.
+  const mapZ=index===1?z=>n+s-z:z=>z;
+  item.entrance=[door,mapZ(s+3.3)];
+  if(index===1)item.entranceYaw=Math.PI;
+  item.interior={position:[door,mapZ(main.banks[1].z-.975)],yaw:Math.PI/2,label:'进教室'};
   wall(west,n,west,s);wall(east,n,east,s);
   const partitions=walls.slice();
   wall(west,n,index===0?east:x1,n);
@@ -59,7 +63,7 @@ function plan(item,left,right,index){
     for(const x of [t.x0,t.mid,t.x1])wall(x,x===t.mid?t.turn:t.back,x,t.hall);
     wall(t.x0,t.back,t.x1,t.back);
   }
-  return {item,west,east,n,s,a,b,left,right,index,door,rooms,walls,partitions,furniture,
+  return {item,mapZ,west,east,n,s,a,b,left,right,index,door,rooms,walls,partitions,furniture,
     x0,mid,x1,hall,turn,back,H,base,stairs};
 }
 
@@ -83,21 +87,23 @@ export function createTeaching(items,group){
   if(schools.length!==4)return;
   const left=schools[3].box.min.x,right=schools[0].box.max.x;
   const plans=schools.map((s,i)=>plan(s,left,right,i));
+  const court=courtyard(plans,group);
   const access=bridgeAccess(plans,left,right,group);
   const at=(x,z,r=0)=>plans.find(p=>x>=p.west-r&&x<=p.east+r&&z>=p.n-r&&z<=p.s+r);
   const bridge=(x,z)=>x>=left&&x<=right&&z>=plans[0].n&&z<=plans[3].s;
   function floor(x,z,feet){
     const p=at(x,z);
-    if(p)return surface(p,x,z,feet);
+    if(p)return surface(p,x,p.mapZ(z),feet);
     if(bridge(x,z)&&level(feet))return base+level(feet)*H;
   }
   function blocked(x,z,r,feet){
     const p=at(x,z,r+.15);
     const upper=level(feet)>0;
-    if(!upper&&access.blocked(x,z,r))return true;
+    if(!upper&&(court.blocked(x,z,r)||access.blocked(x,z,r)))return true;
     if(upper && x>left-1 && x<right+1 && z>plans[0].s && z<plans[3].n && (!p||z<p.n||z>p.s)
       && (x<left+r+.35||x>right-r-.35))return true;
     if(!p)return false;
+    z=p.mapZ(z);
     const hit=([a,b,c,d])=>x>=a-r&&x<=c+r&&z>=b-r&&z<=d+r;
     if(p.walls.some(hit)||p.furniture.some(hit))return true;
     if(upper&&Math.abs(z-p.s)<r+.1&&Math.abs(x-p.door)<1.6)return true;
@@ -106,6 +112,7 @@ export function createTeaching(items,group){
   }
   function ceiling(x,z,feet){
     const p=at(x,z);
+    if(p)z=p.mapZ(z);
     if(p)return (inStair(p,x,z)?surface(p,x,z,feet):base+level(feet)*H)+3.55;
     return bridge(x,z)?base+level(feet)*H+3.82:Infinity;
   }
@@ -113,6 +120,10 @@ export function createTeaching(items,group){
     p.item.group.visible=false;
     p.shell=new T.Group();
     p.shell.name=p.item.name+' · 室内';
+    if(p.index===1){
+      p.shell.scale.z=-1;
+      p.shell.position.z=p.n+p.s;
+    }
     group.add(p.shell);
     // Every floor has fixed furniture. Only fine details like chair slats
     // switch with viewing distance. The openings are part of the permanent shell.
@@ -139,8 +150,9 @@ export function createTeaching(items,group){
     const inside=position&&at(x,z);
     const f=level(feet);
     if(!inside)return '';
-    const room=inside.rooms.find(r=>x>r.lo&&x<r.hi&&z<inside.hall);
-    return inside.item.name+' · '+(f+1)+' 层 · '+(room?(f+1)+'0'+(inside.rooms.indexOf(room)+1)+' 教室':inStair(inside,x,z)?'楼梯间':'走廊');
+    const localZ=inside.mapZ(z);
+    const room=inside.rooms.find(r=>x>r.lo&&x<r.hi&&localZ<inside.hall);
+    return inside.item.name+' · '+(f+1)+' 层 · '+(room?(f+1)+'0'+(inside.rooms.indexOf(room)+1)+' 教室':inStair(inside,x,localZ)?'楼梯间':'走廊');
   }
   return {plans,gates:access.gates,floor,blocked,ceiling,update};
 }

@@ -945,16 +945,16 @@ test('教学楼和一饭堂常开，商铺区与主餐厅的连接门双向可�
   for(const p of teaching.plans){
     [x,z]=arrival(p.item,campus.obstacles);y=campus.floorAt(x,z);
     walk(...p.item.interior.position);
-    walk(x,p.hall+1.7);
+    walk(x,p.mapZ(p.hall+1.7));
     for(const stair of p.stairs){
-      const hall=stair.hall+1.7;
-      walk(stair.mid,p.hall+1.7);walk(x,hall);
+      const hall=p.mapZ(stair.hall+1.7);
+      walk(stair.mid,p.mapZ(p.hall+1.7));walk(x,hall);
       for(const dir of [1,-1])for(let i=1;i<=4;i++){
-        walk(stair.mid-dir*1.14,hall);walk(x,stair.turn-1);
+        walk(stair.mid-dir*1.14,hall);walk(x,p.mapZ(stair.turn-1));
         walk(stair.mid+dir*1.14,z);walk(x,hall);
         assert.ok(Math.abs(y-p.base-(dir===1?i:4-i)*p.H)<.001);
       }
-      walk(x,p.hall+1.7);
+      walk(x,p.mapZ(p.hall+1.7));
     }
   }
   const item=campus.itemMap.get('building-26');
@@ -1001,4 +1001,13 @@ test('教学楼七处楼梯，林侧三扇门下穿连廊，铁丝网其余部�
     }
     if(i<2)assert.ok(collides(campus.obstacles,right,plans[i].s+1,.4,0));
   }
+});
+
+test('二教北廊与一教相向，庭院西门常开，砖柱护栏不可穿越',()=>{
+  const [north,south]=campus.teaching.plans;
+  assert.ok(south.item.entrance[1]<south.n);
+  const x=north.west+.15;
+  assert.ok(campus.teaching.blocked(x,north.s+4,.4,0));
+  for(let u=x-4;u<x+4;u+=.25)
+    assert.ok(!collides(campus.obstacles,u,south.n-2.45,.75,0));
 });
