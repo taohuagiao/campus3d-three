@@ -116,6 +116,18 @@ export function surfaces() {
         ctx.lineWidth=7;
         ctx.strokeRect(0,0,256,256);
       }],
+      gateStone: [256,256,ctx=>{
+        ctx.fillStyle='#999d9e';
+        ctx.fillRect(0,0,256,256);
+        for(let row=0;row<8;row++)for(let col=0;col<4;col++){
+          ctx.fillStyle=['#c6c7c5','#c1c3c2','#c9cac8','#c4c6c6'][(row*7+col*3+row*col)%4];
+          ctx.fillRect(col*64,row*32,63,31);
+          for(let i=0;i<96;i++){
+            ctx.fillStyle=i%2?'#ffffff32':'#363c4024';
+            ctx.fillRect(col*64+(i*37+row*11)%63,row*32+(i*i*7+col*13+i)%31,1,1);
+          }
+        }
+      }],
       concrete: [128,128,ctx=>{
         ctx.fillStyle='#bab7ae';
         ctx.fillRect(0,0,128,128);
@@ -176,7 +188,8 @@ export function surfaces() {
     const repeat = type==='courtBlue' ? Math.max(1,Math.round((maxX-minX)/19)) : 1;
     for (let i=0; i<uv.count; i++) {
       const x = position.getX(i), z = position.getZ(i);
-      if(type==='pavers') uv.setXY(i,x/2,z/2);
+      if(type==='gateStone')uv.setXY(i,x/4,z/4);
+      else if(type==='pavers') uv.setXY(i,x/2,z/2);
       else if(type==='trailBrick') uv.setXY(i,x/2.4,z/2.4);
       else if(type==='steppingStone') uv.setXY(i,x/2,z/3.3);
       else if(type==='clay'||type==='concrete')uv.setXY(i,x/3.4,z/3.4);

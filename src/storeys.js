@@ -210,6 +210,7 @@ export function createStoreys(item,hall){
       const k=builder(),walls=[];
       const list=lab.rooms.filter(r=>l||r.side!=='entry').map(r=>fitLab(k,walls,r,H,l));
       const mesh=k.finish();
+      mesh.position.y=l*H;
       mesh.visible=false;
       root.add(mesh);
       fits.set(key,{mesh,walls,list});

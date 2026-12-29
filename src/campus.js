@@ -120,7 +120,8 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
     const sidewalk=['survey-entry-walk','survey-lab-walk'].includes(props.id);
     const rear={'survey-rear-yard':'clay','ground-70':'concrete','survey-rear-top':'concrete'}[props.id];
     const trail=props.trailFinish;
-    const map = surface(geometry, props.groundType==='sidewalk'?'pavers':trail || rear || (square?'square':sidewalk?'sidewalk':props.groundType), bounds);
+    const finish=props.groundType==='sidewalk' && trail!=='gateStone'?'pavers':trail;
+    const map = surface(geometry, finish || rear || (square?'square':sidewalk?'sidewalk':props.groundType), bounds);
     if(trail==='steppingStone'){
       const r=ringToLocal(rings[0]),n=(r.length-1)/2;
       const line=r.slice(0,n).map(([x,z],i)=>new THREE.Vector2((x+r[2*n-1-i][0])/2,(z+r[2*n-1-i][1])/2));

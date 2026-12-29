@@ -1191,3 +1191,24 @@ test('切换时立即返回新选择，快速切回和起势结束后保留最�
   assert.equal(w.avatar,'dragon');
   assert.ok(dragon.visible);
 });
+
+test('北门两侧楼前铺地平齐，东侧人行道缺口通往七号实训楼正门',()=>{
+  const lab=campus.itemMap.get('building-6');
+  assert.equal(lab.entranceYaw,-Math.PI/2);
+  const {z}=local(1157,235);
+  assert.equal(lab.entrance[1],z);
+  for(const u of [1080,1096,1144,1155]){
+    for(const v of [205,235,275]){
+      const p=local(u,v);
+      assert.ok(Math.abs(campus.floorAt(p.x,p.z)-2.4)<.02);
+    }
+  }
+  let y=campus.floorAt(local(1120,235).x,z);
+  for(let u=1120;u<=1160;u+=.25){
+    const {x}=local(u,235);
+    assert.ok(!collides(campus.obstacles,x,z,.44,y),String(u));
+    const next=campus.floorAt(x,z,y);
+    assert.ok(Math.abs(next-y)<.15,[u,y,next].join());
+    y=next;
+  }
+});

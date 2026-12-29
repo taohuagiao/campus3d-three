@@ -169,6 +169,8 @@ export function terraceHeight(x,z) {
   h=mix(h,street,band(810,840,1426,1440,u)*band(152,162,178,189,v));
   h=mix(h,0,band(1066,1072,1167,1173,u)*(1-smoothstep(172,185,v)));
   h=mix(h,gateRise,band(1075,1078,1155,1157,u)*band(157,162,279,302,v));
+  // Keep both lab forecourts level. Absorb the driveway grade in the tree strips.
+  h=mix(h,labRise,(1-band(1098,1112,1128,1142,u))*band(1074,1075,1157,1158,u)*band(181,193,282,302,v));
   // A level landing spans the dorm turn, with the rise confined to
   // the cross street rather than spilling over the shoulders.
   h=mix(h,cross,band(1165,1171,1246,1254,u)*band(409,414,424,432,v));

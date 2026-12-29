@@ -213,13 +213,21 @@ export function registerCampus(source) {
   road('labs-east','实训楼北路东段',11,[1156,171],[1275,173],[1419,172]);
   add('gate-turn','正门内丁字路口','apron',[[1091,307],[1100,302],[1107,295],[1113,279],
     [1127,279],[1133,295],[1140,302],[1149,307]]);
-  path('gate-inner','正门横向步道',9,[1085,235],[1150,235]);
+  path('gate-inner','七号实训楼正门步道',11,[1127,235],[1142,235]);
+  geo.features.at(-1).properties.trailFinish='pavers';
   for(const s of [-1,1]){
     const side=s<0?'西':'东', x=1120+s*29;
     const offset=points=>points.map(([u,v])=>[1120+s*u,v]);
     path('gate-edge'+s,'正门'+side+'侧人行道',8,...offset([[41,98],[41,162],[36,174],[23,186],[22,202]]));
-    path('gate-walk'+s,'正门'+side+'侧楼前通道',13,[x,190],[x,235],[x,277],[1120+s*32,307]);
-    add('gate-bed'+s,'正门'+side+'绿带','green',offset([[9,195],[21,195],[21,278],[16,290],[10,276]]));
+    const start=s<0?199:193,end=s<0?281:282,outer=s<0?45:37;
+    add('gate-yard'+s,'北门'+side+'侧楼前石板广场','apron',
+      offset([[22,start],[outer,start],[outer,end],[22,end]]));
+    Object.assign(geo.features.at(-1).properties,{paving:'sidewalk',trailFinish:'gateStone'});
+    path('gate-walk'+s,'正门'+side+'侧楼前通道',10,[x,end-1],[1120+s*32,307]);
+    for(const [a,b] of s<0?[[195,291]]:[[193,229.5],[240.5,291]]){
+      add('gate-bed'+s+'-'+a,'北门'+side+'侧树池人行道','sidewalk',
+        offset([[7.5,a],[22,a],[22,b],[7.5,b]]));
+    }
   }
   // The lane past Wisdom Spring meets the tangent of the lake ring.
   road('lab-west','九、十号实训楼间路',9,[773,175],[773,266],[775,287],[782,295],[850,295],[884,313]);

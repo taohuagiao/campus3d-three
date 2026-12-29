@@ -1,3 +1,4 @@
+import { terraceHeight } from './terraces.js';
 import { gate, local } from './survey.js';
 import { sign } from './architecture.js';
 
@@ -64,22 +65,23 @@ export function buildMainGate(group,{box,post,crown},{tree,palm,addBarrier}) {
     box(edge,.93,bz,1.48,1.39,.49,steel);
     for(let i=0;i<6;i++)box(edge-.6+i*.24,1.04,bz,.07,1.61,.56,cream);
     addBarrier(edge,bz,1.48,.56);
-    for(const [v,length] of [[213,17],[263,23]]){
-      const p=local(1120+s*15,v);
+    for(const [v,length] of s<0?[[239,44]]:[[211,16],[261,21]]){
+      const p=local(1120+s*16,v);
       for(let j=0;j<length;j++){
         const z=p.z-length/2+j+.5;
-        box(p.x,.31,z,5.9,.28,1.01,'#748a40');
-        for(const k of [-1,1])box(p.x+k*2.95,.37,z,.2,.29,1.01,cream);
+        const rise=terraceHeight(p.x+2.15,z)-terraceHeight(p.x-2.15,z);
+        box(p.x,.31,z,Math.hypot(4.3,rise),.28,1.01,'#748a40',0,0,Math.atan2(rise,4.3));
+        for(const k of [-1,1])box(p.x+k*2.15,.37,z,.2,.29,1.01,cream);
       }
-      for(let j=0;j<length;j+=1.3)crown(p.x+s*1.9,.76,p.z-length/2+j+.6,1.72,1.09,1.8,j%2<1?'#934f46':'#658235');
+      for(let j=0;j<length;j+=1.3)crown(p.x+s*1.1,.76,p.z-length/2+j+.6,1.72,1.09,1.8,j%2<1?'#934f46':'#658235');
     }
     for(const v of [204,221,251,270]){
-      const p=local(1120+s*15,v);
+      const p=local(1120+s*16,v);
       if(s<0)tree(p.x,p.z,.94);
       else palm(p.x,p.z);
     }
     for(const v of [225,270]){
-      const p=local(1120+s*10,v);
+      const p=local(1120+s*12,v);
       post(p.x,3.2,p.z,.15,6,.15,steel);
       box(p.x-s*.52,6.22,p.z,1.24,.14,.24,cream);
     }
