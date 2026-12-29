@@ -64,7 +64,7 @@ export function openHall(geo,solid,p,offset){
       let t=j*n;
       for(const [a,b,l,r] of rects)for(let k=j;k<j+6;k++){
         const s=((u(k)<0?a:b)-u(j))/(u(j+1)-u(j));
-        const y=position.getY(k)>0?r:l;
+        const y=position.getY(k)>h/2?r:l;
         for(let q=0;q<n;q++){
           const value=old[j*n+q];
           out[t++]=value+s*(old[(j+1)*n+q]-value)+y/h*(old[(j+2)*n+q]-value);

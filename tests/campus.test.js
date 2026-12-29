@@ -1103,3 +1103,16 @@ test('31 栋建筑均有室内落点，新增入口从室外可双向步行',()=
   }
   assert.deepEqual(errors,[]);
 });
+
+test('图书馆侧廊通往阅览室和图书流通库，体育馆两场相通',()=>{
+  for(const s of [-1,1]){
+    for(let v=-12;v< -3.8;v+=.2)assert.ok(!collides(campus.obstacles,libraryDoor.x+s*14,libraryDoor.z+v,.75,4.7));
+    for(let x=14;x<28;x+=.2)assert.ok(!collides(campus.obstacles,libraryDoor.x+s*x,libraryDoor.z-3.8,.75,4.7));
+  }
+  const gym=campus.itemMap.get('building-28');
+  const [x,z]=gym.interior.position;
+  for(let v=0;v<=33;v+=.2){
+    const offset=v<5?v*.8:v<14?4:Math.max(0,4-(v-14)*.8);
+    assert.ok(!collides(campus.obstacles,x+offset,z-v,.75));
+  }
+});
