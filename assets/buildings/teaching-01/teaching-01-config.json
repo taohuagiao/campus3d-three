@@ -1,0 +1,13 @@
+{
+ "units":"m", "origin":"main footprint centre at grade, Blender +Y north, GLB +Z south",
+ "campusXZ":[-233.887372,-137.890808],
+ "layout":"offsets in metres east and north from SW corner",
+ "width":30.24652,"depth":23.55484,"levels":5,"rise":4.2,"base":0.45,
+ "room":{"count":1,"width":21.67667,"gallery":3.6,"doors":[3.15,20.02667],"doorWidth":2.24,
+ "windows":[6.3,10.18,14.06,17.16],"windowWidth":2.83,"sill":0.88,"windowHeight":2.28,"rearBays":5,"lights":4},
+ "galleryBays":5,"railHeight":1.11,"railWall":0.89,
+ "stair":{"offset":0.35,"flightWidth":2.35,"run":3.84,"landing":2.5,"rearInset":0.35,"steps":13},
+ "entry":[20.02667,0],"bridge":{"start":[21.67667,0],"length":15.33804,"bays":2},
+ "parapet":0.93,"equipment":{"drains":[0.56,21.34],"ac":[]},
+ "palette":{"door":"435a70","curtain":"a4bb7e","frame":"837e70","tile":"ffffff","brick":"ffffff"}
+}
