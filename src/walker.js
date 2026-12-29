@@ -7,6 +7,7 @@ import { createTransform } from './transform.js';
 import { collides, indoorCeiling } from './campus.js';
 import { stanceDuration } from './stance.js';
 import { laughAudio,dragonCall } from './laughter.js';
+import { FROG_SCALE } from './baby.js';
 
 export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall()){
   const {camera,obstacles}=controls;
@@ -96,9 +97,18 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
         const state=controls.walkState;
         const ground=controls.groundHeightAt(state.position.x,state.position.z);
         root.visible=enabled;
-        root.position.set(state.position.x,ground,state.position.z);
-        root.rotation.y=state.yaw+Math.PI;
+        // Start rising only in the second half, once the camera is close.
+        if(t.fromMode!=='walk'){
+          const k=THREE.MathUtils.clamp((t.elapsed/t.duration-.6)/.4,0,1);
+          rise=k;
+        }
+        const rp=easeOut(rise);
+        const bury=(1-rp)*1.55;
+        const shudder=(1-rp)*Math.sin(time*34)*.035;
+        root.position.set(state.position.x,ground-bury,state.position.z);
+        root.rotation.set((1-rp)*.28,state.yaw+Math.PI,shudder);
         heading=state.yaw+Math.PI;
+        previousWalk=true;
         return camera;
       }
       if(t.fromMode==='walk' && root.visible){
@@ -112,11 +122,11 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
       end();
       if(previousWalk)transform.reset();
       previousWalk=root.visible=false;
+      rise=0;
       return camera;
     }
     if(!previousWalk) {
       last.copy(p);
-      rise=0;
       heading=controls.yaw+Math.PI;
       followGround=indoorBack=undefined;
       framing=0;
@@ -184,8 +194,11 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     const pitch=clip ? -.105 : THREE.MathUtils.clamp(controls.pitch-.23,-1.08,.16);
     const yaw=clip?.yaw ?? controls.yaw;
     const sx=Math.sin(yaw),sz=Math.cos(yaw);
-    const range=clip ? Math.max(2.49,2.28/camera.aspect) :
-      (3.65-1.47*closeUp)*Math.max(1,Math.min(1.36,.53/camera.aspect));
+    // The frog is rendered 1.5x larger, so its follow and stance shots scale too.
+    const big=(clip ? clip.avatar : transform.avatar)==='frog' ? FROG_SCALE : 1;
+    const eye=1.26*big;
+    const range=clip ? Math.max(2.49,2.28/camera.aspect)*big :
+      (3.65-1.47*closeUp)*Math.max(1,Math.min(1.36,.53/camera.aspect))*big;
     let back=range*Math.cos(pitch);
     const requestedBack=back;
     const indoor=!clip&&Number.isFinite(indoorCeiling(obstacles,p.x,p.z,ground));
@@ -194,7 +207,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
       const px=p.x+sx*d,pz=p.z+sz*d;
       if(indoor){
         const ceiling=indoorCeiling(obstacles,px,pz,ground);
-        const rayY=ground+controls.jumpOffset+1.26-closeUp*.45-Math.tan(pitch)*d;
+        const rayY=ground+controls.jumpOffset+eye-closeUp*.45-Math.tan(pitch)*d;
         if(rayY>ceiling-.24||rayY<controls.groundHeightAt(px,pz)+.24){
           back=d-.22;
           break;
@@ -213,8 +226,8 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     // Smooth small stair height changes on the lens only, never on the feet.
     if(followGround===undefined || distance>2 || Math.abs(ground-followGround)>.5)followGround=ground;
     else followGround=damp(followGround,ground,17,dt);
-    if(clip)target.set(p.x-.045*sz,ground+.68,p.z+.045*sx);
-    else target.set(p.x,followGround+controls.jumpOffset+(1.26-closeUp*.45),p.z);
+    if(clip)target.set(p.x-.045*sz,ground+.68*big,p.z+.045*sx);
+    else target.set(p.x,followGround+controls.jumpOffset+(eye-closeUp*.45),p.z);
     const blend=indoor?THREE.MathUtils.smoothstep(back,.36,1.34):1;
     if(blend<1){
       target.y=THREE.MathUtils.lerp(p.y,target.y,blend);
@@ -222,7 +235,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     }
     const x=target.x+sx*back,z=target.z+sz*back;
     const height=Math.max(target.y-Math.tan(pitch)*back,
-      controls.groundHeightAt(x,z)+.44, back<requestedBack && !clip && !indoor ? target.y+Math.max(0,2.25-back) : -Infinity);
+      controls.groundHeightAt(x,z)+.44*big, back<requestedBack && !clip && !indoor ? target.y+Math.max(0,2.25*big-back) : -Infinity);
     const ceiling=Math.min(libraryCeiling(x,z,ground),indoorCeiling(obstacles,x,z,ground));
     follow.position.set(x,Math.min(height,ceiling-.18),z);
     if(clip){
