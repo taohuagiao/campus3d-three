@@ -309,9 +309,13 @@ export class TourControls {
 
   _poseFor(mode) {
     if (mode === 'overview') {
-      const { position, target } = this.overviewState;
+      const { position, target: saved } = this.overviewState;
       const eye = position.clone();
-      return { position: eye, target: target.clone(), fov: this.camera.userData.overviewFov ?? this.camera.fov,
+      // Match the target height _clampOverview will apply on arrival, so the
+      // final frame does not re-aim the camera and cause a visible jerk.
+      const target = saved.clone();
+      target.y = Math.max(target.y, Math.max(0, this.terrain.heightAtLocal(target.x, target.z)));
+      return { position: eye, target, fov: this.camera.userData.overviewFov ?? this.camera.fov,
         quaternion: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, target, this.camera.up)) };
     }
     if (mode === 'walk' && this.walkThirdPerson) return this._thirdPersonPose(this.walkState);
