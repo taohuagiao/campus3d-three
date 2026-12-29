@@ -233,6 +233,12 @@ export function createStoreys(item,hall){
   // Reuse one fitted floor while walking. Stair flights and landings
   // are permanent so looking into the stairwell shows adjacent levels.
   root.add(repeated);
+  // The dining hall is visible through its entrances even from outside.
+  if(food)for(let l=1;l<levels;l++){
+    const floor=repeated.clone();
+    floor.position.y=l*H;
+    root.add(floor);
+  }
   const frame=builder(),{box}=frame;
   for(const stair of flights){
     const {x:a,z:b}=stair;
@@ -327,7 +333,7 @@ export function createStoreys(item,hall){
   }
   root.add(frame.finish());
   root.position.y=ground-base;
-  root.visible=false;
+  root.visible=food;
   const index=y=>Number.isFinite(y)?clamp(Math.round((y-ground)/H),levels-1):entry;
   const near=(a,b)=>a>=bounds.minX-(food?11:1)&&a<=bounds.maxX+1&&b>=bounds.minZ-1&&b<=bounds.maxZ+(food?2:1);
   const inside=(a,b)=>pointInPolygon(a,b,main);
@@ -377,8 +383,8 @@ export function createStoreys(item,hall){
       return h==null?Infinity:h+H-.16;
     },
     update(pos,y){
-      root.visible=!!pos&&near(pos.x,pos.z);
-      if(!root.visible)return '';
+      root.visible=food||!!pos&&near(pos.x,pos.z);
+      if(!pos||!root.visible)return '';
       const l=index(y);
       if(lab){
         const current=labFloor(l);
@@ -386,7 +392,7 @@ export function createStoreys(item,hall){
         current.mesh.position.y=l*H;
       }
       upper.visible=l!==entry;
-      repeated.position.y=l*H;
+      if(!food)repeated.position.y=l*H;
       upper.position.y=l===entry?(entry===0?H:0):l*H;
       if(food){
         if(annex(pos.x,pos.z))return '第二食堂 · 洗碗间';

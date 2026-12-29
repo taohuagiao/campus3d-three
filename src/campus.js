@@ -202,6 +202,13 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     outerRings.push(localRing);
     const solid=rings.map(ringToLocal);
     if(parts[index]===plan?.main)openHall(geometry,solid,plan,refined?0:.055);
+    if(plan?.id===27){
+      // Share the cut facade so the inside face has exactly the same doorways.
+      const lining=new THREE.Mesh(geometry,new THREE.MeshLambertMaterial({color:0xf2f1e9,side:THREE.BackSide}));
+      lining.position.copy(mesh.position);
+      lining.name='第二食堂内墙';
+      meshGroup.add(lining);
+    }
     if(props.id==='building-25')openLibraryFacade(geometry,solid);
     if(parts[index]!==plan?.main&&props.id!=='building-25')obstacles.push(solid);
     const bounds = ringBounds(localRing);
