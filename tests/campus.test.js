@@ -638,8 +638,10 @@ test('图书馆侧入时步行与跟随相机保持在梯下，正面上楼可�
     const c=new TourControls(camera,canvas,{terrain,obstacles:campus.obstacles,floorAt:campus.floorAt});
     const walker=createWalker(c,await loadFrog(frogBytes));
     c.setMode('walk');
+    for(let i=0;i<120;i++)c.update(1/60);
     c.pitch=0;
     camera.position.set(x+15,1.99,z+6.6);
+    c.walkState.position.copy(camera.position);c.walkState.yaw=Math.PI/2;
     c.yaw=Math.PI/2;
     c.keys.add('KeyW');
     for(let i=0;i<150;i++){
@@ -791,9 +793,11 @@ test('智慧广场从人行道步行下场上舞台，沿原路返回，跟随�
   try{
     const w=createWalker(c,await loadFrog(frogBytes));
     c.setMode('walk');
+    for(let i=0;i<120;i++)c.update(1/60);
     const [x,z]=plazaPoint(96,.65);
     camera.position.set(x,campus.floorAt(x,z)+1.7,z);
-    c.yaw=.65+Math.PI;
+    c.walkState.position.copy(camera.position);
+    c.yaw=.65+Math.PI;c.walkState.yaw=c.yaw;
     let last=w.update(1/60).position.y;
     for(const key of ['KeyW','KeyS']){
       c.keys.add(key);
@@ -851,6 +855,7 @@ test('奶龙边跑跳边叫，奶蛙大笑暂停键盘与摇杆输入但不清�
   const c=new TourControls(camera,canvas,{terrain:{heightAtLocal:()=>0},floorAt:()=>0,obstacles:[]});
   try{
     c.setMode('walk');
+    for(let i=0;i<120;i++)c.update(1/60);
     const calls=[];
     const w=createWalker(c,frog,{start(){calls.push('laugh')},stop(){}},{start(){calls.push('call')},stop(){calls.push('stop')}});
     const tick=()=>{c.update(1/60);return w.update(1/60)};

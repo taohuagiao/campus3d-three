@@ -81,6 +81,15 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   }
   function update(dt) {
     const p=camera.position;
+    if(controls.transitioning && walking() && controls.walkState){
+      const state=controls.walkState;
+      const ground=controls.groundHeightAt(state.position.x,state.position.z);
+      root.visible=enabled;
+      root.position.set(state.position.x,ground,state.position.z);
+      root.rotation.y=state.yaw+Math.PI;
+      heading=state.yaw+Math.PI;
+      return camera;
+    }
     if(!walking()){
       end();
       if(previousWalk)transform.reset();

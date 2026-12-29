@@ -54,6 +54,10 @@ export class TourControls {
     };
 
     this.overviewState = { position: this.home.position.clone(), target: this.home.target.clone() };
+    this.transition = null;
+    const start = new THREE.Vector3(gate.x, this.floorAt(gate.x, gate.z - 22) + EYE_HEIGHT, gate.z - 22);
+    this.walkState = { position: start.clone(), yaw: Math.PI, pitch: .05 };
+    this.flyState = { position: new THREE.Vector3(gate.x, start.y + 16, gate.z - 34), yaw: Math.PI, pitch: -.22 };
     this.orbit = new OrbitControls(camera, domElement);
     this.orbit.enableDamping = true;
     this.orbit.dampingFactor = 0.075;
@@ -297,105 +301,166 @@ export class TourControls {
     this.pitch = clamp(euler.x, -1.15, 1.15);
   }
 
-  setMode(mode) {
-    if (mode === this.mode) return;
-    const previous = this.mode;
+  get transitioning(){ return this.transition !== null; }
 
+  _playFov(){ return Math.max(62, this.camera.userData.overviewFov ?? this.camera.fov); }
+
+  _poseFor(mode) {
+    if (mode === 'overview') {
+      const { position, target } = this.overviewState;
+      const eye = position.clone();
+      return { position: eye, target: target.clone(), fov: this.camera.userData.overviewFov ?? this.camera.fov,
+        quaternion: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, target, this.camera.up)) };
+    }
+    const s = mode === 'walk' ? this.walkState : this.flyState;
+    return { position: s.position.clone(), yaw: s.yaw, pitch: s.pitch,
+      quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(s.pitch, s.yaw, 0, 'YXZ')), fov: this._playFov() };
+  }
+
+  _startTransition(mode, pose) {
+    const from = { position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), fov: this.camera.fov };
+    const distance = from.position.distanceTo(pose.position);
+    const angular = from.quaternion.angleTo(pose.quaternion);
+    const duration = clamp(.45 + distance / 900 + angular * .28, .45, 1.35);
+    if (mode === 'overview') pose.quaternion = new THREE.Quaternion().setFromRotationMatrix(
+      new THREE.Matrix4().lookAt(pose.position, pose.target, this.camera.up));
+    this.transition = { from, to: pose, mode, elapsed: 0, duration };
+    this.orbit.enabled = false;
+    this.flight = null;
+    this.zoom = null;
+  }
+
+  _finishTransition() {
+    const t = this.transition;
+    this.transition = null;
+    if (t.mode === 'overview') {
+      this.orbit.enabled = true;
+      this.camera.position.copy(t.to.position);
+      this.orbit.target.copy(t.to.target);
+      this.camera.lookAt(t.to.target);
+      const offset=this.camera.position.clone().sub(this.orbit.target);
+      this.orbit.maxPolarAngle=Math.max(this.manualLimit,new THREE.Spherical().setFromVector3(offset).phi);
+      this.orbit.update();
+      this._clampOverview();
+    } else {
+      const s = t.mode === 'walk' ? this.walkState : this.flyState;
+      this.camera.position.copy(s.position);
+      this.yaw = s.yaw; this.pitch = s.pitch;
+      this._syncCameraFromAngles();
+    }
+    this.camera.fov = t.to.fov;
+    this.camera.updateProjectionMatrix();
+  }
+
+  setMode(mode, { item = null } = {}) {
+    if (mode === this.mode && !this.transition) return;
+    if (mode === this.mode && this.transition && this.transition.mode === mode) return;
+    const previous = this.mode;
     if (previous === 'overview') {
       this.overviewState.position.copy(this.camera.position);
       this.overviewState.target.copy(this.orbit.target);
+    } else if (previous === 'walk') {
+      this.walkState = { position: this.camera.position.clone(), yaw: this.yaw, pitch: this.pitch };
+    } else {
+      this.flyState = { position: this.camera.position.clone(), yaw: this.yaw, pitch: this.pitch };
     }
-
     this.mode = mode;
-    this.zoom = null;
     this.keys.clear();
-    this.flight = null;
     this.lookPointerId = null;
-    this.setJoystick(0,0);
+    this.setJoystick(0, 0);
     this.laughLocked = false;
     this.jumpOffset = 0;
     this.verticalVelocity = 0;
     this.onGround = true;
 
-    if (mode === 'overview') {
-      this.orbit.enabled = true;
-      this.camera.position.copy(this.overviewState.position);
-      this.orbit.target.copy(this.overviewState.target);
-      this.orbit.update();
-      this._clampOverview();
-    } else {
-      this.orbit.enabled = false;
-      if (mode === 'walk') {
-        if (previous === 'overview' || !this.bounds.walkable(this.camera.position.x,this.camera.position.z) || collides(this.obstacles,this.camera.position.x,this.camera.position.z)) {
-          this.walkTo();
-        } else {
-          this._anglesFromCamera();
-          this.camera.position.y = this.groundHeightAt(this.camera.position.x,this.camera.position.z) + EYE_HEIGHT;
-        }
-      } else if (mode === 'fly') {
-        this.bounds.fly(this.camera.position);
-        this._anglesFromCamera();
+    if (mode === 'walk') {
+      const mustReset = previous === 'overview' || item ||
+        !this.bounds.walkable(this.walkState.position.x, this.walkState.position.z) ||
+        collides(this.obstacles, this.walkState.position.x, this.walkState.position.z);
+      if (mustReset) {
+        const [x, z] = item ? arrival(item, this.obstacles) : [gate.x, gate.z - 22];
+        const yaw = item ? Math.atan2(x - item.anchor.x, z - item.anchor.z) : Math.PI;
+        this.walkState = { position: new THREE.Vector3(x, this.floorAt(x, z) + EYE_HEIGHT, z), yaw, pitch: item?.height ? 0.2 : 0.05 };
       }
-      this._syncCameraFromAngles();
+    } else if (mode === 'fly') {
+      this.bounds.fly(this.flyState.position);
     }
+    this._startTransition(mode, this._poseFor(mode));
     this.onModeChange(mode);
   }
 
   walkTo(item) {
     const [x,z] = item ? arrival(item, this.obstacles) : [gate.x,gate.z-22];
-    this.camera.position.set(x, this.groundHeightAt(x,z)+EYE_HEIGHT, z);
-    this.yaw = item ? Math.atan2(x-item.anchor.x,z-item.anchor.z) : Math.PI;
-    this.pitch = item?.height ? 0.2 : 0.05;
+    this.walkState = {
+      position: new THREE.Vector3(x, this.floorAt(x, z) + EYE_HEIGHT, z),
+      yaw: item ? Math.atan2(x-item.anchor.x, z-item.anchor.z) : Math.PI,
+      pitch: item?.height ? 0.2 : 0.05,
+    };
     this.jumpOffset = this.verticalVelocity = 0;
     this.onGround = true;
-    this._syncCameraFromAngles();
+    if (this.mode === 'walk') this._startTransition('walk', this._poseFor('walk'));
   }
 
   focusHome() {
-    this.setMode('overview');
-    this._flyTo(this.home.position, this.home.target, 0.9);
+    if (this.mode !== 'overview') {
+      this.setMode('overview');
+    }
+    this.overviewState.position.copy(this.home.position);
+    this.overviewState.target.copy(this.home.target);
+    this._startTransition('overview', this._poseFor('overview'));
   }
 
   focusItem(item) {
-    this.setMode('overview');
+    let position, target;
     if (views[item.id]) {
-      const [eye,look] = views[item.id];
-      this._flyTo(new THREE.Vector3(...eye), new THREE.Vector3(...look), 1.1);
-      return;
+      const [eye, look] = views[item.id];
+      position = new THREE.Vector3(...eye); target = new THREE.Vector3(...look);
+    } else {
+      const box = item.box;
+      const center = box.getCenter(new THREE.Vector3());
+      const size = box.getSize(new THREE.Vector3());
+      target = new THREE.Vector3(center.x, center.y, center.z);
+      const span = Math.max(size.x, size.z, size.y || 0);
+      const distance = clamp((span * 1.36 + (item.height || 0)) / Math.min(1, this.camera.aspect), 55, 480);
+      const direction = new THREE.Vector3(0.58, 0.78, 1).normalize();
+      position = target.clone().addScaledVector(direction, distance);
     }
-    const box = item.box;
-    const center = box.getCenter(new THREE.Vector3());
-    const size = box.getSize(new THREE.Vector3());
-    const target = new THREE.Vector3(center.x, center.y, center.z);
-    const span = Math.max(size.x, size.z, size.y || 0);
-    const distance = clamp((span * 1.36 + (item.height || 0)) / Math.min(1,this.camera.aspect), 55, 480);
-    const direction = new THREE.Vector3(0.58, 0.78, 1).normalize();
-    const destination = target.clone().addScaledVector(direction, distance);
-    this._flyTo(destination, target, 0.85);
+    if (this.mode !== 'overview') {
+      this.mode='overview';
+      this.orbit.enabled=true;
+      this.onModeChange('overview');
+    }
+    this.overviewState.position.copy(position);
+    this.overviewState.target.copy(target);
+    this._startTransition('overview', this._poseFor('overview'));
   }
 
   _flyTo(destination, target, duration = 0.8) {
-    this.zoom = null;
-    const fromPosition = this.camera.position.clone();
-    const fromTarget = this.orbit.target.clone();
-    const toPosition = destination.clone();
-    const toTarget = target.clone();
-    // Drain pending damping without carrying the old drag into the destination.
-    this.orbit.enableDamping = false;
-    this.orbit.update();
-    this.orbit.enableDamping = true;
-    this.camera.position.copy(fromPosition);
-    this.orbit.target.copy(fromTarget);
-    this.camera.lookAt(fromTarget);
-    this.flight = {
-      fromPosition, fromTarget, toPosition, toTarget,
-      elapsed: 0,
-      duration,
-    };
+    if (this.mode !== 'overview') return;
+    this.overviewState.position.copy(destination);
+    this.overviewState.target.copy(target);
+    const pose = this._poseFor('overview');
+    pose.quaternion = new THREE.Quaternion().setFromRotationMatrix(
+      new THREE.Matrix4().lookAt(pose.position, pose.target, this.camera.up));
+    const from = { position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), fov: this.camera.fov };
+    this.transition = { from, to: pose, mode: 'overview', elapsed: 0, duration };
     this.orbit.enabled = false;
+    this.flight = null;
+    this.zoom = null;
   }
 
   update(dt) {
+    if (this.transition) {
+      const t = this.transition;
+      t.elapsed += dt;
+      const k = easeInOutCubic(clamp(t.elapsed / t.duration, 0, 1));
+      this.camera.position.lerpVectors(t.from.position, t.to.position, k);
+      this.camera.quaternion.slerpQuaternions(t.from.quaternion, t.to.quaternion, k);
+      this.camera.fov = THREE.MathUtils.lerp(t.from.fov, t.to.fov, k);
+      this.camera.updateProjectionMatrix();
+      if (t.elapsed >= t.duration) this._finishTransition();
+      return;
+    }
     if (this.mode === 'overview') {
       if (this.flight) {
         this.flight.elapsed += dt;

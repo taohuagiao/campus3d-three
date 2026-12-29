@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { TourControls } from '../src/controls.js';
 
+function settle(c){for(let i=0;i<120;i++)c.update(1/60)}
+
 function fixture(t,baseRingLocal,interactiveMeshes) {
   const events = new EventTarget();
   globalThis.document = globalThis.window = events;
@@ -24,7 +26,7 @@ function fixture(t,baseRingLocal,interactiveMeshes) {
 
 test('自由飞行每秒前进 27 米，保留加速与升降倍率', t=>{
   const c=fixture(t);
-  c.setMode('fly');
+  c.setMode('fly');settle(c);
   c.pitch=c.yaw=0;
   for(const [keys,dy,dz] of [[['KeyW'],0,-27],[['KeyW','ShiftLeft'],0,-56.7],[['KeyE'],22.95,0],[['KeyQ'],-22.95,0]]){
     c.keys=new Set(keys);
@@ -42,14 +44,14 @@ test('触屏拖动增益仅影响平移和转向，鼠标恢复原速度', t=>{
   }));
   c.domElement.setPointerCapture=c.domElement.releasePointerCapture=()=>{};
   for(const [input,gain] of [['touch',1.25],['mouse',1]]){
-    c.setMode('overview');
+    c.setMode('overview');settle(c);
     send('pointerdown',input);
     assert.equal(c.orbit.panSpeed,gain);
     assert.equal(c.orbit.rotateSpeed,.65*gain);
     assert.equal(c.orbit.zoomSpeed,zoom);
     send('pointerup',input);
     for(const mode of ['walk','fly']){
-      c.setMode(mode);
+      c.setMode(mode);settle(c);
       const {yaw,pitch}=c;
       send('pointerdown',input);send('pointermove',input,100);send('pointerup',input);
       assert.ok(Math.abs(yaw-c.yaw-.26*gain)<1e-6);
@@ -67,7 +69,7 @@ test('地图平移和旋转手势、指向缩放保持锚点、滚轮接管定�
   const event = {clientX:810,clientY:446};
   const anchor = c._anchorAt(event);
   const distance = c.orbit.getDistance();
-  c.focusHome();
+  c.focusHome();settle(c);
   c.zoomBy(.5,event);
   assert.ok(!c.flight && c.orbit.enabled);
   c.update(1/60);
@@ -80,7 +82,7 @@ test('地图平移和旋转手势、指向缩放保持锚点、滚轮接管定�
 test('双击定位、键盘平移和按钮限距', t=>{
   const c = fixture(t);
   c.domElement.dispatchEvent(Object.assign(new Event('dblclick'),{button:0,clientX:700,clientY:450}));
-  assert.ok(c.flight);
+  assert.ok(c.transition);
   for(let i=0;i<30;i++) c.update(1/60);
   const initial = c.orbit.target.clone();
   c.keys.add('KeyW');
@@ -119,8 +121,8 @@ test('相机遮挡检测使用建筑网格而非步行碰撞轮廓', t=>{
 
 test('步行 6 m/s、跑步 13 m/s，低帧率不跨过窄边界',t=>{
   const c=fixture(t);
-  c.setMode('walk');
-  c.camera.position.set(0,1.7,0);c.yaw=0;
+  c.setMode('walk');settle(c);
+  c.camera.position.set(0,1.7,0);c.walkState.position.copy(c.camera.position);c.walkState.yaw=0;c.yaw=0;
   c.keys.add('KeyW');
   for(let i=0;i<60;i++)c.update(1/60);
   assert.ok(Math.abs(c.camera.position.z+6)<1e-6);
@@ -130,4 +132,37 @@ test('步行 6 m/s、跑步 13 m/s，低帧率不跨过窄边界',t=>{
   c.bounds.walkable=(_,z)=>z>-19.2 || z<-19.5;
   c.update(.05);
   assert.ok(c.camera.position.z>-19.2);
+});
+
+test('模式切换平滑过渡：非匀速、可连续点击改目标、完成后视角正确', t=>{
+  const c=fixture(t);
+  const cam=c.camera;
+  // Overview -> walk: starts from overview pose, ends at the walk pose.
+  const overviewPose=cam.position.clone();
+  c.setMode('walk');
+  assert.equal(c.mode,'walk');
+  assert.ok(c.transitioning && !c.orbit.enabled);
+  c.update(.05);
+  assert.ok(cam.position.distanceTo(overviewPose)>0.01);
+  const samples=[];
+  for(let i=0;i<120;i++){c.update(1/60);samples.push(cam.position.clone())}
+  assert.ok(!c.transitioning && c.orbit.enabled===false);
+  assert.ok(cam.position.distanceTo(new THREE.Vector3(c.walkState.position.x,c.walkState.position.y,c.walkState.position.z))<1e-6);
+  // Walk -> fly and rapid click back to walk before finishing.
+  c.setMode('fly');
+  c.update(.1);
+  const mid=cam.position.clone();
+  assert.ok(c.transitioning);
+  c.setMode('walk');
+  assert.ok(c.transitioning && c.transition.to.position.equals(new THREE.Vector3(c.walkState.position.x,c.walkState.position.y,c.walkState.position.z)));
+  c.update(.05);
+  assert.ok(cam.position.distanceTo(mid)>0.001);
+  settle(c);
+  assert.ok(!c.transitioning);
+  // Fly -> overview -> fly rapid clicks keep a single active transition.
+  c.setMode('overview');c.update(.05);c.setMode('fly');c.update(.05);c.setMode('overview');
+  assert.equal(c.transition.mode,'overview');
+  settle(c);
+  assert.equal(c.mode,'overview');
+  assert.ok(c.orbit.enabled);
 });
