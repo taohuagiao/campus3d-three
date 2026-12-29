@@ -273,17 +273,22 @@ export function createStoreys(item,hall){
   extra.forEach((r,i)=>furnish(upperKit.box,upperBlocks,r,H,kind(i),i));
   const upper=upperKit.finish();
   upper.position.y=entry===0?H:0;
-  root.add(upper);
+  if(!residence)root.add(upper);
   // Reuse one fitted floor while walking. Stair flights and landings
   // are permanent so looking into the stairwell shows adjacent levels.
-  if(!cluster)root.add(repeated);
+  if(!residence)root.add(repeated);
   if(residence)repeated.visible=false;
   // The dining hall is visible through its entrances even from outside.
-  if(food||cluster)for(let l=1;l<levels;l++){
+  if(food||residence)for(let l=1;l<levels;l++){
     const floor=repeated.clone();
     floor.visible=true;
     floor.position.y=l*H;
     root.add(floor);
+    if(residence&&extra.length&&l!==entry){
+      const infill=upper.clone();
+      infill.position.y=l*H;
+      root.add(infill);
+    }
   }
   const frame=builder(),{box}=frame;
   const court=openCourt?ringBounds(main[1]):null;
@@ -388,13 +393,35 @@ export function createStoreys(item,hall){
   }
   if(cluster){
     for(const [u,v,w,d] of edges){
-      if(d||!w||p.links.some(g=>Math.abs(g.z-v)<.02&&Math.abs(g.x-u)<=w))continue;
+      if(d||!w)continue;
+      const joint=p.links.find(g=>Math.abs(g.z-v)<.02&&Math.abs(g.x-u)<=w);
+      if(joint){
+        for(const [lo,hi] of [[u-w,joint.x-1.68],[joint.x+1.68,u+w]]){
+          if(hi>lo)box((lo+hi)/2,H*levels/2,v,hi-lo,H*levels,.12,wall);
+        }
+        continue;
+      }
       const outer=Math.abs(v-rooms[0].outer)<.02;
       if(outer){
+        // Fill the ends between balcony bays and the gables, not the openings.
+        const bays=rooms.filter(r=>Math.abs(r.x-u)<=w).sort((a,b)=>a.x-b.x);
+        let start=u-w;
+        for(const r of [...bays,{x:u+w,w:0}]){
+          const stop=r.x-r.w/2;
+          if(stop-start>.08){
+            const mid=(start+stop)/2;
+            wire(box,mid,v,stop-start);
+            for(let l=1;l<levels;l++){
+              box(mid,l*H+.35,v,stop-start,.7,.14,0xc88469);
+              box(mid,l*H+1.13,v,stop-start,.075,.09,steel);
+            }
+          }
+          start=r.x+r.w/2;
+        }
         for(const r of rooms){
           if(r.x<u-w||r.x>u+w)continue;
           for(const s of [-1,1])box(r.x+s*(r.w/2-.09),H/2,v,.2,H,.38,wall);
-          if(id!==14)wire(box,r.x,v,r.w-.36);
+          wire(box,r.x,v,r.w-.36);
         }
         continue;
       }
@@ -513,7 +540,9 @@ export function createStoreys(item,hall){
     },
     update(pos,y){
       const scan=p.gate?.update(pos,y);
-      root.visible=permanent||!!pos&&near(pos.x,pos.z);
+      const nearby=residence&&pos&&pos.x>=bounds.minX-18&&pos.x<=bounds.maxX+18&&
+        pos.z>=bounds.minZ-18&&pos.z<=bounds.maxZ+18;
+      root.visible=permanent||!!nearby||!!pos&&near(pos.x,pos.z);
       if(!pos||!root.visible)return '';
       const l=index(y);
       if(lab&&!openCourt){
@@ -522,8 +551,7 @@ export function createStoreys(item,hall){
         current.mesh.position.y=l*H;
       }
       upper.visible=l!==entry;
-      if(residence)repeated.visible=!cluster&&l>0;
-      if(!food&&!cluster)repeated.position.y=l*H;
+      if(!food&&!residence)repeated.position.y=l*H;
       if(scan)return item.name+' · '+scan;
       if(residence&&!l&&inside(pos.x,pos.z))return item.name+' · 一楼 · '+(stairs(pos.x,pos.z,y)!=null?'楼梯间':'风雨走廊');
       upper.position.y=l===entry?(entry===0?H:0):l*H;

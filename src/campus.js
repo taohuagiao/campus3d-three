@@ -221,6 +221,13 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
       side.count=indices.length-side.start;
       geometry.setIndex(indices);
     }
+    if(category==='dorm'&&parts[index]===plan?.main){
+      // Use the already cut shell: the lining cannot cover a gate or passage.
+      const inner=new THREE.Mesh(geometry,new THREE.MeshLambertMaterial({side:THREE.BackSide,color:0xf2eee4}));
+      inner.position.copy(mesh.position);
+      inner.name='宿舍内侧墙面';
+      meshGroup.add(inner);
+    }
     if(parts[index]===plan?.main&&(plan.id===27||(category==='lab'&&solid[1]))){
       // Storeys supplies the glazed facade around the original roof.
       geometry.groups[1].count=0;

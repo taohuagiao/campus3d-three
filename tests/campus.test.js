@@ -1294,3 +1294,27 @@ test('八号宿舍东门封闭，经七号楼一层连廊通行',()=>{
     assert.ok(Math.abs(campus.floorAt(passage.x,v,deck)-deck)<.32);
   }
 });
+
+test('宿舍山墙从室内可见，跨层时寝室不移动',()=>{
+  const dorms=campus.items.filter(i=>i.layout&&i.category==='dorm');
+  assert.equal(dorms.length,14);
+  campus.group.updateMatrixWorld(true);
+  for(const item of dorms){
+    const q=item.layout,wall=item.group.getObjectByName('宿舍内侧墙面');
+    const root=item.group.getObjectByName('楼层与房间');
+    const pos={x:q.x,z:q.z};
+    for(const area of campus.interiors)area.update(pos,q.deck);
+    const before=root.children.map(m=>m.position.y);
+    for(const area of campus.interiors)area.update(pos,q.deck+7);
+    assert.deepEqual(root.children.map(m=>m.position.y),before,item.name);
+    const ring=q.main[0];
+    for(let j=1;j<ring.length;j++){
+      const [a,b]=ring[j-1],[x,z]=ring[j];
+      if(a!==x)continue;
+      const dx=Math.sign(b-z);
+      const ray=new THREE.Raycaster(new THREE.Vector3(x-dx*.5,q.base+16,(b+z)/2),new THREE.Vector3(dx,0,0),0,.7);
+      assert.ok(ray.intersectObject(wall).length,item.name+' '+x);
+    }
+  }
+  for(const area of campus.interiors)area.update(null,0);
+});
