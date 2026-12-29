@@ -547,6 +547,12 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     one.entranceYaw=two.entranceYaw;
     one.interior={position:[one.layout.links[0].x,-217],yaw:0,label:'经2号楼连廊进入'};
   }
+  for(const id of [15,19]){
+    const a=items.find(i=>i.layout?.id===id),b=items.find(i=>i.layout?.id===id+1);
+    if(!a||!b)continue;
+    b.layout.gate=a.layout.gate;
+    for(const i of [a,b])i.interior.position=i.layout.at(i===a?-.25:.25,-3.6);
+  }
   const storeys=items.filter(item=>item.layout).map(item=>createStoreys(item,item.layout.id===25?library:item.hall));
   const interiors=[teaching,dining,...storeys].filter(Boolean);
   obstacles.interiors=interiors;

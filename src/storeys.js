@@ -490,7 +490,8 @@ export function createStoreys(item,hall){
       const court=first&&p.court&&Math.abs(p.across(a,b))<1.5-r&&Math.abs(p.outward(a,b)+p.d)<1;
       const lower=food&&index(y)===0&&p.doors.some(d=>Math.abs(d.across(a,b))<1.62-r&&Math.abs(d.outward(a,b))<1);
       const link=cluster&&p.links.some(d=>Math.abs(d.across(a,b))<1.65-r&&Math.abs(d.outward(a,b))<1);
-      if(!link&&!lower&&!opening&&!court&&hits(edges,a,b,r))return true;
+      const sharedPass=p.shared&&first&&Math.abs(b-z)<1&&a>x+.5&&a<x+p.d-.5;
+      if(!sharedPass&&!link&&!lower&&!opening&&!court&&hits(edges,a,b,r))return true;
       if(!inside(a,b))return false;
       if(!first&&(atrium?reserved(a,b):hits(upperBlocks,a,b,r)))return true;
       const step=stairs(a,b,y);

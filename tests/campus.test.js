@@ -1102,7 +1102,12 @@ test('31 栋建筑均有室内落点，新增入口从室外可双向步行',t=>
     const gate=b.layout?.gate;
     if(gate){
       assert.equal(b.layout.nz,0);
-      if([13,15,17,19].includes(b.layout.id)){
+      if(b.layout.shared){
+        const peer=campus.itemMap.get('building-'+(b.layout.id+(b.layout.id%2?1:-1)));
+        assert.deepEqual(b.entrance,peer.entrance);
+        assert.equal(gate,peer.layout.gate);
+        assert.ok(b.layout.x>b.box.min.x+4);
+      }else if([13,17].includes(b.layout.id)){
         assert.equal(b.entranceYaw,-Math.PI/2);
         assert.ok(Math.abs(b.layout.x-b.box.min.x)<.01);
       }

@@ -15,10 +15,12 @@ export function entryPlan(props,parts,base){
   const {minX,maxX,minZ,maxZ,cx}=ringBounds(main[0]);
   const dorm=props.category==='dorm';
   const nx=dorm&&id!==11?(id===18?1:-1):[6,27].includes(id)?-1:0,nz=nx?0:id===11?-1:1;
-  const x=nx<0?minX:nx?maxX:cx;
+  const shared=[15,16,19,20].includes(id);
+  const seam=shared?main[0][id%2?2:9]:null;
+  const x=shared?seam[0]:nx<0?minX:nx?maxX:cx;
   const end=main[0].find(([a,b],i,r)=>i&&a===x&&r[i-1][0]===x);
   const sideMid=end?(end[1]+main[0][main[0].indexOf(end)-1][1])/2:0;
-  const z=id===6?local(1157,235).z:id===14?local(1287.44,440).z:id===27?canteenDoor.z:
+  const z=shared?seam[1]:id===6?local(1157,235).z:id===14?local(1287.44,440).z:id===27?canteenDoor.z:
     id===13?-198.9:nx?sideMid:id===11?minZ:maxZ;
   const yaw=Math.atan2(nx,nz);
   const at=(u,v)=>[x+nz*u+nx*v,z-nx*u+nz*v];
@@ -44,7 +46,7 @@ export function entryPlan(props,parts,base){
     across:(u,v)=>j*(u-a)-i*(v-b),outward:(u,v)=>i*(u-a)+j*(v-b),at:(u,v)=>[a+j*u+i*v,b-i*u+j*v]
   })):[];
   const links=dormLinks(id);
-  return {links,doors,id,court,main,x,z,nx,nz,yaw,at,across,outward,deck,base,height,w,d,solids:[]};
+  return {shared,links,doors,id,court,main,x,z,nx,nz,yaw,at,across,outward,deck,base,height,w,d,solids:[]};
 }
 
 // Subdivide just the wall quad that contains the doorway. Interpolate the
@@ -52,6 +54,12 @@ export function entryPlan(props,parts,base){
 export function openHall(geo,solid,p,offset){
   const {across,outward,at,w,d}=p;
   const ring=solid[0];
+  if(p.shared){
+    const side=p.id%2?-1:1;
+    cutQuad(geo,{...p,gap:.84,across:(x,z)=>p.across(x,z)-side*.84},offset);
+    cutQuad(geo,{...p,gap:2.99,across:x=>x-p.x-3,outward:(_,z)=>z-p.z},offset);
+    return;
+  }
   const i=ring.findIndex(([x,z],k)=>k+1<ring.length&&Math.abs(outward(x,z))<.01&&
     Math.abs(outward(...ring[k+1]))<.01&&across(x,z)*across(...ring[k+1])<0);
   if(i<0)return;
@@ -66,7 +74,7 @@ export function openHall(geo,solid,p,offset){
 }
 
 function cutQuad(geo,p,offset){
-  const {across,outward}=p,gap=1.68;
+  const {across,outward}=p,gap=p.gap??1.68;
   const {position}=geo.attributes;
   const sides=geo.groups[1];
   for(let j=sides.start;j<sides.start+sides.count;j+=6){
@@ -122,13 +130,14 @@ export function trimEntry(batch,p,base){
 
 const white=0xf2f1e9,steel=0x526069,wood=0xc68c52,blue=0x214b69;
 export function buildHall(p,props,parent){
-  if(p.id===27)return;
+  if(p.id===27||p.shared&&p.id%2===0)return;
   const {box,finish}=builder(),{id,w,d,height:H,deck,base,solids}=p;
   const block=(x,y,z,a,b,c,color)=>{
     solids.push([x,z,a/2,c/2]);
     box(x,y,z,a,b,c,color);
   };
   const text=(x,y,z,a,b,t,ry=0)=>box(x,y,z,a,b,.045,0xffffff,sign(t),0,ry);
+  if(p.shared)props={...props,name:id===15?'5、6 号宿舍':'9、10 号宿舍'};
   const gym=id===28;
   const data={box,block,text,p};
   box(0,-.1,-d/2,w*2,.2,d+.1,0xe2dac7);
