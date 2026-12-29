@@ -925,3 +925,44 @@ test('东湖东侧使用统一沥青，沿湖步道保留，东北斜路和重�
     assert.deepEqual(at(u,v,routes),[]);
   }
 });
+
+test('教学楼和一饭堂常开，商铺区与主餐厅的连接门双向可走',()=>{
+  const {teaching,dining}=campus;
+  assert.equal(teaching.plans.length,4);
+  for(const area of campus.interiors)area.update(null,0);
+  assert.ok(dining.shell.visible && teaching.plans.every(p=>p.shell.visible));
+  let x,z,y;
+  function walk(u,v){
+    const n=Math.ceil(Math.hypot(u-x,v-z)/.16),dx=(u-x)/n,dz=(v-z)/n;
+    for(let i=0;i<n;i++){
+      x+=dx;z+=dz;
+      assert.ok(!collides(campus.obstacles,x,z,.75,y),'碰撞 '+[x,y,z]);
+      const h=campus.floorAt(x,z,y);
+      assert.ok(Math.abs(h-y)<.32);
+      y=h;
+    }
+  }
+  for(const p of teaching.plans){
+    [x,z]=arrival(p.item,campus.obstacles);y=campus.floorAt(x,z);
+    walk(...p.item.interior.position);
+    const hall=p.hall+1.7;
+    walk(x,hall);
+    for(const dir of [1,-1])for(let i=1;i<=4;i++){
+      walk(p.mid-dir*1.14,hall);walk(x,p.turn-1);
+      walk(p.mid+dir*1.14,z);walk(x,hall);
+      assert.ok(Math.abs(y-p.base-(dir===1?i:4-i)*p.H)<.001);
+    }
+  }
+  const item=campus.itemMap.get('building-26');
+  [x,z]=arrival(item,campus.obstacles);y=campus.floorAt(x,z);
+  walk(-339.5,z);walk(x,51.1);walk(...item.interior.position);
+  walk(-370.5,51.1);walk(x,46.9);walk(x,51.1);walk(-362.01,z);
+  walk(x,29);walk(x,51.1);walk(x,29);
+  for(const side of [-1,1])assert.ok(collides(campus.obstacles,x+side*2,43.32,.34,y));
+  walk(-378.5,29);walk(x,62);walk(x,45);walk(-395,45);
+  const ground=y;
+  for(let i=1;i<=2;i++){
+    walk(-395,56);walk(-398,56);walk(-398,45);walk(-395,45);
+    assert.ok(Math.abs(y-ground-i*13/3)<.001);
+  }
+});

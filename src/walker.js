@@ -4,7 +4,7 @@ import { WALK_SPEED, RUN_SPEED } from './controls.js';
 import { libraryBlocked, libraryCeiling } from './library-entry.js';
 import * as THREE from 'three';
 import { createTransform } from './transform.js';
-import { collides } from './campus.js';
+import { collides, indoorCeiling } from './campus.js';
 import { stanceDuration } from './stance.js';
 import { laughAudio,dragonCall } from './laughter.js';
 
@@ -16,6 +16,8 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   const follow=camera.clone();
   const last=new THREE.Vector3(),target=new THREE.Vector3();
   let enabled=true,muted=false,laughing=false,playing=null,stride=0;
+  controls.hasWalker=true;
+  controls.walkThirdPerson=enabled;
   let heading=0,previousWalk=false,time=0,followGround;
   const motion={pace:0,run:0,lean:0,landing:0};
   let airborne=false,landingAge=1;
@@ -72,7 +74,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     laughing=true;
     syncAudio();
   }
-  function toggleView(){end();enabled=!enabled}
+  function toggleView(){end();enabled=!enabled;controls.walkThirdPerson=enabled}
   function toggleSound(){
     muted=!muted;
     if(track)track.muted=muted;
@@ -81,7 +83,6 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   }
   function update(dt) {
     const p=camera.position;
-    controls.walkThirdPerson=enabled;
     if(controls.transitioning){
       const t=controls.transition;
       // Appear at the destination while the camera approaches, and stay put
@@ -174,7 +175,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     const requestedBack=back;
     for(let d=.24;d<back;d+=.22){
       const px=p.x+sx*d,pz=p.z+sz*d;
-      if(collides(obstacles,px,pz,.15)||libraryBlocked(px,pz,ground,.15)){
+      if(collides(obstacles,px,pz,.15,ground)||libraryBlocked(px,pz,ground,.15)){
         back=d-.22;
         break;
       }
@@ -188,7 +189,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     const x=target.x+sx*back,z=target.z+sz*back;
     const height=Math.max(target.y-Math.tan(pitch)*back,
       controls.groundHeightAt(x,z)+.44, back<requestedBack && !clip ? target.y+Math.max(0,2.25-back) : -Infinity);
-    const ceiling=libraryCeiling(x,z,ground);
+    const ceiling=Math.min(libraryCeiling(x,z,ground),indoorCeiling(obstacles,x,z,ground));
     follow.position.set(x,Math.min(height,ceiling-.18),z);
     if(clip){
       follow.aspect=camera.aspect;

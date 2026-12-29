@@ -33,6 +33,7 @@ export function panorama(item) {
 
 // Search outwards from the selected facade, avoiding lakes and building footprints.
 export function arrival(item, obstacles) {
+  if(item.entrance)return item.entrance;
   const { x,z } = item.anchor;
   const positions = {
     'scene-11':[gate.x,gate.z-22], 'building-25':[libraryDoor.x,libraryDoor.z+32], 'building-27':[canteenDoor.x-18,canteenDoor.z],

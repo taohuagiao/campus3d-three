@@ -4,7 +4,7 @@ import { gate } from './survey.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { arrival, views } from './visits.js';
-import { collides } from './campus.js';
+import { collides, indoorCeiling } from './campus.js';
 
 const dragGain = event => event.pointerType === 'touch' ? 1.25 : 1;
 const ROTATE_SPEED = .65;
@@ -330,14 +330,16 @@ export class TourControls {
     let back = range * Math.cos(pitch);
     for (let d = .24; d < back; d += .22) {
       const px = target.x + sx * d, pz = target.z + sz * d;
-      if (collides(this.obstacles, px, pz, .15) || libraryBlocked(px, pz, state.position.y - EYE_HEIGHT, .15)) {
+      if (collides(this.obstacles, px, pz, .15, state.position.y - EYE_HEIGHT) || libraryBlocked(px, pz, state.position.y - EYE_HEIGHT, .15)) {
         back = d - .22;
         break;
       }
     }
     const x = target.x + sx * back, z = target.z + sz * back;
-    const floor = this.floorAt(x, z);
-    const height = Math.max(target.y - Math.tan(pitch) * back, floor + .44);
+    const feet = state.position.y - EYE_HEIGHT;
+    const floor = this.floorAt(x, z, feet);
+    const height = Math.min(indoorCeiling(this.obstacles,x,z,feet)-.18,
+      Math.max(target.y - Math.tan(pitch) * back, floor + .44));
     const position = new THREE.Vector3(x, height, z);
     return { position, target, fov: this._playFov(),
       quaternion: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(position, target, this.camera.up)) };
@@ -372,9 +374,13 @@ export class TourControls {
       this._clampOverview();
     } else {
       const s = t.mode === 'walk' ? this.walkState : this.flyState;
-      this.camera.position.copy(t.to.position);
-      this.camera.quaternion.copy(t.to.quaternion);
+      // The attached walker renders its own follow lens. Keep the collision
+      // origin at the player's feet even when the transition ends by a door.
+      const separateLens = t.mode === 'walk' && this.hasWalker;
+      this.camera.position.copy(separateLens ? s.position : t.to.position);
       this.yaw = s.yaw; this.pitch = s.pitch;
+      if(separateLens)this._syncCameraFromAngles();
+      else this.camera.quaternion.copy(t.to.quaternion);
     }
     this.camera.fov = t.to.fov;
     this.camera.updateProjectionMatrix();
@@ -413,8 +419,8 @@ export class TourControls {
         collides(this.obstacles, this.walkState.position.x, this.walkState.position.z);
       if (mustReset) {
         const [x, z] = item ? arrival(item, this.obstacles) : [gate.x, gate.z - 22];
-        const yaw = item ? Math.atan2(x - item.anchor.x, z - item.anchor.z) : Math.PI;
-        this.walkState = { position: new THREE.Vector3(x, this.floorAt(x, z) + EYE_HEIGHT, z), yaw, pitch: item?.height ? 0.2 : 0.05 };
+        const yaw = item?.entrance ? (item.entranceYaw ?? 0) : item ? Math.atan2(x - item.anchor.x, z - item.anchor.z) : Math.PI;
+        this.walkState = { position: new THREE.Vector3(x, this.floorAt(x, z) + EYE_HEIGHT, z), yaw, pitch: item?.entrance ? 0 : item?.height ? 0.2 : 0.05 };
       }
     } else if (mode === 'fly') {
       this.bounds.fly(this.flyState.position);
@@ -424,12 +430,12 @@ export class TourControls {
     this.onModeChange(mode);
   }
 
-  walkTo(item) {
-    const [x,z] = item ? arrival(item, this.obstacles) : [gate.x,gate.z-22];
+  walkTo(item, inside=false) {
+    const [x,z] = inside ? item.interior.position : item ? arrival(item, this.obstacles) : [gate.x,gate.z-22];
     this.walkState = {
       position: new THREE.Vector3(x, this.floorAt(x, z) + EYE_HEIGHT, z),
-      yaw: item ? Math.atan2(x-item.anchor.x, z-item.anchor.z) : Math.PI,
-      pitch: item?.height ? 0.2 : 0.05,
+      yaw: inside ? item.interior.yaw : item?.entrance ? (item.entranceYaw ?? 0) : item ? Math.atan2(x-item.anchor.x, z-item.anchor.z) : Math.PI,
+      pitch: item?.entrance ? 0 : item?.height ? 0.2 : 0.05,
     };
     this.jumpOffset = this.verticalVelocity = 0;
     this.onGround = true;
@@ -548,7 +554,7 @@ export class TourControls {
       const rightZ = -Math.sin(this.yaw);
       const dx = (forwardX * forwardInput + rightX * strafeInput) * speed * dt;
       const dz = (forwardZ * forwardInput + rightZ * strafeInput) * speed * dt;
-      const clear=(x,z,feet)=>this.bounds.walkable(x,z) && !libraryBlocked(x,z,feet) && !collides(this.obstacles,x,z,.75);
+      const clear=(x,z,feet)=>this.bounds.walkable(x,z) && !libraryBlocked(x,z,feet) && !collides(this.obstacles,x,z,.75,feet);
       // Keep the old collision sampling density at the faster sprint speed.
       const steps=Math.ceil(Math.hypot(dx,dz)/.2);
       const pos=this.camera.position;
@@ -574,7 +580,8 @@ export class TourControls {
       }
       const {x,z}=this.camera.position;
       const ground=this.floorAt(x,z,feet);
-      const jumpLimit=Math.max(0,libraryCeiling(x,z,feet)-ground-EYE_HEIGHT-.16);
+      const overhead=indoorCeiling(this.obstacles,x,z,feet);
+      const jumpLimit=Math.max(0,Math.min(overhead,libraryCeiling(x,z,feet))-ground-EYE_HEIGHT-.16);
       if(this.jumpOffset>jumpLimit){
         this.jumpOffset=jumpLimit;
         this.verticalVelocity=Math.min(0,this.verticalVelocity);

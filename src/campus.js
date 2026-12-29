@@ -1,3 +1,5 @@
+import { createDining } from './dining.js';
+import { createTeaching } from './teaching.js';
 import { plazaCutout, oldPlazaLayer, plazaFloor, plazaStone, buildWisdomPlaza } from './wisdom-plaza.js';
 import { rearFloor } from './library-rear.js';
 import { buildLibraryEntry } from './library-entry.js';
@@ -426,16 +428,18 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     }
   }
 
+  const indoor=!editable && buildingFeatures.filter(f=>f.properties.category==="school").length===4;
   for (const feature of buildingFeatures) {
+    const diningHall=!editable && feature.properties.id==='building-26';
     const item = buildBuildingFeature(
       feature,
       group,
       materials,
       interactiveMeshes,
-      obstacles,
+      diningHall || (indoor && feature.properties.category==="school") ? [] : obstacles,
       terrain,
       batch,
-      editable,
+      editable || diningHall,
     );
     if (item) items.push(item);
   }
@@ -486,7 +490,15 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   }).sort((a,b)=>b.y-a.y);
   const entry=groundFeatures.find(f=>f.properties.id==='survey-entry');
   const squareRings=entry?.geometry.coordinates.map(ringToLocal);
+  const teaching=indoor ? createTeaching(items,group) : undefined;
+  const dining=createDining(items.find(i=>i.id==='building-26'),group);
+  const interiors=[teaching,dining].filter(Boolean);
+  obstacles.interiors=interiors;
   function floorAt(x,z,feet) {
+    for(const area of interiors){
+      const indoorY=area.floor(x,z,feet);
+      if(indoorY!=null)return indoorY;
+    }
     const stair=hillFloor?.(x,z);
     if(stair!=null)return stair;
     const plaza=wisdom?plazaFloor(x,z):null;
@@ -503,14 +515,15 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     return Math.max(y, terrace + Math.max(layer?.y || 0, steps[0](x,z,feet), steps[1](x,z)));
   }
   return {
-    group, items, floorAt,
+    group, items, floorAt, teaching, dining, interiors,
     itemMap: new Map(items.map((item) => [item.id, item])),
     obstacles,
     interactiveMeshes,
   };
 }
 
-export function collides(obstacles, x, z, radius = 0.75) {
+export function collides(obstacles, x, z, radius = 0.75, feet) {
+  for(const area of obstacles.interiors??[])if(area.blocked(x,z,Math.min(radius,.44),feet))return true;
   const offsets = [
     [0, 0],
     [radius, 0],
@@ -539,4 +552,10 @@ export function buildStudies(features){
     }
   }
   return group;
+}
+
+export function indoorCeiling(obstacles,x,z,feet){
+  let limit=Infinity;
+  for(const area of obstacles.interiors??[])limit=Math.min(limit,area.ceiling(x,z,feet));
+  return limit;
 }

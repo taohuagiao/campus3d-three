@@ -102,6 +102,9 @@ async function setupScene(geojson, terrain, frog) {
 
   const campus = buildCampus(geojson, terrain);
   scene.add(campus.group);
+  const touch=matchMedia('(pointer: coarse)').matches;
+  const indoorLight=new THREE.AmbientLight(0xfffdf5,1.62);
+  scene.add(indoorLight);
 
   const controls = new TourControls(camera, renderer.domElement, {
     terrain,
@@ -117,7 +120,7 @@ async function setupScene(geojson, terrain, frog) {
   scene.add(walker.root);
   const updateWalker = bindWalker(walker, controls);
   let lens = camera;
-  const updatePlan = setupInterface(renderer, scene, camera, controls, campus, geojson, () => lens);
+  const updatePlan = setupInterface(renderer, scene, camera, controls, campus, geojson, () => lens, walker);
   const loadingLabel = $('#loading-text');
   if (loadingLabel) loadingLabel.textContent = '正在准备角色模型…';
   await walker.preload();
@@ -154,6 +157,20 @@ async function setupScene(geojson, terrain, frog) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
     if(!$('#survey').open)controls.update(dt);
+    const walking=controls.mode==='walk' && !controls.transitioning;
+    let locationText='';
+    for(const area of campus.interiors){
+      const label=area.update(walking ? camera.position : null,camera.position.y-1.7-controls.jumpOffset);
+      if(label)locationText=label;
+    }
+    indoorLight.visible=!!locationText;
+    sun.intensity=locationText ? .78 : 2.15;
+    $('#labels').style.visibility=locationText?'hidden':'';
+    $('#hud').classList.toggle('indoors',!!locationText);
+    if(walking){
+      const text=locationText ? locationText+' · '+(touch?'拖动转向':'V 切换视角') : touch?'左侧摇杆移动 · 拖动转向':MODE_HINTS.walk;
+      if($('#hud').textContent!==text)$('#hud').textContent=text;
+    }
     net.update(dt);
     voice.update();
     if(net.count) redraw = true;
@@ -211,7 +228,7 @@ function handleModeChange(mode) {
   document.body.classList.add('mode-pending');
 }
 
-function setupInterface(renderer, scene, camera, controls, campus, geojson, activeLens) {
+function setupInterface(renderer, scene, camera, controls, campus, geojson, activeLens, walker) {
   const panel=$('#panel'), info=$('#info-card'), search=$('#search');
   const directory=$('#item-list'), autoplay=$('#autoplay');
   const items=campus.items;
@@ -272,6 +289,8 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
     updateSelected(item);
     $('#info-category').textContent=item.categoryLabel;
     $('#info-name').textContent=item.name;
+    $('#classroom').hidden=!item.interior;
+    if(item.interior)$('#classroom').textContent=item.interior.label;
     $('#info-meta').textContent=item.height?'约 '+item.height+' 米 · '+item.levels+' 层':'';
     $('#info-note').textContent=item.note.replace(/^[TV]\d+，?/,'');
     const real=panorama(item);
@@ -281,13 +300,15 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
   function reset(){
     stopTour();togglePanel(false);updateSelected(null);controls.focusHome();
   }
-  function enter(mode){
+  function enter(mode,inside=false){
     stopTour();togglePanel(false);
     const item=selectedItem;
     updateSelected(null);
+    if(inside && walker.enabled)walker.toggleView();
     controls.setMode(mode);
-    if(mode==='walk' && item)controls.walkTo(item);
+    if(mode==='walk' && item)controls.walkTo(item,inside);
   }
+  $('#classroom').onclick=()=>enter('walk',true);
   $('#visit').onclick=()=>enter('walk');
   $('#info-close').onclick=()=>{stopTour();updateSelected(null)};
   $('#home-button').onclick=reset;
