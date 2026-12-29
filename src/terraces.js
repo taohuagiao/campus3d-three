@@ -256,7 +256,7 @@ export function terraceHeight(x,z) {
     const grade=(rearSteps.top-.291)*smoothstep(820,932,u);
     h=mix(h,grade,band(800,814,932,946,u)*band(675,693,725,735,v));
   }
-  // Level landing for dorm 5 on the east pavement.
-  if(x>179&&x<194)h=mix(h,6,band(179,181,185.6,194,x)*band(-140,-130,-126,-116,z));
+  // West landing at dorm 5.
+  if(x>98&&x<113)h=mix(h,6,band(98,106,111,113,x)*band(-140,-130,-126,-116,z));
   return h;
 }

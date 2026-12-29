@@ -13,10 +13,13 @@ export function entryPlan(props,parts,base){
   const width=part=>{const b=ringBounds(part[0]);return b.maxX-b.minX};
   const main=parts.reduce((a,b)=>width(a)>width(b)?a:b);
   const {minX,maxX,minZ,maxZ,cx}=ringBounds(main[0]);
-  const north=[11,23].includes(id),west=[6,12,14,27].includes(id);
-  const nx=west?-1:[13,15,17,19].includes(id)?1:0,nz=nx?0:north?-1:1;
-  const x=west?minX:nx?maxX:id===22?-215:cx;
-  const z=id===6?local(1157,235).z:id===14?local(1287.44,440).z:id===27?canteenDoor.z:nx===1?(minZ+main[0][0][1])/2:nx?-193.78:north?minZ:maxZ;
+  const dorm=props.category==='dorm';
+  const nx=dorm&&id!==11?(id===18?1:-1):[6,27].includes(id)?-1:0,nz=nx?0:id===11?-1:1;
+  const x=nx<0?minX:nx?maxX:cx;
+  const end=main[0].find(([a,b],i,r)=>i&&a===x&&r[i-1][0]===x);
+  const sideMid=end?(end[1]+main[0][main[0].indexOf(end)-1][1])/2:0;
+  const z=id===6?local(1157,235).z:id===14?local(1287.44,440).z:id===27?canteenDoor.z:
+    id===13?-198.9:nx?sideMid:id===11?minZ:maxZ;
   const yaw=Math.atan2(nx,nz);
   const at=(u,v)=>[x+nz*u+nx*v,z-nx*u+nz*v];
   const across=(a,b)=>nz*(a-x)-nx*(b-z);
@@ -56,7 +59,7 @@ export function openHall(geo,solid,p,offset){
   const cut=[[-gap,0],[-gap,-.45],[-w,-.45],[-w,-d],[w,-d],[w,-.45],[gap,-.45],[gap,0]];
   if(across(...ring[i])>0)cut.reverse();
   ring.splice(i+1,0,...cut.map(c=>at(...c)));
-  cutQuad(geo,p,offset);
+  if(p.id!==13)cutQuad(geo,p,offset);
   for(const link of p.links)cutQuad(geo,{...link,base:p.base,deck:p.base+offset,through:true},offset);
   for(const door of p.doors)cutQuad(geo,door,offset);
   if(p.court)cutQuad(geo,{...p,outward:(x,z)=>outward(x,z)+d},offset);

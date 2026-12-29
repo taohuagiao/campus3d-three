@@ -276,7 +276,7 @@ export function createStoreys(item,hall){
   root.add(upper);
   // Reuse one fitted floor while walking. Stair flights and landings
   // are permanent so looking into the stairwell shows adjacent levels.
-  root.add(repeated);
+  if(!cluster)root.add(repeated);
   if(residence)repeated.visible=false;
   // The dining hall is visible through its entrances even from outside.
   if(food||cluster)for(let l=1;l<levels;l++){

@@ -1101,9 +1101,10 @@ test('31 栋建筑均有室内落点，新增入口从室外可双向步行',t=>
     let feet=campus.floorAt(a,c);
     const gate=b.layout?.gate;
     if(gate){
+      assert.equal(b.layout.nz,0);
       if([13,15,17,19].includes(b.layout.id)){
-        assert.equal(b.entranceYaw,Math.PI/2);
-        assert.ok(Math.abs(b.layout.x-b.box.max.x)<.01);
+        assert.equal(b.entranceYaw,-Math.PI/2);
+        assert.ok(Math.abs(b.layout.x-b.box.min.x)<.01);
       }
       gate.update(null,y);
       assert.ok(gate.blocked(0,-.8,.44));
