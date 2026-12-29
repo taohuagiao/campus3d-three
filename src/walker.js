@@ -39,6 +39,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     rise=1;
     end();
     const {yaw,pitch}=controls;
+    finishSwap();
     const selected=transform.model(transform.avatar);
     const actor=selected?.stance?selected:frog;
     clip={actor,avatar:transform.avatar,time:0,yaw,pitch};
@@ -65,6 +66,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   function begin(){
     if(!walking() || laughing)return;
     stopClip();
+    finishSwap();
     if(!transform.isDragon()){
       if(!controls.onGround)return;
       if(!muted)audio.prepare?.();
@@ -86,6 +88,10 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   const easeOut=t=>1-(1-t)**3;
   // Avatar switch: sink the old model, swap, then let the new one rise.
   let swap=null;
+  function finishSwap(){
+    if(swap&&!swap.swapped)transform.select(swap.target);
+    swap=null;
+  }
   const SWAP_DOWN=.55, SWAP_UP=.85;
   function update(dt) {
     const p=camera.position;
@@ -310,7 +316,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     transform.select(id);
   }
   return {root,toggleClip,get inClip(){return !!clip},begin,end,update,toggleView,toggleSound,selectAvatar,preload,
-    get avatar(){return clip?.avatar??transform.avatar},
+    get avatar(){return swap?.target??clip?.avatar??transform.avatar},
     get enabled(){return enabled},get laughing(){return laughing},get muted(){return muted}};
 }
 

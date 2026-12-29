@@ -1164,3 +1164,27 @@ test('新增楼层的双跑楼梯可逐级上下，房门中线畅通',()=>{
     }
   }
 });
+
+test('切换时立即返回新选择，快速切回和起势结束后保留最后选择',async t=>{
+  const original=globalThis.Audio;
+  globalThis.Audio=class {async play(){} pause(){}};
+  t.after(()=>{if(original)globalThis.Audio=original;else delete globalThis.Audio});
+  const camera=new THREE.PerspectiveCamera();
+  const w=createWalker({camera,mode:'walk',onGround:true,pitch:0,yaw:0,
+    obstacles:[],groundHeightAt:()=>0,jumpOffset:0},await loadFrog(frogBytes));
+  const dragon=w.root.getObjectByName('奶龙');
+  const settle=()=>{for(let i=0;i<90;i++)w.update(1/60)};
+  await w.selectAvatar('dragon');
+  assert.equal(w.avatar,'dragon');
+  w.update(.1);
+  await w.selectAvatar('frog');
+  settle();
+  assert.equal(w.avatar,'frog');
+  assert.ok(!dragon.visible);
+  await w.selectAvatar('dragon');
+  w.toggleClip();
+  settle();
+  w.toggleClip();
+  assert.equal(w.avatar,'dragon');
+  assert.ok(dragon.visible);
+});
