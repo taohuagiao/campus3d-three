@@ -147,6 +147,7 @@ export function createNet({ scene, controls, walker, camera }) {
   scene.add(remoteGroup);
 
   let socket = null;
+  const handlers = new Map();
   let retry = 1000;
   let retryTimer = 0;
   let connected = false;
@@ -312,10 +313,19 @@ export function createNet({ scene, controls, walker, camera }) {
     }
   }
 
+  function dispatch(type, msg) {
+    const list = handlers.get(type);
+    if (!list) return;
+    for (const fn of [...list]) {
+      try { fn(msg); } catch (error) { console.warn('[net] handler error', error?.message); }
+    }
+  }
+
   function onMessage(event) {
     let msg;
     try { msg = JSON.parse(event.data); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
+    dispatch(msg.t, msg);
     if (msg.t === 'welcome') {
       socket.playerId = msg.id;
       for (const info of msg.players || []) {
@@ -364,6 +374,7 @@ export function createNet({ scene, controls, walker, camera }) {
       connected = true;
       retry = 1000;
       refreshPill();
+      dispatch('open', {});
     };
     socket.onmessage = onMessage;
     socket.onerror = () => {};
@@ -372,6 +383,7 @@ export function createNet({ scene, controls, walker, camera }) {
       socket = null;
       for (const id of [...players.keys()]) removePlayer(id);
       refreshPill();
+      dispatch('close', {});
       scheduleRetry();
     };
   }
@@ -439,6 +451,26 @@ export function createNet({ scene, controls, walker, camera }) {
     get name() { return name; },
     get connected() { return connected; },
     get count() { return players.size; },
+    get id() { return socket?.playerId || null; },
+    send(message) {
+      if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+      try { socket.send(JSON.stringify(message)); return true; } catch { return false; }
+    },
+    on(type, fn) {
+      if (!handlers.has(type)) handlers.set(type, new Set());
+      handlers.get(type).add(fn);
+      return () => handlers.get(type)?.delete(fn);
+    },
+    playerPosition(id) {
+      const figure = players.get(id);
+      return figure ? figure.root.position : null;
+    },
+    playerObject(id) {
+      return players.get(id)?.root || null;
+    },
+    playerName(id) {
+      return players.get(id)?.name || id;
+    },
     update,
     dispose() {
       clearTimeout(retryTimer);

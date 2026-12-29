@@ -211,12 +211,25 @@ body[data-mode=walk] .aerial,body.following #crosshair{display:none}
 #net-pill i.on{background:#2fbf71}
 #net-pill i.off{background:#e0674a}
 @media(max-width:850px){
-  #net-pill{top:104px;font-size:11px;padding:4px 9px}
-}
-@media(max-width:560px){
-  #net-pill{top:100px}
+  #net-pill{top:124px;font-size:11px;padding:4px 9px}
 }
 @media(max-height:570px){
   #net-pill{top:auto;bottom:56px;left:var(--edge)}
   body:not([data-mode=overview]) #net-pill{display:none}
+}
+
+/* Voice chat button and toast */
+#voice-button{position:absolute;left:calc(var(--edge) + 150px);top:86px;z-index:30;display:flex;align-items:center;gap:5px;padding:5px 11px;font-size:12px;font-weight:600;color:#33506e;white-space:nowrap;cursor:pointer}
+#voice-button svg{width:15px;height:15px}
+#voice-button.on{color:white;background:#14895c;border-color:#14895c}
+#voice-button.muted{background:#ffb648;color:#402b0c;border-color:#ffb648}
+#voice-toast{position:absolute;left:50%;top:150px;transform:translateX(-50%);z-index:40;padding:8px 16px;font-size:13px;font-weight:600;color:#1c3450;white-space:nowrap}
+@media(max-width:850px){
+  #voice-button{left:auto;right:var(--edge);top:124px;font-size:11px;padding:4px 9px}
+  #voice-button svg{width:13px;height:13px}
+  #voice-toast{top:168px;font-size:12px;padding:7px 13px}
+}
+@media(max-height:570px){
+  #voice-button{top:auto;bottom:56px;left:auto;right:var(--edge)}
+  #voice-toast{top:70px}
 }

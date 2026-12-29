@@ -114,7 +114,14 @@ function leave(player) {
   if (!room) return;
   room.delete(player.id);
   if (!room.size) rooms.delete(player.room);
-  else broadcast(player.room, { t: 'leave', id: player.id });
+  else {
+    if (player.voice) broadcast(player.room, { t: 'voice-leave', id: player.id });
+    broadcast(player.room, { t: 'leave', id: player.id });
+  }
+}
+
+function voicePeers(room) {
+  return [...room.values()].filter((p) => p.voice).map((p) => ({ id: p.id, name: p.name }));
 }
 
 // Parse one complete client frame from a growing buffer.
@@ -196,6 +203,33 @@ function handleMessage(player, text) {
     if (!name || name === player.name) return;
     player.name = name;
     broadcast(player.room, { t: 'rename', id: player.id, name });
+    return;
+  }
+  if (msg.t === 'voice-join') {
+    const room = rooms.get(player.room);
+    if (!room) return;
+    const peers = voicePeers(room).filter((p) => p.id !== player.id);
+    if (!player.voice) {
+      player.voice = true;
+      broadcast(player.room, { t: 'voice-join', id: player.id, name: player.name }, player);
+      console.log(`[ws] voice-join ${player.id} room=${player.room} peers=${peers.length}`);
+    }
+    send(player, { t: 'voice-peers', peers });
+    return;
+  }
+  if (msg.t === 'voice-leave') {
+    if (!player.voice) return;
+    player.voice = false;
+    broadcast(player.room, { t: 'voice-leave', id: player.id });
+    console.log(`[ws] voice-leave ${player.id} room=${player.room}`);
+    return;
+  }
+  if (msg.t === 'rtc') {
+    if (!player.voice || !msg.to || typeof msg.to !== 'string') return;
+    const target = rooms.get(player.room)?.get(msg.to);
+    if (!target || !target.voice) return;
+    send(target, { t: 'rtc', from: player.id, kind: msg.kind, data: msg.data });
+    return;
   }
 }
 
