@@ -202,6 +202,18 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     outerRings.push(localRing);
     const solid=rings.map(ringToLocal);
     if(parts[index]===plan?.main)openHall(geometry,solid,plan,refined?0:.055);
+    if(plan?.id===7){
+      // Keep the perforated roof and outer facade, omit the courtyard quads.
+      const court=ringBounds(solid[1]),side=geometry.groups[1],pos=geometry.attributes.position;
+      const indices=Array.from({length:side.start},(_,i)=>i);
+      for(let i=side.start;i<side.start+side.count;i+=6){
+        const x=pos.getX(i),z=pos.getZ(i);
+        if(x>=court.minX-.01&&x<=court.maxX+.01&&z>=court.minZ-.01&&z<=court.maxZ+.01)continue;
+        for(let j=0;j<6;j++)indices.push(i+j);
+      }
+      geometry.setIndex(indices);
+      side.count=indices.length-side.start;
+    }
     if(plan?.id===27){
       // Share the cut facade so the inside face has exactly the same doorways.
       const lining=new THREE.Mesh(geometry,new THREE.MeshLambertMaterial({color:0xf2f1e9,side:THREE.BackSide}));

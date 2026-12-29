@@ -129,9 +129,9 @@ function furnish(box,blocks,r,H,kind,variant){
 function labPlan(p,b){
   const c=ringBounds(p.main[1]),L=b.minX+.4,R=b.maxX-.4;
   const west=Math.min(c.minX-1,L+18),south=Math.min(west,p.x-p.w-3);
-  const sx=p.nx?west:Math.max(L+3,south);
+  const sx=p.id===7?p.x-p.w-2.6:p.nx?west:Math.max(L+3,south);
   const east=Math.min(...p.main[0].map(([x])=>x).filter(x=>x>c.maxX));
-  const stairs=[{x:sx,z:b.maxZ-6},{x:west+6,z:b.minZ+3},
+  const stairs=[{x:sx,z:b.maxZ-(p.id===7?10:6)},{x:west+6,z:b.minZ+3},
     {x:east-2.6,z:c.minZ+2}];
   const rooms=[];
   function row(a,b,z,d,side,n=1){
@@ -145,7 +145,7 @@ function labPlan(p,b){
   row(west+10.5,R,north,north-b.minZ-.35,'north',2);
   const southRow=(a,b,n)=>row(a,b,front,boundsEnd-front,'south',n);
   const boundsEnd=b.maxZ-.35;
-  southRow(L,sx-2.4,1);
+  if(p.id!==7)southRow(L,sx-2.4,1);
   if(p.nx)southRow(sx+2.4,R,3);
   else{
     southRow(sx+2.4,p.x-p.w-.2,1);
@@ -187,7 +187,7 @@ export function createStoreys(item,hall){
   const {x,z}=lib?libraryDoor:p;
   const reserve=lib?[rect(x-30,z-13.5,x+30,z+.2),rect(x-11.5,z-24,x+11.5,z)]:
     [rect(...p.at(-p.w,0),...p.at(p.w,-p.d))];
-  const food=id===27;
+  const food=id===27,openCourt=id===7;
   const blocks=[],kit=builder();
   const dining=food?secondDining(p,bounds,H,kit.box,blocks):null;
   const outline=food?[main]:clip.difference(main,...reserve);
@@ -208,13 +208,13 @@ export function createStoreys(item,hall){
   item.group.add(root);
   const fits=new Map();
   function labFloor(l){
-    const key=l===4?1:l;
+    const key=l===4&&!openCourt?1:l;
     if(!fits.has(key)){
       const k=builder(),walls=[];
       const list=lab.rooms.filter(r=>l||r.side!=='entry').map(r=>fitLab(k,walls,r,H,l));
       const mesh=k.finish();
       mesh.position.y=l*H;
-      mesh.visible=false;
+      mesh.visible=openCourt;
       root.add(mesh);
       fits.set(key,{mesh,walls,list});
     }
@@ -240,6 +240,17 @@ export function createStoreys(item,hall){
     root.add(floor);
   }
   const frame=builder(),{box}=frame;
+  const court=openCourt?ringBounds(main[1]):null;
+  if(court){
+    const ring=main[1];
+    for(let i=1;i<ring.length;i++){
+      const [a,b]=ring[i-1],[c,d]=ring[i],n=Math.ceil(Math.hypot(c-a,d-b)/1.65);
+      for(let l=0;l<levels;l++){
+        for(const h of [.12,.58,1.1])box((a+c)/2,l*H+h,(b+d)/2,Math.abs(c-a)+.08,h===.12?.24:.07,Math.abs(d-b)+.08,h===.12?wall:steel);
+        for(let j=0;j<n;j++)box(a+(c-a)*j/n,l*H+.55,b+(d-b)*j/n,.07,1.1,.07,steel);
+      }
+    }
+  }
   for(const stair of flights){
     const {x:a,z:b}=stair;
     for(const s of [-1,1]){
@@ -271,6 +282,7 @@ export function createStoreys(item,hall){
   if(!food)for(const polygon of outline)for(const ring of polygon)for(let i=1;i<ring.length;i++){
     const [a,b]=ring[i-1],[c,d]=ring[i];
     const u=(a+c)/2,v=(b+d)/2;
+    if(court&&u>=court.minX-.01&&u<=court.maxX+.01&&v>=court.minZ-.01&&v<=court.maxZ+.01)continue;
     const side=lib?Math.abs(u-x)<=30.01&&v>=z-24.01:
       Math.abs(p.across(u,v))<=p.w+.01&&p.outward(u,v)>=-p.d-.01;
     const w=Math.abs(c-a)+.06,depth=Math.abs(d-b)+.06;
@@ -333,7 +345,7 @@ export function createStoreys(item,hall){
   }
   root.add(frame.finish());
   root.position.y=ground-base;
-  root.visible=food;
+  root.visible=food||openCourt;
   const index=y=>Number.isFinite(y)?clamp(Math.round((y-ground)/H),levels-1):entry;
   const near=(a,b)=>a>=bounds.minX-(food?11:1)&&a<=bounds.maxX+1&&b>=bounds.minZ-1&&b<=bounds.maxZ+(food?2:1);
   const inside=(a,b)=>pointInPolygon(a,b,main);
@@ -383,10 +395,10 @@ export function createStoreys(item,hall){
       return h==null?Infinity:h+H-.16;
     },
     update(pos,y){
-      root.visible=food||!!pos&&near(pos.x,pos.z);
+      root.visible=food||openCourt||!!pos&&near(pos.x,pos.z);
       if(!pos||!root.visible)return '';
       const l=index(y);
-      if(lab){
+      if(lab&&!openCourt){
         const current=labFloor(l);
         for(const f of fits.values())f.mesh.visible=f===current;
         current.mesh.position.y=l*H;
