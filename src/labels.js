@@ -311,6 +311,7 @@ export function createCampusLabels({ container, items, geojson, campus, onPick }
         priority = scene ? 1 : 0;
       } else if (layer === 'all') {
         active = building;
+        if (building && zoom === 'far' && !isSelected) text = shortName(item);
         priority = 0;
       } else if (zoom === 'far') {
         if (building) {

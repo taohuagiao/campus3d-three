@@ -149,7 +149,7 @@ async function setupScene(geojson, terrain, frog) {
   // Reuse the last static frame outside animated third-person walking.
   const lastView = new THREE.Matrix4();
   const lastProjection = new THREE.Matrix4();
-  let lastMode, lastItem, lastLayer, lastNarrow, lastIndoor, lastLabelMenu;
+  let lastMode, lastItem, lastLayer, lastNarrow, lastIndoor, lastLabelMenu, lastToolsOpen;
   let lastTime = performance.now();
   renderer.setAnimationLoop(() => {
     const now = performance.now();
@@ -184,7 +184,7 @@ async function setupScene(geojson, terrain, frog) {
     if (!controls.transitioning && lens===previousLens && !walker.root.visible && lastView.equals(camera.matrixWorld) && lastProjection.equals(camera.projectionMatrix)
       && lastMode === controls.mode && lastItem === selectedItem
       && lastLayer === labelLayer && lastNarrow === (innerWidth <= 850 || innerHeight <= 570)
-      && lastIndoor === labelsHiddenIndoors && lastLabelMenu === labelMenuOpen
+      && lastToolsOpen === toolsOpen && lastIndoor === labelsHiddenIndoors && lastLabelMenu === labelMenuOpen
       && !renderer.shadowMap.needsUpdate && !redraw) return;
     redraw=false;
     lastView.copy(camera.matrixWorld);
@@ -195,6 +195,7 @@ async function setupScene(geojson, terrain, frog) {
     lastNarrow=innerWidth <= 850 || innerHeight <= 570;
     lastIndoor=labelsHiddenIndoors;
     lastLabelMenu=labelMenuOpen;
+    lastToolsOpen=toolsOpen;
     updatePlan(controls);
     updateLabels(lens, controls);
     updateCompass(controls);
@@ -203,6 +204,7 @@ async function setupScene(geojson, terrain, frog) {
 }
 
 let labelSystem = null;
+let toolsOpen = false;
 let labelLayer = 'smart';
 let labelMenuOpen = false;
 let labelsHiddenIndoors = false;
@@ -249,6 +251,7 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
 
   const more=$('#more'),utilities=$('#utilities');
   function tools(open){
+    toolsOpen=open;
     more.setAttribute('aria-expanded',String(open));
     more.innerHTML=icon(open?'close':'menu');
     if(open)togglePanel(false);
