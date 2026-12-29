@@ -209,10 +209,7 @@ function applyModeUI(mode) {
   uiMode = mode;
   document.body.dataset.mode = mode;
 
-  document.querySelectorAll('.mode-switch button').forEach(button=>{
-    button.classList.toggle('active',button.dataset.mode===mode);
-    button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
-  });
+  setActiveMode(mode);
   const touch=matchMedia('(pointer: coarse)').matches;
   $('#hud').textContent=touch ? '左侧摇杆移动 · 拖动转向' : MODE_HINTS[mode];
   $('#joystick').hidden=!(mode!=='overview' && touch);
@@ -224,8 +221,17 @@ function applyModeUI(mode) {
 
 // Called the moment a mode switch begins. Leaving the class on during repeated
 // clicks keeps every element parked off-screen until the last transition ends.
+function setActiveMode(mode) {
+  document.querySelectorAll('.mode-switch button').forEach(button=>{
+    button.classList.toggle('active',button.dataset.mode===mode);
+    button.setAttribute('aria-pressed',String(button.dataset.mode===mode));
+  });
+}
+
 function handleModeChange(mode) {
   cancelAnimationFrame(uiFrame);
+  // Button feedback is immediate; only the layout waits for the camera.
+  setActiveMode(mode);
   document.body.classList.add('mode-pending');
 }
 
