@@ -1080,3 +1080,26 @@ test('室内落点不穿过楼板，背靠餐厅玻璃时跟随镜头不翻到�
     assert.ok(lens.getWorldDirection(new THREE.Vector3()).z<-.8);
   }finally{c.orbit.dispose();delete globalThis.document;delete globalThis.window}
 });
+
+test('31 栋建筑均有室内落点，新增入口从室外可双向步行',()=>{
+  const buildings=campus.items.filter(i=>i.type==='building');
+  assert.equal(buildings.length,31);
+  const errors=[];
+  for(const b of buildings){
+    const [x,z]=b.interior.position;
+    const y=campus.floorAt(x,z);
+    assert.ok(Number.isFinite(y)&&!collides(campus.obstacles,x,z,.75,y),b.name);
+    if(!b.hall)continue;
+    const [a,c]=b.entrance;
+    let feet=campus.floorAt(a,c);
+    for(let i=0;i<=240;i++){
+      const t=1-Math.abs(i/120-1),u=a+(x-a)*t,v=c+(z-c)*t;
+      const h=campus.floorAt(u,v,feet);
+      if(collides(campus.obstacles,u,v,.75,feet)||Math.abs(h-feet)>.36){
+        errors.push([b.id,u,v,h,feet].join());break;
+      }
+      feet=h;
+    }
+  }
+  assert.deepEqual(errors,[]);
+});

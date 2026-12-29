@@ -27,8 +27,8 @@ export function buildDormLane(group,obstacles){
   box(x-2,y-.15,z,4,.27,6.6,0xbebcb1);
   box(x-1.91,y+3.18,z,4.3,.24,7.1,steel);
   for(let i=0;i<24;i++)box(x-1.91,y+3.33,z-3.3+i*.285,4.2,.062,.066,0x89918c);
-  box(x,y+1.5,z,.17,3,5.94,0x233641);
-  for(let i=-2;i<=2;i++)box(x-.1,y+1.5,z+i*1.08,.1,3,.083,white);
+  for(const side of [-1,1])box(x,y+1.5,z+side*2.34,.17,3,1.28,0x233641);
+  for(const i of [-2,2])box(x-.1,y+1.5,z+i*1.08,.1,3,.083,white);
   for(const s of [-1,1]){
     box(x-3.76,y+1.55,z+s*2.95,.27,3.12,.28,white);
     box(x-4,y+2.96,z+s*1.66,.1,.16,3.3,0xf08a3f);

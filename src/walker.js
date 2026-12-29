@@ -203,7 +203,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
       if(indoor){
         const ceiling=indoorCeiling(obstacles,px,pz,ground);
         const rayY=ground+controls.jumpOffset+1.26-closeUp*.45-Math.tan(pitch)*d;
-        if(rayY>ceiling-.24||rayY<controls.floorAt(px,pz,ground)+.24){
+        if(rayY>ceiling-.24||rayY<controls.groundHeightAt(px,pz)+.24){
           back=d-.22;
           break;
         }

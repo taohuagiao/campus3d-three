@@ -1,3 +1,4 @@
+import {entryPlan,openHall,trimEntry,buildHall,hallAccess} from './entry-halls.js';
 import {dormShops} from './dorm-shops.js';
 import {openLibraryFacade,buildLobby,libraryInterior} from './library-lobby.js';
 import { createDining } from './dining.js';
@@ -171,7 +172,11 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
   const outerRings = [];
   let box = new THREE.Box3();
 
-  for (const rings of polygonRings(feature.geometry)) {
+  const parts=polygonRings(feature.geometry).map(part=>part.map(ringToLocal));
+  const baseBounds=ringBounds(parts[0][0]);
+  const baseY=terraceHeight(baseBounds.cx,baseBounds.cz);
+  const plan=entryPlan(props,parts,baseY);
+  for (const [index,rings] of polygonRings(feature.geometry).entries()) {
     const shape = makeShape(rings);
     if (!shape) continue;
     const geometry = new THREE.ExtrudeGeometry(shape, {
@@ -194,6 +199,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     const localRing = ringToLocal(rings[0]);
     outerRings.push(localRing);
     const solid=rings.map(ringToLocal);
+    if(parts[index]===plan?.main)openHall(geometry,solid,plan,refined?0:.055);
     if(props.id==='building-25')openLibraryFacade(geometry,solid);
     obstacles.push(solid);
     const bounds = ringBounds(localRing);
@@ -206,10 +212,10 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
   }
 
   if (!outerRings.length) return null;
-  const baseBounds = ringBounds(outerRings[0]);
-  const baseY = terrain ? terraceHeight(baseBounds.cx, baseBounds.cz) : 0;
+  if(plan)buildHall(plan,props,meshGroup);
   if(refined){
-    const kit=detailKit(meshGroup,editable);
+    const raw=detailKit(meshGroup,editable);
+    const kit={layer:key=>trimEntry(raw.layer(key),plan,baseY),finish:raw.finish};
     const polygons=polygonRings(feature.geometry).map(p=>p.map(ringToLocal));
     const widths=polygons.map(([r])=>{const b=ringBounds(r);return b.maxX-b.minX});
     const primary=widths.indexOf(Math.max(...widths));
@@ -221,7 +227,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     }
     kit.finish();
   }else{
-    const details = editable ? createBatch(meshGroup) : batch;
+    const details=trimEntry(editable?createBatch(meshGroup):batch,plan,editable?baseY:0);
     polygonRings(feature.geometry).forEach((rings,i) => {
       detailBuilding(props, rings.map(ringToLocal), details, editable ? meshGroup : group, 0.055 + (editable ? 0 : baseY), i===0);
     });
@@ -247,6 +253,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     anchor: new THREE.Vector3(center.x, box.max.y + 4, center.z),
     box,
     group: meshGroup,
+    ...(plan?hallAccess(plan,props):{}),
   };
 }
 
@@ -507,7 +514,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   const teaching=indoor ? createTeaching(items,group) : undefined;
   const dining=createDining(items.find(i=>i.id==='building-26'),group);
   const library=libraryInterior(items.find(i=>i.id==='building-25'));
-  const interiors=[teaching,dining,library].filter(Boolean);
+  const interiors=[teaching,dining,library,...items.map(item=>item.hall)].filter(Boolean);
   obstacles.interiors=interiors;
   function floorAt(x,z,feet) {
     for(const area of interiors){
