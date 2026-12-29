@@ -81,7 +81,7 @@ async function createAvatarModel(id) {
     const model = id === 'frog' ? await loadFrog() : await loadPink();
     return {
       root: model.root,
-      height: id === 'frog' ? 1.3 * 1.5 : 1.34,
+      height: 1.3 * model.root.scale.y,
       play(time, anim, stride, seconds) {
         const motion = anim === 'walk' || anim === 'run' ? { pace: 1, run: anim === 'run' ? 1 : 0 } : {};
         const amount = anim === 'laugh' ? 1 : 0;

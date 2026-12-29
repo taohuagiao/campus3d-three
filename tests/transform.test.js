@@ -39,12 +39,12 @@ for(const fps of [30,60,120])test(`${fps} FPS 下落地、捧腹换气、反向�
 
 test('两种角色共用笑口、牙齿、舌头和换气节奏',async()=>{
   const {root}=await loadFrog(readFileSync('public/models/frog.glb').buffer);
-  const pink=await loadPink(readFileSync('public/models/pink.glb').buffer);
-  const highlights=pink.root.getObjectsByProperty('name','眼睛高光');
-  assert.equal(highlights.length,4);
-  const {normal,position}=pink.root.getObjectByName('Silhouette').geometry.attributes;
-  assert.equal(normal.count,position.count);
-  assert.ok(normal.array.every(Number.isFinite));
+  const pink=await loadPink(readFileSync('public/models/frog.glb').buffer);
+  const original=root.getObjectByName('Silhouette').geometry.attributes;
+  const recolored=pink.root.getObjectByName('Silhouette').geometry.attributes;
+  assert.deepEqual(recolored.position.array,original.position.array);
+  assert.ok(recolored.color.getZ(0)>recolored.color.getY(0));
+  assert.ok(original.color.getZ(0)<original.color.getY(0));
   for(const name of ['LaughMouth','Teeth','Tongue']){
     const {position,normal}=root.getObjectByName(name).geometry.attributes;
     const other=pink.root.getObjectByName(name).geometry.attributes.position;
@@ -130,7 +130,7 @@ test('奶龙按住大笑即搞怪，松手恢复，旧角色不可选',async()=>
 
 test('奶粉按住大笑、松开和移动打断均不切换奶蛙',async()=>{
   const frog=await loadFrog(readFileSync('public/models/frog.glb').buffer);
-  const pink=await loadPink(readFileSync('public/models/pink.glb').buffer);
+  const pink=await loadPink(readFileSync('public/models/frog.glb').buffer);
   const form=createTransform(new Group(),frog);
   form.add('pink',pink);
   form.select('pink');

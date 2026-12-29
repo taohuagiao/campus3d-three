@@ -1,6 +1,5 @@
 import { gait, hipHeight } from './gait.js';
 import { createStance } from './stance.js';
-import { rigPink } from './pink-rig.js';
 import { characterScene } from './character-glb.js';
 import { rigFrog } from './frog-rig.js';
 import { laughPose } from './laugh-pose.js';
@@ -15,8 +14,21 @@ export async function loadFrog(bytes) {
 }
 
 export async function loadPink(bytes) {
-  const scene=await characterScene('./models/pink.glb',bytes);
-  return animate(scene,rigPink(scene));
+  const actor=await loadFrog(bytes);
+  actor.root.getObjectByName('奶蛙').name='奶粉';
+  const palette={Lip:0xd46085,Smile:0x582338,Glove:0x764454,Emerald:0x754581,Iris:0xc58ddd};
+  actor.root.traverse(({geometry,material})=>{
+    if(!material)return;
+    if(palette[material.name])material.color.setHex(palette[material.name]);
+    if(material.name!=='Gradient')return;
+    // Shift the gold ramp to rose while retaining the pale belly and shading.
+    const c=geometry.attributes.color;
+    for(let i=0;i<c.count;i++){
+      const r=c.getX(i),g=c.getY(i),b=c.getZ(i);
+      c.setXYZ(i,r,.43*g+.57*b,.68*g+.32*b);
+    }
+  });
+  return actor;
 }
 
 function animate(scene,{body,limbs,face:show,moveArm}){

@@ -70,7 +70,7 @@ test('步行支撑脚贴地，摆动脚抬起，左右半周期交换',async()=>
 
 for(const [id,{name,height}] of Object.entries(companions)){
   test(name+' 加载后脚底贴地，移动和大笑有动作，复位无漂移',async()=>{
-    const {root,walk}=await loadCompanion(id,readFileSync('public/models/'+id+'.glb').buffer);
+    const {root,walk}=await loadCompanion(id,readFileSync('public/models/frog.glb').buffer);
     const home=bounds(root);
     assert.ok(Math.abs(home.y-height)<.012);
     assert.ok(Math.abs(new Box3().setFromObject(root,true).min.y)<.012);
@@ -87,7 +87,7 @@ for(const [id,{name,height}] of Object.entries(companions)){
 
 test('奶蛙和奶粉起势时只有跳转阶段离地，落地后脚掌贴地',async()=>{
   for(const id of ['frog','pink']){
-    const bytes=readFileSync('public/models/'+id+'.glb').buffer;
+    const bytes=readFileSync('public/models/frog.glb').buffer;
     const actor=id==='frog'?await loadFrog(bytes):await loadCompanion(id,bytes);
     const bottom=t=>{
       actor.stance.play(t);
@@ -104,7 +104,7 @@ test('奶蛙和奶粉起势时只有跳转阶段离地，落地后脚掌贴地',
 
 test('起势：胸前收拳，掌向前上方，落地到收势前脚踝不滑动',async()=>{
   for(const id of ['frog','pink']){
-    const bytes=readFileSync(`public/models/${id}.glb`).buffer;
+    const bytes=readFileSync('public/models/frog.glb').buffer;
     const actor=id==='frog'?await loadFrog(bytes):await loadCompanion(id,bytes);
     const point=name=>actor.root.getObjectByName(name).getWorldPosition(new Vector3());
     const ankles=()=>['L','R'].map(side=>point('Ankle'+side));

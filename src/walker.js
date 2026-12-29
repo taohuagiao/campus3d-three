@@ -224,7 +224,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     const yaw=clip?.yaw ?? controls.yaw;
     const sx=Math.sin(yaw),sz=Math.cos(yaw);
     // The frog is rendered 1.5x larger, so its follow and stance shots scale too.
-    const big=transform.avatar==='frog' ? FROG_SCALE : 1;
+    const big=transform.isDragon() ? 1 : FROG_SCALE;
     const eye=1.26*big;
     const range=clip ? Math.max(2.49,2.28/camera.aspect)*big :
       (3.65-1.47*closeUp)*Math.max(1,Math.min(1.36,.53/camera.aspect))*big;

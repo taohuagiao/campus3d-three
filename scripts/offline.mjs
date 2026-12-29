@@ -12,8 +12,8 @@ for(const name of ['terrain.bin','terrain.json','campus.geojson']){
   assert.ok(js.includes('./'+path),path);
   js=js.replaceAll('./'+path,data(path,'application/octet-stream'));
 }
-for(const id of ['frog','pink']){
-  const path='models/'+id+'.glb';
+{
+  const path='models/frog.glb';
   assert.ok(js.includes('./'+path),path);
   js=js.replaceAll('./'+path,data(path,'model/gltf-binary'));
 }

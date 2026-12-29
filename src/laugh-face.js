@@ -2,7 +2,7 @@
 // See public/licenses/zh1z-campus.txt. Each sculpt provides its own depth.
 import * as T from 'three';
 
-export function laughFace(torso,depth,neutral,eyes,pink=false){
+export function laughFace(torso,depth,neutral,eyes){
   const grin=new T.Group();grin.name='Laugh';torso.add(grin);
   const dark=new T.MeshBasicMaterial({color:0x401928,side:T.DoubleSide});
   const lips=[],lids=[];
@@ -15,7 +15,7 @@ export function laughFace(torso,depth,neutral,eyes,pink=false){
       const cap=(1-u*u)**.45;
       const a=layer===2?bottom+.021*cap:top,b=layer===1?top-.014*cap:bottom;
       const y=T.MathUtils.lerp(a,b,j/rows),idx=j*(n+1)+i;
-      const bias=(pink?.004:.002)+layer*.001;
+      const bias=.002+layer*.001;
       p.setXYZ(idx,x,y,depth(x,y)+bias);
       const cx=x*.71,cy=.878+.003*(u*k)**2;
       closed.setXYZ(idx,cx,cy,depth(cx,cy)+bias);
@@ -36,7 +36,7 @@ export function laughFace(torso,depth,neutral,eyes,pink=false){
       new T.Vector3(-.027,-.002,.011),new T.Vector3(0,.01,.016),new T.Vector3(.027,-.003,.011)
     ]),16,.0045,8),dark);
     lid.name=s<0?'LidR':'LidL';
-    lid.position.set(s*.064,pink?.935:.926,pink?.137:.139);
+    lid.position.set(s*.064,.926,.139);
     lid.rotation.y=s*.555;grin.add(lid);lids.push(lid);
   }
   return (open,blink)=>{
@@ -48,7 +48,6 @@ export function laughFace(torso,depth,neutral,eyes,pink=false){
     for(const eye of eyes){
       eye.visible=!closed;
       eye.scale.y=grin.visible?1:1-.93*blink;
-      if(pink)eye.position.y=1.87*(1-eye.scale.y);
     }
   };
 }
