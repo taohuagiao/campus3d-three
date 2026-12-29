@@ -22,8 +22,8 @@ export function entryPlan(props,parts,base){
   const outward=(a,b)=>nx*(a-x)+nz*(b-z);
   const deck=id===27?terraceHeight(x,z)+4.4:id===14?terraceHeight(x-2,z)+.3:base+.3;
   const height=id===28?9:props.category==='dorm'?3.25:3.9;
-  const half=id===28?23:props.category==='lab'?10:id===27?7:6;
-  const depth=id===28?47:id===27?21:props.category==='lab'?11:9.5;
+  const half=id===28?23:props.category==='lab'?(id===5?10:6):id===27?7:6;
+  const depth=id===28?47:id===27?21:props.category==='lab'?9:9.5;
   // Stay clear of recessed courtyards and short gable walls.
   let w=half,d=depth;
   function fits(){
@@ -124,6 +124,9 @@ export function buildHall(p,props,parent){
     block((-w+5.5)/2,H/2,-d,w+5.5,H,.14,white);
     block((w+8.5)/2,H/2,-d,w-8.5,H,.14,white);
     box(7,(H+3)/2,-d,3,H-3,.14,white);
+  }else if(props.category==='lab'){
+    for(const s of [-1,1])block(s*(w+1.5)/2,H/2,-d,w-1.5,H,.14,white);
+    box(0,(H+2.7)/2,-d,3,H-2.7,.14,white);
   }else block(0,H/2,-d,w*2,H,.14,white);
   for(const s of [-1,1]){
     const gap=gym?0:props.category==='dorm'?2:2.65;
@@ -154,7 +157,7 @@ export function buildHall(p,props,parent){
   }
   if(props.category==='dorm')dormRoom(data,id===24);
   else if(gym)sportsHall(data);
-  else if(props.category==='lab')training(data);
+  else if(props.category==='lab'){ /* Unfurnished entrance bay. */ }
   else if(id===27){
     for(const s of [-1,1])for(let j=0;j<6;j++){
       const z=-3-j*2.57;
@@ -282,11 +285,11 @@ export function hallAccess(p,props){
     {label:'篮球馆',position:at(-3,-35),yaw:-Math.PI/2}
   ]:p.court?[
     {label:'一楼中庭',position:at(0,-17),yaw:0},
-    {label:'读书角',position:at(-2.35,-10.6),yaw:1.86},
-    {label:'智能楼宇实训',position:at(0,-1.55),yaw:-.85}
+    {label:'读书角',position:at(-2.35,-17),yaw:1.86},
+    {label:'入口大厅',position:at(0,-1.55),yaw:-.85}
   ]:[];
   return {hall,rooms,entrance:at(0,p.id===27?15:3.4),entranceYaw:p.yaw,
-    interior:{position:at(0,props.category==='dorm'?-2.72:-2.1),yaw:p.yaw,label:props.category==='dorm'?'进宿舍':props.category==='lab'?'进实训室':'进楼'}};
+    interior:{position:at(0,props.category==='dorm'?-2.72:-2.1),yaw:p.yaw,label:props.category==='dorm'?'进宿舍':props.category==='lab'?'进楼':'进楼'}};
 }
 
 function sportsHall({p,box,block,text}){
@@ -372,42 +375,6 @@ function sportsHall({p,box,block,text}){
 }
 const net=new T.MeshLambertMaterial({color:0x354847,transparent:true,opacity:.32,depthWrite:false});
 
-function training({box,block,text,p}){
-  const {w,d,id}=p;
-  const computer=id===5||id===6;
-  for(const s of [-1,1]){
-    for(let i=0;i<3;i++){
-      const z=-3.3-i*2.47;
-      for(let j=0;j<3;j++){
-        const x=s*(2.5+j*1.92);
-        block(x,.74,z,1.85,.11,.78,0xbccbd3);
-        for(const k of [-1,1])box(x+k*.79,.37,z,.09,.74,.72,steel);
-        box(x,.96,z,.09,.43,.09,steel);
-        box(x,1.26,z,.99,.59,.1,ink);
-        box(x,1.26,z+.055,.89,.49,.02,computer?0x427da7:0x355c62);
-        box(x,.826,z+.24,.57,.045,.22,ink);
-        block(x,.41,z+.74,.52,.095,.48,wood);
-        for(const k of [-1,1])box(x+k*.19,.19,z+.74,.05,.38,.43,steel);
-        if(j===2||id===6){
-          box(x,1.31,z-.44,1.81,1.18,.13,steel);
-          for(const k of [-1,1]){
-            box(x+.66*k,1.35,z-.34,.3,.95,.065,white);
-            for(let b=0;b<6;b++)box(x+.66*k,1+b*.13,z-.29,.16,.06,.055,[blue,ink,0xb83928][b%3]);
-          }
-          box(x+.68,2,z-.41,.061,.79,.061,steel);
-          box(x+.68,2.34,z-.25,.19,.15,.47,white);
-          box(x+.68,2.23,z-.09,.15,.16,.15,ink,paint,0,0,0,round);
-        }
-      }
-    }
-    for(let j=0;j<4;j++){
-      box(s*(w-.12),1.95,-2-j*2.5,.08,2.35,2.14,0xcee3ec,lit);
-      for(let i=0;i<8;i++)box(s*(w-.2-i%2*.04),1.96,-1.09-j*2.5-i*.093,.12,2.42,.102,i%2?0x90a873:0x748c57);
-    }
-  }
-  text(0,p.court?3.39:2.15,-d+.12,4.7,.61,computer?'计算机综合实训室':'专业技能实训室');
-}
-
 function computerCourt({box,block,text,p}){
   const {w,d,court,z}=p;
   const back=court.minZ-z+1,mid=(back-d)/2,len=-back-d;
@@ -469,21 +436,21 @@ function computerCourt({box,block,text,p}){
     for(let j=0;j<4;j++)box(s*1.91,6.84+j*4.4,1.16,3.27,2.44,.14,0x83a6ad);
   }
   text(0,3.97,1.38,13.6,.82,'计算机工程系 · 实训中心');
-  // Shared reading table and books behind the computer benches.
+  // Shared reading table and books in the courtyard.
   const x=-5.7;
-  block(x,.76,-11.3,3.96,.09,1.01,wood);
+  block(x,.76,-17,3.96,.09,1.01,wood);
   for(const side of [-1,1]){
     for(let j=0;j<4;j++){
       const u=x-1.53+j*1.01;
-      block(u,.46,-11.3+side*.81,.57,.08,.54,white);
-      box(u,.78,-11.3+side*1.06,.57,.6,.054,wood);
-      for(const k of [-1,1])box(u+k*.22,.23,-11.3+side*.81,.046,.46,.46,steel);
+      block(u,.46,-17+side*.81,.57,.08,.54,white);
+      box(u,.78,-17+side*1.06,.57,.6,.054,wood);
+      for(const k of [-1,1])box(u+k*.22,.23,-17+side*.81,.046,.46,.46,steel);
     }
-    box(x+side*1.86,.38,-11.3,.077,.76,.86,white);
+    box(x+side*1.86,.38,-17,.077,.76,.86,white);
   }
-  block(x,1.23,-13.37,4.23,2.46,.48,wood);
-  for(let k=0;k<5;k++)for(let i=0;i<45;i++)box(x-1.97+i*.089,.33+k*.43,-13.07,.078,.32+.056*Math.sin(i*5+k),.2,
+  block(x,1.23,-19.37,4.23,2.46,.48,wood);
+  for(let k=0;k<5;k++)for(let i=0;i<45;i++)box(x-1.97+i*.089,.33+k*.43,-19.07,.078,.32+.056*Math.sin(i*5+k),.2,
     [white,terra,blue,0x83bace,0xe4bf79][(i+2*k)%5]);
-  text(x,2.85,-13.18,2.81,.54,'读书时光');
+  text(x,2.85,-19.18,2.81,.54,'读书时光');
 }
 const newLeaf=new T.DodecahedronGeometry(.5);

@@ -86,6 +86,14 @@ function furnish(box,blocks,r,H,kind,variant){
       }
       part(u,1.05,d-.48,1.05,2.1,.68,0xb5c5cb,true);
       part(u,1,d-.84,.05,.38,.05,steel);
+    }else if(kind==='卫生间'){
+      part(u,.8,1.25,1,.18,.72,white,true);
+      part(u,1.54,1.55,.85,.98,.06,0x99bdc4);
+      for(let v=3;v<d-.6;v+=1.55){
+        part(u,1,v-.68,1.34,2,.07,0x8eb8ba,true);
+        part(u,.24,v,.52,.48,.62,white,true);
+        part(u+s*.33,.54,v,.18,.76,.58,white);
+      }
     }else if(kind==='设备间'||kind==='器材室'||kind==='书库'){
       for(let v=1;v<d-.45;v+=1.37){
         part(u,1.03,v,.85,2.06,1.28,steel,true);
@@ -117,6 +125,57 @@ function furnish(box,blocks,r,H,kind,variant){
   }
 }
 
+function labPlan(p,b){
+  const c=ringBounds(p.main[1]),L=b.minX+.4,R=b.maxX-.4;
+  const west=Math.min(c.minX-1,L+18),south=Math.min(west,p.x-p.w-3);
+  const sx=p.nx?west:Math.max(L+3,south);
+  const east=Math.min(...p.main[0].map(([x])=>x).filter(x=>x>c.maxX));
+  const stairs=[{x:sx,z:b.maxZ-6},{x:west+6,z:b.minZ+3},
+    {x:east-2.6,z:c.minZ+2}];
+  const rooms=[];
+  function row(a,b,z,d,side,n=1){
+    if(b-a<4)return;
+    const w=(b-a)/n;
+    for(let i=0;i<n;i++)rooms.push({x:a+w*(i+.5),z,w,d,side});
+  }
+  const north=c.minZ-3,front=c.maxZ+3;
+  row(L,west-1,north,north-b.minZ-.35,'west');
+  row(west-1,west+3.5,north,north-b.minZ-.35,'wc');
+  row(west+10.5,R,north,north-b.minZ-.35,'north',2);
+  const southRow=(a,b,n)=>row(a,b,front,boundsEnd-front,'south',n);
+  const boundsEnd=b.maxZ-.35;
+  southRow(L,sx-2.4,1);
+  if(p.nx)southRow(sx+2.4,R,3);
+  else{
+    southRow(sx+2.4,p.x-p.w-.2,1);
+    southRow(p.x+p.w+.2,R,R-p.x-p.w>18?2:1);
+    rooms.push({x:p.x,z:front,w:p.w*2,d:boundsEnd-front,side:'entry'});
+  }
+  return {stairs,rooms};
+}
+
+function fitLab(kit,blocks,r,H,l){
+  const {x,z,w,d,side}=r;
+  const north=['west','wc','north'].includes(side);
+  const dir=north?-1:1;
+  const kind=side==='wc'?'卫生间':side==='west'&&l===3?'平台':
+    !north&&l===2?'办公室':'教室';
+  const box=(u,y,v,a,h,b,color,mat)=>kit.box(x+u,y,z+dir*v,a,h,b,color,mat,0,north?Math.PI:0);
+  if(kind==='平台'){
+    box(0,.015,d/2,w,.03,d,0xbba585);
+    for(let i=0;i<w;i+=.85)box(i-w/2,.57,d-.2,.06,1.14,.06,steel);
+    box(0,1.14,d-.2,w,.08,.08,steel);
+    box(0,2.55,0,2,.4,.05,white,sign('四楼平台'));
+    blocks.push([x,z-d+.2,w/2,.06]);
+  }else{
+    const local=[];
+    furnish(box,local,{x:0,z:0,w,d},H,kind,0);
+    for(const [a,b,u,v] of local)blocks.push([x+a,z+dir*b,u,v]);
+    if(kind==='教室')box(0,1.62,d-.18,Math.min(w*.72,6),1.57,.08,0x215855);
+  }
+  return {...r,dir,kind};
+}
+
 export function createStoreys(item,hall){
   const p=item.layout,{id,main,base,deck}=p;
   const lib=id===25,gym=id===28,dorm=item.category==='dorm'||id===30;
@@ -128,25 +187,41 @@ export function createStoreys(item,hall){
   const reserve=lib?[rect(x-30,z-13.5,x+30,z+.2),rect(x-11.5,z-24,x+11.5,z)]:
     [rect(...p.at(-p.w,0),...p.at(p.w,-p.d))];
   const outline=clip.difference(main,...reserve);
-  const rooms=bays(outline,dorm?5.05:6.85);
+  const lab=item.category==='lab'?labPlan(p,bounds):null;
+  const rooms=lab?lab.rooms.filter(r=>r.side!=='entry'):bays(outline,dorm?5.05:6.85);
   if(id===31){
     for(const offset of [-6,0,6])rooms.push({x:x+offset,z:bounds.minZ+1.7,w:5.7,d:5.4});
   }
   rooms.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));
-  const stair=levels>1?rooms.shift():null;
+  const stair=lab?lab.stairs[0]:levels>1?rooms.shift():null;
+  const flights=lab?.stairs??(stair?[stair]:[]);
   const run=3.75,end=5.5,N=13;
-  const slot=stair?rect(stair.x-2,stair.z,stair.x+2,stair.z+end):null;
+  const slots=flights.map(s=>rect(s.x-2,s.z,s.x+2,s.z+end));
   const kind=i=>dorm?(id===24?'上床下桌':'八人间'):lib?(i%2?'书库':'阅览室'):
     gym?'器材室':id===31?'设备间':id===27?'用餐区':id===29?(i%3?'办公室':'会议室'):'实训室';
   const root=new T.Group();
   root.name='楼层与房间';
   item.group.add(root);
   const blocks=[],kit=builder();
-  rooms.forEach((r,i)=>furnish(kit.box,blocks,r,H,kind(i),i));
+  const fits=new Map();
+  function labFloor(l){
+    const key=l===4?1:l;
+    if(!fits.has(key)){
+      const k=builder(),walls=[];
+      const list=lab.rooms.filter(r=>l||r.side!=='entry').map(r=>fitLab(k,walls,r,H,l));
+      const mesh=k.finish();
+      mesh.visible=false;
+      root.add(mesh);
+      fits.set(key,{mesh,walls,list});
+    }
+    return fits.get(key);
+  }
+  if(lab)for(let l=0;l<levels;l++)labFloor(l);
+  else rooms.forEach((r,i)=>furnish(kit.box,blocks,r,H,kind(i),i));
   const repeated=kit.finish();
   const atrium=lib||gym;
   const upperBlocks=[],upperKit=builder();
-  const extra=atrium||levels===1?[]:bays(reserve,dorm?5.05:6.85);
+  const extra=lab||atrium||levels===1?[]:bays(reserve,dorm?5.05:6.85);
   extra.forEach((r,i)=>furnish(upperKit.box,upperBlocks,r,H,kind(i),i));
   const upper=upperKit.finish();
   upper.position.y=entry===0?H:0;
@@ -155,7 +230,7 @@ export function createStoreys(item,hall){
   // are permanent so looking into the stairwell shows adjacent levels.
   root.add(repeated);
   const frame=builder(),{box}=frame;
-  if(stair){
+  for(const stair of flights){
     const {x:a,z:b}=stair;
     for(const s of [-1,1]){
       box(a+2*s,H*levels/2,b+end/2,.11,H*levels,end,wall);
@@ -213,10 +288,10 @@ export function createStoreys(item,hall){
     const boundary=atrium||l===entry?outline:[main];
     const key=Number(boundary===outline);
     for(const ceiling of [false,true]){
-      const cut=slot&&(ceiling||l>0);
+      const cut=slots.length&&(ceiling||l>0);
       const cacheKey=key*2+Number(!!cut);
       if(!slabs.has(cacheKey)){
-        const polys=cut?clip.difference(boundary,slot):boundary;
+        const polys=cut?clip.difference(boundary,...slots):boundary;
         const shapes=polys.map(poly=>{
           const shape=new T.Shape(path(poly[0]));
           shape.holes=poly.slice(1).map(r=>new T.Path(path(r)));
@@ -238,7 +313,8 @@ export function createStoreys(item,hall){
   const inside=(a,b)=>pointInPolygon(a,b,main);
   const reserved=(a,b)=>reserve.some(r=>pointInPolygon(a,b,r));
   function stairs(a,b,y){
-    if(!stair||Math.abs(a-stair.x)>2)return;
+    const stair=flights.find(s=>Math.abs(a-s.x)<=2&&b>=s.z&&b<=s.z+end);
+    if(!stair)return;
     const t=b-stair.z;
     if(t<0||t>end)return;
     const n=Math.min(N,Math.ceil(t*N/run));
@@ -254,7 +330,7 @@ export function createStoreys(item,hall){
     if(inside(a,b)&&((!atrium&&index(y)!==entry)||!reserved(a,b)))return stairs(a,b,y)??ground+index(y)*H;
   }
   const hits=(list,a,b,r)=>list.some(([u,v,w,d])=>Math.abs(a-u)<w+r&&Math.abs(b-v)<d+r);
-  return {rooms,stair,levels,ground,H,floor,
+  return {rooms,stair,flights,levels,ground,H,floor,
     blocked(a,b,r,y){
       if(!near(a,b))return false;
       const first=index(y)===entry;
@@ -267,7 +343,7 @@ export function createStoreys(item,hall){
       if(!first&&(atrium?reserved(a,b):hits(upperBlocks,a,b,r)))return true;
       const step=stairs(a,b,y);
       if(step!=null&&Number.isFinite(y)&&Math.abs(step-y)>.38)return true;
-      return hits(blocks,a,b,r);
+      return hits(blocks,a,b,r)||!!lab&&hits(labFloor(index(y)).walls,a,b,r);
     },
     ceiling(a,b,y){
       if(!near(a,b))return Infinity;
@@ -279,6 +355,11 @@ export function createStoreys(item,hall){
       root.visible=!!pos&&near(pos.x,pos.z);
       if(!root.visible)return '';
       const l=index(y);
+      if(lab){
+        const current=labFloor(l);
+        for(const f of fits.values())f.mesh.visible=f===current;
+        current.mesh.position.y=l*H;
+      }
       upper.visible=l!==entry;
       repeated.position.y=l*H;
       upper.position.y=l===entry?(entry===0?H:0):l*H;
@@ -287,6 +368,10 @@ export function createStoreys(item,hall){
         if(label)return label;
       }
       if(!inside(pos.x,pos.z))return '';
+      if(lab){
+        const room=labFloor(l).list.find(r=>Math.abs(pos.x-r.x)<r.w/2&&(pos.z-r.z)*r.dir>=0&&(pos.z-r.z)*r.dir<r.d);
+        return item.name+' · '+(l+1)+' 层 · '+(room?.kind??(stairs(pos.x,pos.z,y)!=null?'楼梯间':'走廊'));
+      }
       const i=(l!==entry&&reserved(pos.x,pos.z)?extra:rooms).findIndex(r=>Math.abs(pos.x-r.x)<r.w/2&&pos.z>=r.z&&pos.z<r.z+r.d);
       return item.name+' · '+(l+1)+' 层 · '+(i>=0?kind(i):stairs(pos.x,pos.z,y)!=null?'楼梯间':'走廊');
     }
