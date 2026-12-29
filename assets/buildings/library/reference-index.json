@@ -192,10 +192,61 @@
         "comparison"
       ],
       "caption": "仅对照模型，方位以文件内容为准"
+    },
+    {
+      "id": "F5",
+      "type": "panorama_screenshot",
+      "path": "reference/front/F5.jpg",
+      "groups": [
+        "front",
+        "entrance"
+      ],
+      "caption": "南向北 · 双翼、主阶与广场轴线",
+      "source": "用户提供 codex-clipboard-db5e291a-4e6d-4cb1-bb67-f5eb4e17357e.png",
+      "region": "full"
+    },
+    {
+      "id": "F6",
+      "type": "photo",
+      "path": "reference/front/F6.jpg",
+      "groups": [
+        "front",
+        "details",
+        "entrance"
+      ],
+      "caption": "南侧斜望 · 入口分梯与花池",
+      "source": "用户提供 codex-clipboard-81e59b38-cc28-4043-a3ba-01704a78486b.png",
+      "region": "full"
+    },
+    {
+      "id": "N1",
+      "type": "aerial_photo",
+      "path": "reference/rear/N1.jpg",
+      "groups": [
+        "rear",
+        "aerial",
+        "details"
+      ],
+      "caption": "北向南俯视 · 双天井与后门梯",
+      "source": "用户提供 codex-clipboard-de79f444-70c5-45c4-9bb3-27270c8b0204.png",
+      "region": "full"
+    },
+    {
+      "id": "N2",
+      "type": "photo",
+      "path": "reference/rear/N2.jpg",
+      "groups": [
+        "rear",
+        "right",
+        "details"
+      ],
+      "caption": "推定东北角向西 · 端塔与坡地",
+      "source": "用户提供 codex-clipboard-b74da23c-e980-47a5-863d-1d101a6ea3bd.png",
+      "region": "full"
     }
   ],
   "missing": [
-    "rear",
+    "北面平视全景及后门近照",
     "right 正投影",
     "left 全景",
     "屋顶近景"

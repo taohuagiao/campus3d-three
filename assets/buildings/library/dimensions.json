@@ -251,6 +251,24 @@
       "source": "现有照片与地图缺少可核验标尺或剖面",
       "status": "unknown",
       "confidence": null
+    },
+    "实景后门双梯各自升高": {
+      "value": null,
+      "source": "N1、N2 未提供标尺及标高",
+      "status": "unknown",
+      "confidence": null
+    },
+    "实景端塔出屋面高度": {
+      "value": null,
+      "source": "N1、N2 未提供标尺及标高",
+      "status": "unknown",
+      "confidence": null
+    },
+    "实景后山路与沿墙步道高差": {
+      "value": null,
+      "source": "N1、N2 未提供标尺及标高",
+      "status": "unknown",
+      "confidence": null
     }
   }
 }
