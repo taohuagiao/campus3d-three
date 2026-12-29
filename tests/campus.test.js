@@ -1255,3 +1255,16 @@ test('北门两侧楼前铺地平齐，东侧人行道缺口通往七号实训�
     y=next;
   }
 });
+
+test('八号宿舍东门封闭，经七号楼一层连廊通行',()=>{
+  const eight=campus.itemMap.get('building-18');
+  const {x,z,deck,passage,gate}=eight.layout;
+  assert.equal(gate,undefined);
+  assert.deepEqual(eight.entrance,campus.itemMap.get('building-17').entrance);
+  assert.ok(collides(campus.obstacles,x,z,.44,deck));
+  for(let i=-100;i<=100;i++){
+    const v=passage.z+i/10;
+    assert.ok(!collides(campus.obstacles,passage.x,v,.44,deck),String(v));
+    assert.ok(Math.abs(campus.floorAt(passage.x,v,deck)-deck)<.32);
+  }
+});

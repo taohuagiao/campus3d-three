@@ -227,13 +227,13 @@ export function createStoreys(item,hall){
   const ground=id===14?base+.3:deck-entry*H;
   const bounds=ringBounds(main[0]);
   const {x,z}=lib?libraryDoor:p;
-  const reserve=id===11?[]:lib?[rect(x-30,z-13.5,x+30,z+.2),rect(x-11.5,z-24,x+11.5,z)]:
+  const reserve=p.indirect?[]:lib?[rect(x-30,z-13.5,x+30,z+.2),rect(x-11.5,z-24,x+11.5,z)]:
     [rect(...p.at(-p.w,0),...p.at(p.w,-p.d))];
   const food=id===27,openCourt=item.category==='lab'&&!!main[1];
   const residence=item.category==='dorm';
   const blocks=[],bedrooms=[],kit=builder();
   const dining=food?secondDining(p,bounds,H,kit.box,blocks):null;
-  const outline=food||id===11?[main]:clip.difference(main,...reserve);
+  const outline=food||p.indirect?[main]:clip.difference(main,...reserve);
   const lab=item.category==='lab'?labPlan(p,bounds):null;
   const cluster=p.links?.length?dormRows(id):null;
   const rooms=cluster?.rooms??dining?.rooms??(lab?lab.rooms.filter(r=>r.side!=='entry'):bays(outline,dorm?5.05:6.85));
@@ -366,7 +366,13 @@ export function createStoreys(item,hall){
     const side=lib?Math.abs(u-x)<=30.01&&v>=z-24.01:
       Math.abs(p.across(u,v))<=p.w+.01&&p.outward(u,v)>=-p.d-.01;
     const w=Math.abs(c-a)+.06,depth=Math.abs(d-b)+.06;
-    if(!side)box(u,H*levels/2,v,w,H*levels,depth,wall);
+    if(p.passage&&Math.abs(v-p.passage.z)<.01&&Math.abs(u-p.passage.x)<w/2){
+      const cx=p.passage.x;
+      for(const [lo,hi] of [[u-w/2,cx-1.68],[cx+1.68,u+w/2]])box((lo+hi)/2,1.46,v,hi-lo,2.92,depth,wall);
+      box(u,(H*levels+2.92)/2,v,w,H*levels-2.92,depth,wall);
+      continue;
+    }
+    if(!side||p.indirect)box(u,H*levels/2,v,w,H*levels,depth,wall);
     else{
       if(!atrium)continue;
       if(entry)box(u,H*entry/2,v,w,H*entry,depth,wall);
@@ -420,7 +426,7 @@ export function createStoreys(item,hall){
     box(a-10,1.9,b-1,.14,3.8,5,wall);
     box(a-5,.47,b+.7,6,.94,1,steel);
     for(let i=0;i<5;i++)box(a-7+i,.95,b+.7,.85,.04,.7,0x394652);
-  }else if(!atrium&&!openCourt&&id!==11){
+  }else if(!atrium&&!openCourt&&!p.indirect){
     const [a,b]=p.at(0,0);
     for(let l=0;l<levels;l++)if(l!==entry){
       box(a,(l+.5)*H,b,p.nz?2*p.w:.08,H,p.nz?.08:2*p.w,wall);
@@ -485,13 +491,14 @@ export function createStoreys(item,hall){
       const first=index(y)===entry;
       if(annex(a,b))return a<bounds.minX-10+r||Math.abs(b-bounds.maxZ+1)>2.5-r||Math.abs(a-bounds.minX+5)<3+r&&b>bounds.maxZ+.2-r;
       if(!food&&first&&hall?.blocked(a,b,r,y))return true;
-      const opening=id!==11&&first&&(lib?Math.abs(a-x)<2.55-r&&Math.abs(b-z)<1:
+      const opening=!p.indirect&&first&&(lib?Math.abs(a-x)<2.55-r&&Math.abs(b-z)<1:
         Math.abs(p.across(a,b))<1.62-r&&Math.abs(p.outward(a,b))<1);
       const court=first&&p.court&&Math.abs(p.across(a,b))<1.5-r&&Math.abs(p.outward(a,b)+p.d)<1;
       const lower=food&&index(y)===0&&p.doors.some(d=>Math.abs(d.across(a,b))<1.62-r&&Math.abs(d.outward(a,b))<1);
       const link=cluster&&p.links.some(d=>Math.abs(d.across(a,b))<1.65-r&&Math.abs(d.outward(a,b))<1);
       const sharedPass=p.shared&&first&&Math.abs(b-z)<1&&a>x+.5&&a<x+p.d-.5;
-      if(!sharedPass&&!link&&!lower&&!opening&&!court&&hits(edges,a,b,r))return true;
+      const passage=first&&p.passage&&Math.abs(a-p.passage.x)<1.68-r&&Math.abs(b-p.passage.z)<1;
+      if(!passage&&!sharedPass&&!link&&!lower&&!opening&&!court&&hits(edges,a,b,r))return true;
       if(!inside(a,b))return false;
       if(!first&&(atrium?reserved(a,b):hits(upperBlocks,a,b,r)))return true;
       const step=stairs(a,b,y);

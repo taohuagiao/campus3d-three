@@ -238,10 +238,10 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
   }
 
   if (!outerRings.length) return null;
-  if(plan&&plan.id!==11)buildHall(plan,props,meshGroup);
+  if(plan&&!plan.indirect)buildHall(plan,props,meshGroup);
   if(refined){
     const raw=detailKit(meshGroup,editable);
-    const kit={layer:key=>trimEntry(raw.layer(key),plan,baseY),finish:raw.finish};
+    const kit={layer:key=>trimEntry(raw.layer(key),plan?.indirect?null:plan,baseY),finish:raw.finish};
     const polygons=polygonRings(feature.geometry).map(p=>p.map(ringToLocal));
     const widths=polygons.map(([r])=>{const b=ringBounds(r);return b.maxX-b.minX});
     const primary=widths.indexOf(Math.max(...widths));
@@ -280,7 +280,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     box,
     group: meshGroup,
     layout:plan??(props.id==='building-25'?{id:25,base:baseY,deck:4.7,main:parts[0]}:null),
-    ...(plan&&plan.id!==11?hallAccess(plan,props):{}),
+    ...(plan&&!plan.indirect?hallAccess(plan,props):{}),
   };
 }
 
@@ -546,6 +546,13 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     one.entrance=two.entrance;
     one.entranceYaw=two.entranceYaw;
     one.interior={position:[one.layout.links[0].x,-217],yaw:0,label:'经2号楼连廊进入'};
+  }
+  const seven=items.find(i=>i.layout?.id===17),eight=items.find(i=>i.layout?.id===18);
+  if(seven&&eight){
+    eight.entrance=seven.entrance;
+    eight.entranceYaw=seven.entranceYaw;
+    const {x,z}=eight.layout.passage;
+    eight.interior={position:[x,z+4],yaw:Math.PI,label:'经7号楼连廊进入'};
   }
   for(const id of [15,19]){
     const a=items.find(i=>i.layout?.id===id),b=items.find(i=>i.layout?.id===id+1);

@@ -46,7 +46,7 @@ export function entryPlan(props,parts,base){
     across:(u,v)=>j*(u-a)-i*(v-b),outward:(u,v)=>i*(u-a)+j*(v-b),at:(u,v)=>[a+j*u+i*v,b-i*u+j*v]
   })):[];
   const links=dormLinks(id);
-  return {shared,links,doors,id,court,main,x,z,nx,nz,yaw,at,across,outward,deck,base,height,w,d,solids:[]};
+  return {indirect:id===11||id===18,shared,links,doors,id,court,main,x,z,nx,nz,yaw,at,across,outward,deck,base,height,w,d,solids:[]};
 }
 
 // Subdivide just the wall quad that contains the doorway. Interpolate the
@@ -54,6 +54,13 @@ export function entryPlan(props,parts,base){
 export function openHall(geo,solid,p,offset){
   const {across,outward,at,w,d}=p;
   const ring=solid[0];
+  if(p.id===17||p.id===18){
+    const i=p.id===17?6:4;
+    const [a,b]=p.main[0][i];
+    p.passage={x:(a+p.main[0][i+1][0])/2,z:b};
+    cutQuad(geo,{...p,across:x=>x-p.passage.x,outward:(_,z)=>z-b},offset);
+    if(p.indirect)return;
+  }
   if(p.shared){
     const side=p.id%2?-1:1;
     cutQuad(geo,{...p,gap:.84,across:(x,z)=>p.across(x,z)-side*.84},offset);
