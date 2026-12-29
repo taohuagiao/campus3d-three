@@ -1,3 +1,4 @@
+import {parkedCar} from './parked-car.js';
 import * as T from 'three';
 import {builder,texture,timber,shade,sign,paint,lit,round} from './indoor-kit.js';
 
@@ -15,7 +16,7 @@ const dark=0x292329, oak=0xc88655, pale=0xffdc9c, cream=0xf9efe4, aluminium=0xbc
 const glass=new T.MeshBasicMaterial({color:0xc4edff,transparent:true,opacity:.115,depthWrite:false});
 const cone=new T.CylinderGeometry(.24,.5,1,16);
 const ring=new T.TorusGeometry(.68,.022,6,48);
-const tire=new T.CylinderGeometry(.5,.5,1,24);
+
 const menus=['广式肠粉','潮汕汤粉','自选快餐','鲜肉云吞','烧腊饭','现炒小碗菜','粤式点心','营养早餐'];
 const tables=[];
 for(const x of [-371.9,-367.88,-363.86,-359.84,-355.82,-351.8,-347.78,-343.76,-335.49,-331.92]){
@@ -656,28 +657,6 @@ function shopWing(box){
   for(let x=annex-1;x>-377;x-=3.55){
     box(x,3.98,51.22,.21,.17,5.18,cream);
     box(x,3.84,51.22,.18,.092,2.26,0xfff8e5,lit);
-  }
-}
-
-function parkedCar(draw,x,z,ground,body){
-  const box=(x,y,z,...args)=>draw(x,y+ground,z,...args);
-  const pane=0x536775;
-
-
-  box(x,.004,z,5.45,.002,2.89,0xffffff,shade());
-  box(x,.755,z,4.5,.58,1.83,body);
-  box(x-.21,1.259,z,2.62,.53,1.69,pane);
-  box(x-.21,1.57,z,2.56,.12,1.71,body);
-  for(const s of [-1,1]){
-    box(x-.21+s*1.49,1.29,z,.06,.766,1.68,pane,paint,s*.65);
-    box(x+.1,1.27,z+s*.856,.117,.54,.047,body);
-    box(x+.91,1.16,z+s*.93,.25,.11,.28,body);
-    box(x,.983,z+s*.925,3.88,.038,.029,aluminium);
-    for(const k of [-1,1]){
-      box(x+1.41*k,.344,z+s*.888,.685,.2,.685,dark,paint,0,0,Math.PI/2,tire);
-      box(x+1.41*k,.344,z+s*.996,.406,.031,.406,aluminium,paint,0,0,Math.PI/2,tire);
-      box(x+k*2.245,.816,z+s*.64,.04,.16,.39,k<0?0xd82f27:cream);
-    }
   }
 }
 

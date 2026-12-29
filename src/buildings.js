@@ -313,7 +313,7 @@ function dormitory(walls,kit,props,group,h,mainPart){
     const bays=Math.max(2,Math.round((len-1)/4.2)), width=(len-1)/bays;
     const depth=gallery?1.61:1.88;
     const accent=num>=11?'#c27b62':'#c88469';
-    const entry=mainPart && facing===wall && len>13;
+    const entry=num!==4&&mainPart && facing===wall && len>13;
     const core=bays>10?Math.floor(bays*.52):-1;
     const outer=gallery?ivory:accent;
     bal(0,h-0.11,depth/2,len,.31,depth+.42,cool);
@@ -321,7 +321,10 @@ function dormitory(walls,kit,props,group,h,mainPart){
     for(let j=0;j<bays;j++){
       const u=(j-(bays-1)/2)*width;
       const seed=j*7+num;
-      if(!entry||Math.abs(u)>3.7)windowBay(win,u,rise*.48,width-.31,rise*.89,j+num,4);
+      if(num===5&&wall.nz<-.9){
+        win(u,rise*.48,.13,width-.22,rise*.86,.18,"#185448");
+        for(let k=0;k<13;k++)rail(u,.33+k*.21,.25,width-.22,.032,.042,"#4a876e");
+      }else if(!entry||Math.abs(u)>3.7)windowBay(win,u,rise*.48,width-.31,rise*.89,j+num,4);
       for(let f=1;f<6;f++){
         const y=f*rise;
         const code=(seed*31+f*13+j*j*5+f*f*7+j*f*2)%251;
@@ -332,6 +335,14 @@ function dormitory(walls,kit,props,group,h,mainPart){
         if(!gallery && core!==j){
           rail(u,y+rise-.55,1.23,width-.19,.048,.048,steel);
           const pigments=['#fcf2df','#53729c','#c28867','#648c84','#5f5e74','#a4514a'];
+          if((num===4||num===5)&&code%6!==0){
+            for(const s of [-1,1]){
+              const px=u+s*1.09;
+              const color=['#203046','#213c61','#e6e6dc','#475766','#657ea1'][(code+s+5)%5];
+              rail(px,y+rise-1.07,1.24,.61,.95,.055,color);
+              rail(px,y+rise-.74,1.24,.94,.27,.06,color);
+            }
+          }
           if(code%4!==0){
             const px=u+((code%5)-2)*.41;
             const color=pigments[code%6];
@@ -379,7 +390,7 @@ function dormitory(walls,kit,props,group,h,mainPart){
     }
     if(core>0)bal((core-(bays-1)/2)*width,h*.58,depth+.17,width*.42,h*.84,.21,ivory);
   }
-  if(mainPart && facing && facing.length>13)entrance(facing,kit,group,props.name,rise);
+  if(num!==4 && mainPart && facing && facing.length>13)entrance(facing,kit,group,props.name,rise);
 }
 
 export function buildExterior(props,rings,kit,group,mainPart){

@@ -142,6 +142,15 @@ export function terraceHeight(x,z) {
   h=mix(h,6,band(1171,1177,1318,1325,u)*band(318,327,404,413,v));
   h=mix(h,6,band(1277,1281,1409,1413,u)*band(487,498,579,586,v));
   h=mix(h,6,band(1278,1287,1409,1413,u)*band(365,377,457,465,v));
+  // The entrance is on the high side of the dorm. Keep the building
+  // foundation below the landing and the parking bays level across the road.
+  if(u>1268&&u<1419&&v>420&&v<498){
+    const porch=band(1268,1271,1287,1287.55,u)*band(420,434,446,457,v);
+    h=mix(h,lower,porch);
+    const laneTop=mix(lower,6,ramp(455,602,478));
+    const lane=mix(laneTop,6,ramp(1311,1419,u));
+    h=mix(h,lane,band(1269,1281,1417,1419,u)*band(457,468,487,498,v));
+  }
   // Gate approaches descend along the lane before meeting the flat apron.
   const street=2.1*(ramp(850,914,u)*(1-ramp(1000,1072,u))+ramp(1168,1232,u));
   h=mix(h,street,band(810,840,1426,1440,u)*band(152,162,178,189,v));

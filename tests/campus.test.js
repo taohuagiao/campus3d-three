@@ -71,7 +71,7 @@ test('卫星坐标往返、实景锚点与地标模型共用位置',()=>{
   }
   const source=JSON.parse(readFileSync('public/data/campus.geojson'));
   assert.deepEqual(geo,registerCampus(source));
-  assert.equal(geo.features.filter(f=>f.properties.kind==='ground').length,179);
+  assert.equal(geo.features.filter(f=>f.properties.kind==='ground').length,181);
   assert.equal(new Set(geo.features.map(f=>f.properties.id)).size,geo.features.length);
 });
 
@@ -1019,4 +1019,15 @@ test('智慧广场西门贯通，三教朝向广场，铁栏两侧阻挡步行',
   for(let x=west-4;x<south.left;x+=.3)
     assert.ok(!collides(campus.obstacles,x,-85.06,.75,0),String(x));
   for(const z of [-90,-77])assert.ok(campus.teaching.blocked(west,z,.4,0));
+});
+
+test('热血运动场宿舍门廊接平，停车带平坦，楼间车道可通行',()=>{
+  for(let u=1265;u<1285;u++)assert.ok(Math.abs(walkHeight(u,440)-10.05)<.03);
+  for(let u=1282;u<1415;u+=2){
+    const y=walkHeight(u,473);
+    assert.ok(Math.abs(walkHeight(u,470)-y)<.03);
+    assert.ok(Math.abs(walkHeight(u,476)-y)<.03);
+  }
+  const pad=local(1290,482),foot=local(1290,499);
+  assert.ok(terraceHeight(pad.x,pad.z)-terraceHeight(foot.x,foot.z)>3);
 });

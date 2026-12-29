@@ -1,3 +1,4 @@
+import {buildDormLane} from './dorm-lane.js';
 import { buildPowerSteps, powerFloor } from './power-steps.js';
 import { buildBend } from './court-bend.js';
 import * as THREE from 'three';
@@ -19,6 +20,7 @@ export function buildCourts(group,batch,obstacles){
   const {box}=batch;
   buildPowerSteps(batch,obstacles);
   buildBend(group,batch,obstacles);
+  buildDormLane(group,obstacles);
   const low=level(0),high=level(steps),run=b.z-a.z,mid=(a.z+b.z)/2;
   const red='#a73439';
   // Three stair openings separated by two planted banks.

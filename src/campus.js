@@ -5,7 +5,7 @@ import { rearFloor } from './library-rear.js';
 import { buildLibraryEntry } from './library-entry.js';
 import { buildCourts, courtFloor } from './courts.js';
 import { squareFloor } from './entry-square.js';
-import { climb, squareTop } from './survey.js';
+import { climb, squareTop, local } from './survey.js';
 import { terraceHeight } from './terraces.js';
 import { buildExterior, detailKit, detailed, makeBridge, shellHeight, wallColor } from './buildings.js';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
@@ -139,7 +139,7 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
     }
     // Keep the original width while matching pavement and height at road junctions.
     const roadPaving=style===GROUND_STYLES.road;
-    const material = roadPaving ? roadMaterial : new THREE.MeshLambertMaterial(map ? {map} : {color:style.color});
+    const material = roadPaving && !trail ? roadMaterial : new THREE.MeshLambertMaterial(map ? {map} : {color:style.color});
     if(props.id==='ground-60'){
       const {position,uv}=geometry.attributes;
       for(let i=0;i<position.count;i++)uv.setXY(i,position.getX(i)/6,position.getZ(i)/6);
@@ -478,6 +478,12 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   }
 
   if(groundFeatures.some(f=>f.properties.id==='survey-court-stairs'))buildCourts(group,batch,obstacles);
+  const dormGate=items.find(i=>i.id==="building-14");
+  if(dormGate){
+    const gate=local(1275,440);
+    dormGate.entrance=[gate.x,gate.z];
+    dormGate.entranceYaw=-Math.PI/2;
+  }
   landscape(geojson, terrain, group, batch, obstacles);
   batch.finish();
   const ground = groundFeatures.flatMap(f => {
