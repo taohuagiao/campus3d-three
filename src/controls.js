@@ -547,7 +547,9 @@ export class TourControls {
       const forwardZ = -Math.cos(this.yaw);
       const rightX = Math.cos(this.yaw);
       const rightZ = -Math.sin(this.yaw);
-      const dx = (forwardX * forwardInput + rightX * strafeInput) * speed * dt;
+      const ride=this.obstacles.interiors?.find(area=>area.conveyor);
+      const carry=ride?.conveyor(this.camera.position) ?? 0;
+      const dx = ((forwardX * forwardInput + rightX * strafeInput) * speed + carry) * dt;
       const dz = (forwardZ * forwardInput + rightZ * strafeInput) * speed * dt;
       const clear=(x,z,feet)=>this.bounds.walkable(x,z) && !libraryBlocked(x,z,feet) && !collides(this.obstacles,x,z,.75,feet);
       // Keep the old collision sampling density at the faster sprint speed.

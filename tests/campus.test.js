@@ -955,7 +955,7 @@ test('教学楼和一饭堂常开，商铺区与主餐厅的连接门双向可�
   }
   const item=campus.itemMap.get('building-26');
   [x,z]=arrival(item,campus.obstacles);y=campus.floorAt(x,z);
-  walk(-339.5,z);walk(x,51.1);walk(...item.interior.position);
+  walk(-339.5,z);walk(x,42);walk(-344.3,42);walk(x,51.1);walk(...item.interior.position);
   walk(-384,51.1);walk(x,30.65);walk(-370,30.65);
   walk(-384,30.65);walk(-370,30.65);
   for(const x of [-375,-381])for(const side of [-1,1])
@@ -969,10 +969,19 @@ test('教学楼和一饭堂常开，商铺区与主餐厅的连接门双向可�
       assert.ok(Math.abs(y-ground-(dir===1?i:2-i)*13/3)<.001);
     }
   }
-  for(let f=0;f<3;f++){
-    x=-339.5;z=45;y=dining.landing(f);
-    assert.ok(dining.inLift({x,z}));
-    walk(x,29);walk(x,45);
-    assert.ok(Math.abs(y-dining.landing(f))<.001);
+  x=-344.3;z=44.65;y=campus.floorAt(x,z);
+  const ground=y;
+  for(const dir of [1,-1])for(let i=1;i<=2;i++){
+    const start=-339.5-dir*4.8;
+    walk(x,42);walk(start,42);walk(x,45.65-dir);
+    walk(-339.5-dir*3.5,z);
+    for(let j=0;j<380;j++){
+      const speed=dining.conveyor({x,z});
+      if(!speed)break;
+      assert.equal(Math.sign(speed),dir);
+      walk(x+speed/60,z);
+    }
+    assert.ok(Math.abs(y-ground-(dir===1?i:2-i)*13/3)<.001);
+    walk(-339.5+dir*4.8,z);
   }
 });

@@ -2,8 +2,8 @@ import * as T from 'three';
 import {builder,texture,timber,shade,sign,paint,lit,round} from './indoor-kit.js';
 
 import {pointInRing} from './geo.js';
-import {mainPlan,shops,passage,mainEnd,shopEnd,link,lift,stairs,N,E,S,W,glazing,annex} from './dining-plan.js';
-const base=.115,H=13/3,door=lift,northDoor=27.5,sideDoor=51.1;
+import {mainPlan,shops,passage,mainEnd,shopEnd,link,escalator,stairs,N,E,S,W,glazing,annex} from './dining-plan.js';
+const base=.115,H=13/3,northDoor=27.5,sideDoor=51.1;
 const inMain=(x,z)=>pointInRing(x,z,mainPlan);
 const inside=(x,z)=>inMain(x,z)||pointInRing(x,z,shops)||pointInRing(x,z,passage)||
   (x>=shopEnd-.1&&x<=mainEnd+.1&&Math.abs(z-link)<2);
@@ -44,8 +44,13 @@ const groundOnly=[
   [annex-21.8,54,annex,S],[annex-5.5,47.6,annex,48.78],
 ];
 const upstairs=[...tableBounds(tables),[mainEnd,link-2,mainEnd,link+2]];
+const low=escalator-3.6,high=escalator+3.6,beltSpeed=1.2;
+function conveyor({x,z}){
+  if(x<=low||x>=high||z<=43.65||z>=47.65)return 0;
+  return z<45.65?beltSpeed:-beltSpeed;
+}
 const barriers=[
-  [lift-3,glazing-.1,lift-1.72,glazing+.1],[lift+1.72,glazing-.1,lift+3,glazing+.1],
+  ...[43.65,45.65,47.65].map(z=>[low,z,high,z]),
   [-375,N,-335,24.55],[-330.95,30.6,E,40.2],
   [-353,25.1,-353,27.1],[-353,27.1,-347,27.1],[-347,25.1,-347,27.1],
   [-345.5,30.05,-344.6,30.75],
@@ -62,7 +67,7 @@ function edges(plan){
     if(vertical&&x===E)opening=[northDoor,1.9];
     if(vertical&&x===annex)opening=[sideDoor,1.85];
     if(vertical&&(x===mainEnd||x===shopEnd)&&Math.min(z,v)<link)opening=[link,1.6];
-    if(!vertical&&z===48)opening=[lift,1.65];
+    if(!vertical&&z===48)opening=[escalator-4.8,1];
     if(!opening){lines.push([x,z,u,v]);return}
     const [c,r]=opening;
     if(vertical)lines.push([x,Math.min(z,v),x,c-r],[x,c+r,x,Math.max(z,v)]);
@@ -86,6 +91,11 @@ for(const s of stairs){
 }
 function floor(x,z,feet){
   if(!inside(x,z))return;
+  if(conveyor({x,z})){
+    const rise=H*(x-low)/(high-low);
+    const flight=Number.isFinite(feet)?T.MathUtils.clamp(Math.round((feet-base-rise)/H),0,1):0;
+    return base+flight*H+rise;
+  }
   const s=onSteps(x,z);
   if(!s)return base+(inMain(x,z)?level(feet)*H:0);
   const i=Math.min(12,Math.ceil(along(s,z)*12/run));
@@ -103,15 +113,15 @@ function blocked(x,z,r,feet){
     const t=T.MathUtils.clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz),0,1);
     if(Math.hypot(x-a-t*dx,z-b-t*dz)<r+.09)return true;
   }
-  if(level(feet)&&((Math.abs(z-48)<r&&Math.abs(x-lift)<2)||
+  if(level(feet)&&((Math.abs(z-48)<r&&Math.abs(x-escalator+4.8)<1.3)||
     (Math.abs(x-E)<r&&Math.abs(z-northDoor)<2.1)))return true;
-  return onSteps(x,z)&&Number.isFinite(feet)&&Math.abs(floor(x,z,feet)-feet)>.32;
+  return (onSteps(x,z)||conveyor({x,z}))&&Number.isFinite(feet)&&Math.abs(floor(x,z,feet)-feet)>.32;
 }
 function ceiling(x,z,feet){
   return inside(x,z)?floor(x,z,feet)+3.45:Infinity;
 }
 
-const inLift=p=>Math.abs(p.x-lift)<2.73&&p.z>43.7&&p.z<47.95;
+
 export function createDining(item,group){
   if(!item)return;
   item.entrance=[E+11,northDoor];
@@ -123,6 +133,7 @@ export function createDining(item,group){
   shell.name='一饭堂 · 餐厅与临街门廊';
   group.add(shell);
   shell.add(forecourt(),street());
+  const animate=movingSteps(shell);
   const upper=restaurant(false);
   for(let f=0;f<3;f++){
     const contents=f===0?restaurant(true):f===1?upper:upper.clone();
@@ -133,11 +144,11 @@ export function createDining(item,group){
   function update(pos,feet){
     if(!pos||!inside(pos.x,pos.z))return '';
     const f=level(feet);
-    if(inLift(pos))return '一饭堂 · 外置电梯';
+    if(conveyor(pos))return '一饭堂 · 室外扶梯 · '+(conveyor(pos)>0?'上行':'下行');
     if(!inMain(pos.x,pos.z))return '1号饭堂 · 1 层 · '+(pos.z<33&&pos.x>=shopEnd?'连廊':pos.x<-377?'用餐区':'商铺区');
     return '1号饭堂 · '+(f+1)+' 层 · '+(onSteps(pos.x,pos.z)?'楼梯间':pos.z<30?'取餐区':'用餐区');
   }
-  return {shell,floor,blocked,ceiling,update,inLift,landing:f=>base+f*H};
+  return {shell,floor,blocked,ceiling,update,conveyor,animate};
 }
 
 const panels=new Map();
@@ -164,6 +175,8 @@ function structure(f){
       const far=s.z+s.dir*6.2;
       shape.holes.push(new T.Path([[s.x-width,s.z],[s.x+width,s.z],[s.x+width,far],[s.x-width,far]].map(([x,z])=>new T.Vector2(x,-z))));
     }
+    if(holes)shape.holes.push(new T.Path([[low,43.65],[high,43.65],[high,47.65],[low,47.65]]
+      .map(([x,z])=>new T.Vector2(x,-z))));
     const geo=new T.ExtrudeGeometry(shape,{depth:.18,bevelEnabled:false});
     geo.rotateX(-Math.PI/2);
     const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({color:0xc6af99}));
@@ -180,13 +193,14 @@ function structure(f){
     const [x,z,u,v]=line;
     if(!f&&x===E&&u===E)continue;
 
-    if(z===glazing&&v===glazing&&x>lift)continue;
-    if(z===glazing&&v===glazing&&x===lift-3)continue;
+    if(z===glazing&&v===glazing&&x>escalator)continue;
+    if(z===glazing&&v===glazing&&x===escalator-6)continue;
+    if(z===48&&v===48||x===u&&Math.abs(x-escalator)===6)continue;
     wall(line);
   }
   if(f){
     wall([mainEnd,link-1.6,mainEnd,link+1.6]);
-    wall([lift-1.65,48,lift+1.65,48]);
+
     wall([E,northDoor-1.9,E,northDoor+1.9]);
   }else{
     for(const line of shopWalls)if(line[0]!==annex||line[2]!==annex)wall(line);
@@ -237,8 +251,8 @@ function structure(f){
     part(entry,3.54,.92,5.7,.16,2.15,cream);
     part(entry,3.58,1.99,4.1,.85,.08,0xffffff,panel('第 一 饭 堂'));
   }
-  // Window banks flank the external lift, leaving the cabin entrance open.
-  for(const [a,b] of [[lift+3,E],[-356,lift-3]]){
+  // Window banks flank the two outdoor landings.
+  for(const [a,b] of [[escalator+6,E],[-356,escalator-6]]){
     const w=b-a,c=(a+b)/2;
     box(c,.31,glazing,w,.62,.19,oak,wood);
     box(c,2.23,glazing,w,3.24,.035,0xffffff,glass);
@@ -247,24 +261,43 @@ function structure(f){
   }
   if(!f)facade(N,glazing,E,northDoor,true);
   for(const side of [-1,1]){
-    box(lift+side*1.66,1.47,glazing,.12,2.95,.29,aluminium);
-    box(lift+side*2.48,1.5,glazing-.15,.31,.64,.05,dark);
-    box(lift+side*2.48,1.52,glazing-.19,.18,.17,.03,0x8ddcc7,lit);
-    box(lift+side*2.36,2.05,glazing,1.28,4.12,.24,0x687881);
-    box(lift+side*2.97,2.05,45.65,.23,4.18,4.8,0x536775);
+    const x=escalator+side*5.94;
+    box(x,.57,45.66,.09,1.14,4.67,0xffffff,glass);
+    box(x,1.14,45.66,.11,.09,4.67,dark);
+    for(const z of [43.4,47.94])box(x,2.07,z,.13,4.17,.13,aluminium);
   }
-  box(lift,3.57,glazing,3.5,1.14,.28,0x445659);
-  box(lift,3.52,glazing-.17,2.62,.61,.06,0xffffff,sign('电梯  '+(f+1)+'F'),0,Math.PI);
-  box(lift,3.38,48,3.48,1.62,.24,0x52606a);
-  box(lift,3.38,48.15,2.87,.61,.06,0xffffff,sign('电梯  '+(f+1)+'F'));
-  box(lift,3.75,45.62,2.7,.09,1.3,0xffffff,lit);
+  const railStart=f?escalator-6:escalator-3.8;
+  const span=escalator+6-railStart;
+  box(railStart+span/2,.56,48,span,1.12,.08,0xffffff,glass);
+  box(railStart+span/2,1.13,48,span,.085,.09,dark);
+  for(let i=0;i<=6;i++)box(railStart+span*i/6,.57,48,.064,1.14,.064,aluminium);
+  if(f<2){
+    const angle=Math.atan2(H,high-low),len=Math.hypot(H,high-low);
+    box(escalator,H/2-.43,45.65,len,.36,4,0x71838a,paint,angle);
+    for(const z of [43.65,45.65,47.65]){
+      box(escalator,H/2+.45,z,len,1.04,.089,0xffffff,glass,angle);
+      for(const [h,c] of [[.96,dark],[-.064,aluminium]])
+        box(escalator,H/2+h,z,len,.12,.14,c,paint,angle);
+    }
+    box(low,.54,43.65,.13,1.08,.15,0x277f61);
+  }
+  for(const dir of [-1,1]){
+    const z=45.65-dir,entry=dir>0?low:high;
+    const allowed=dir>0?f<2:f>0;
+    if(f===0&&dir<0||f===2&&dir>0)box(entry,.54,z,.12,1.08,2,aluminium);
+    if(allowed){
+      box(entry-dir*.44,.018,z,.85,.036,1.87,0x829099);
+      box(entry,2.86,z,1.8,.43,.086,0xffffff,sign(dir>0?'↑ 上行':'↓ 下行'),0,-dir*Math.PI/2);
+      box(entry,3.59,z,.04,1.05,.04,aluminium);
+    }
+  }
   if(f===2){
     // Louvred roof panels above the long dining hall.
     for(let i=0;i<14;i++)for(let j=0;j<5;j++){
       box(-372+i*3.03,H+.084,26.4+j*2.93,2.92,.16,2.82,0x3c4c61);
       for(const dz of [-.7,0,.7])box(-372+i*3.03,H+.17,26.4+j*2.93+dz,2.91,.02,.028,aluminium);
     }
-    box(lift,H+.24,45.62,5.94,.48,4.62,0x546878);
+    box(escalator,H+.06,45.62,12.18,.12,4.85,0x546878);
   }
   for(const s of stairs)buildSteps(box,s,f);
   group.add(finish());
@@ -459,7 +492,7 @@ function restaurant(ground){
 function street(){
   const {box,finish}=builder();
   // Stone thresholds bridge the grass verge between each door and the campus paving.
-  for(const [x,z,w,d] of [[door,48.6,4.1,1.26],[E+.57,northDoor,1.25,5.15]]){
+  for(const [x,z,w,d] of [[escalator-4.8,48.6,2.25,1.26],[E+.57,northDoor,1.25,5.15]]){
     box(x,.046,z,w,.1,d,0xc9bbab);
     for(let k=-3;k<=3;k++)box(x+w*k/7,.097,z,.015,.002,d,0x93887e);
   }
@@ -661,4 +694,35 @@ function connectingDoor(box,x){
     for(const y of [.09,1.06,2.75])box(x+d*.78,y,z,1.55,.08,.085,dark);
     box(x+d*1.35,1.26,z-side*.1,.04,.69,.04,aluminium);
   }
+}
+
+// Both banks share the same tread phase and speed as the walk controller.
+function movingSteps(shell){
+  const count=24,pitch=(high-low)/count;
+  const mesh=new T.InstancedMesh(new T.BoxGeometry(),paint,count*4*2);
+  const step=new T.Object3D();
+  mesh.frustumCulled=false;
+  mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+  shell.add(mesh);
+  let phase=0;
+  function animate(dt,pos){
+    if(Math.hypot(pos.x-escalator,pos.z-45.65)>65)return false;
+    phase=(phase+dt*beltSpeed)%pitch;
+    let n=0;
+    for(const dir of [-1,1])for(let f=0;f<2;f++)for(let j=0;j<count;j++){
+      const offset=j*pitch+(dir>0?phase:pitch-phase);
+      const x=low+offset,y=base+f*H+H*offset/(high-low),z=45.65-dir;
+      for(const edge of [false,true]){
+        step.position.set(x+(edge ? .123:0),y-(edge ? .006:.16),z);
+        step.scale.set(edge ? .044:pitch,edge ? .014:.32,1.86);
+        step.updateMatrix();
+        mesh.setMatrixAt(n++,step.matrix);
+      }
+    }
+    mesh.instanceMatrix.needsUpdate=true;
+    return true;
+  }
+  for(let i=0;i<mesh.count;i++)mesh.setColorAt(i,new T.Color(i%2?0xffcf36:0x485359));
+  animate(0,{x:escalator,z:45});
+  return animate;
 }
