@@ -230,7 +230,8 @@ export function createStoreys(item,hall){
   const reserve=lib?[rect(x-30,z-13.5,x+30,z+.2),rect(x-11.5,z-24,x+11.5,z)]:
     [rect(...p.at(-p.w,0),...p.at(p.w,-p.d))];
   const food=id===27,openCourt=item.category==='lab'&&!!main[1];
-  const blocks=[],kit=builder();
+  const residence=item.category==='dorm';
+  const blocks=[],bedrooms=[],kit=builder();
   const dining=food?secondDining(p,bounds,H,kit.box,blocks):null;
   const outline=food?[main]:clip.difference(main,...reserve);
   const lab=item.category==='lab'?labPlan(p,bounds):null;
@@ -264,7 +265,7 @@ export function createStoreys(item,hall){
     return fits.get(key);
   }
   if(lab)for(let l=0;l<levels;l++)labFloor(l);
-  else if(!food)rooms.forEach((r,i)=>furnish(kit.box,blocks,r,H,kind(i),i));
+  else if(!food)rooms.forEach((r,i)=>furnish(kit.box,residence?bedrooms:blocks,r,H,kind(i),i));
   const repeated=kit.finish();
   const atrium=lib||gym;
   const upperBlocks=[],upperKit=builder();
@@ -276,9 +277,11 @@ export function createStoreys(item,hall){
   // Reuse one fitted floor while walking. Stair flights and landings
   // are permanent so looking into the stairwell shows adjacent levels.
   root.add(repeated);
+  if(residence)repeated.visible=false;
   // The dining hall is visible through its entrances even from outside.
   if(food||cluster)for(let l=1;l<levels;l++){
     const floor=repeated.clone();
+    floor.visible=true;
     floor.position.y=l*H;
     root.add(floor);
   }
@@ -371,11 +374,24 @@ export function createStoreys(item,hall){
       if(start<H*levels)box(u,(H*levels+start)/2,v,w,H*levels-start,depth,wall);
     }
   }
+  if(residence){
+    for(const r of rooms){
+      box(r.x,H-.28,r.z+(r.dir??1)*r.d/2,2.4,.08,.21,white,lit);
+      box(r.x,H-.18,r.z+(r.dir??1)*r.d/2,r.w,.12,.35,wall);
+    }
+  }
   if(cluster){
     for(const [u,v,w,d] of edges){
       if(d||!w||p.links.some(g=>Math.abs(g.z-v)<.02&&Math.abs(g.x-u)<=w))continue;
       const outer=Math.abs(v-rooms[0].outer)<.02;
-      if(outer)continue;
+      if(outer){
+        for(const r of rooms){
+          if(r.x<u-w||r.x>u+w)continue;
+          for(const s of [-1,1])box(r.x+s*(r.w/2-.09),H/2,v,.2,H,.38,wall);
+          if(id!==14)wire(box,r.x,v,r.w-.36);
+        }
+        continue;
+      }
       for(let l=0;l<levels;l++){
         box(u,l*H+.13,v,2*w,.26,.14,wall);
         for(const h of [.61,1.13])box(u,l*H+h,v,2*w,.07,.08,steel);
@@ -435,7 +451,9 @@ export function createStoreys(item,hall){
   }
   root.add(frame.finish());
   root.position.y=ground-base;
-  root.visible=food||openCourt;
+  // These buildings use the floor meshes as their exterior facade.
+  const permanent=food||openCourt||!!cluster;
+  root.visible=permanent;
   const index=y=>Number.isFinite(y)?clamp(Math.round((y-ground)/H),levels-1):entry;
   const near=(a,b)=>a>=bounds.minX-(food?11:1)&&a<=bounds.maxX+1&&b>=bounds.minZ-1&&b<=bounds.maxZ+(food?2:1);
   const inside=(a,b)=>pointInPolygon(a,b,main);
@@ -477,7 +495,7 @@ export function createStoreys(item,hall){
       if(!first&&(atrium?reserved(a,b):hits(upperBlocks,a,b,r)))return true;
       const step=stairs(a,b,y);
       if(step!=null&&Number.isFinite(y)&&Math.abs(step-y)>.38)return true;
-      return hits(blocks,a,b,r)||!!lab&&hits(labFloor(index(y)).walls,a,b,r);
+      return hits(blocks,a,b,r)||(residence&&index(y)>0&&hits(bedrooms,a,b,r))||!!lab&&hits(labFloor(index(y)).walls,a,b,r);
     },
     ceiling(a,b,y){
       if(!near(a,b))return Infinity;
@@ -487,8 +505,7 @@ export function createStoreys(item,hall){
     },
     update(pos,y){
       const scan=p.gate?.update(pos,y);
-      root.visible=food||openCourt||!!pos&&(cluster?
-        pos.x>40&&pos.x<196&&pos.z> -243&&pos.z< -143:near(pos.x,pos.z));
+      root.visible=permanent||!!pos&&near(pos.x,pos.z);
       if(!pos||!root.visible)return '';
       const l=index(y);
       if(lab&&!openCourt){
@@ -497,8 +514,10 @@ export function createStoreys(item,hall){
         current.mesh.position.y=l*H;
       }
       upper.visible=l!==entry;
+      if(residence)repeated.visible=!cluster&&l>0;
       if(!food&&!cluster)repeated.position.y=l*H;
       if(scan)return item.name+' · '+scan;
+      if(residence&&!l&&inside(pos.x,pos.z))return item.name+' · 一楼 · '+(stairs(pos.x,pos.z,y)!=null?'楼梯间':'风雨走廊');
       upper.position.y=l===entry?(entry===0?H:0):l*H;
       if(food){
         if(annex(pos.x,pos.z))return '第二食堂 · 洗碗间';

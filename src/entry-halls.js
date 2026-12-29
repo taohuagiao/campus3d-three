@@ -138,9 +138,9 @@ export function buildHall(p,props,parent){
   }else if(props.category==='lab'){
     for(const s of [-1,1])block(s*(w+1.5)/2,H/2,-d,w-1.5,H,.14,white);
     box(0,(H+2.7)/2,-d,3,H-2.7,.14,white);
-  }else if(!p.links.length)block(0,H/2,-d,w*2,H,.14,white);
+  }else if(props.category!=='dorm')block(0,H/2,-d,w*2,H,.14,white);
   for(const s of [-1,1]){
-    const gap=p.links.length?d:gym?0:props.category==='dorm'?2:2.65;
+    const gap=props.category==='dorm'?d:gym?0:2.65;
     const end=p.court?d-3:d;
     if(end>gap)block(s*w,H/2,-(end+gap)/2,.13,H,end-gap,white);
     if(gap)box(s*w,(H+2.45)/2,-gap/2,.13,H-2.45,gap,white);
@@ -180,7 +180,7 @@ export function buildHall(p,props,parent){
   }
   if(props.category==='dorm'){
     dormGate(p,box,parent);
-    if(!p.links.length)dormRoom(data,id===24);
+    text(0,2.65,-1.9,2.6,.43,id===14?'宿舍入口':'风雨走廊');
   }
   else if(gym)sportsHall(data);
   else if(props.category==='lab'){ /* Unfurnished entrance bay. */ }
@@ -289,7 +289,7 @@ export function hallAccess(p,props){
       if(Math.abs(u)>1.62-r&&Math.abs(u)<1.86+r&&v>-.44-r)return true;
       return solids.some(([a,b,l,h])=>Math.abs(u-a)<l+r&&Math.abs(v-b)<h+r);
     },
-    update(pos){if(pos&&inCourt(pos.x,pos.z))return props.name+' · 一楼中庭';return pos&&inside(pos.x,pos.z)?props.name+' · '+(p.id===28?(outward(pos.x,pos.z)<-24?'篮球馆':'羽毛球馆'):props.category==='dorm'?(p.id===24?'上床下桌':'八人间'):'入口层'):''}
+    update(pos){if(pos&&inCourt(pos.x,pos.z))return props.name+' · 一楼中庭';return pos&&inside(pos.x,pos.z)?props.name+' · '+(p.id===28?(outward(pos.x,pos.z)<-24?'篮球馆':'羽毛球馆'):props.category==='dorm'?(p.id===14?'宿舍入口':'风雨走廊'):'入口层'):''}
   };
   const rooms=p.id===28?[
     {label:'羽毛球馆',position:at(3,-5),yaw:0},
