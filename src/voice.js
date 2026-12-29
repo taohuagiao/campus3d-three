@@ -160,6 +160,7 @@ export function createVoice({ net, camera, controls }) {
     }
     joined = true;
     muted = false;
+    resumeAudio();
     refreshButton();
     net.send({ t: 'voice-join' });
     say('已加入语音');
@@ -230,6 +231,16 @@ export function createVoice({ net, camera, controls }) {
   // ---- spatial audio ----
   const listener = new THREE.AudioListener();
   camera.add(listener);
+  // Browsers create the AudioContext suspended until a user gesture.
+  // Resume it on any pointer/key input and whenever voice is joined, or
+  // remote streams routed through the panner stay silent.
+  function resumeAudio() {
+    try {
+      if (listener.context.state === 'suspended') listener.context.resume().catch(() => {});
+    } catch { /* ignore */ }
+  }
+  window.addEventListener('pointerdown', resumeAudio, { passive: true });
+  window.addEventListener('keydown', resumeAudio);
 
   function attachSpatial(id, audio) {
     // Route the remote stream through WebAudio so distance controls volume
@@ -237,6 +248,7 @@ export function createVoice({ net, camera, controls }) {
     // not played twice.
     if (!audio.srcObject) return;
     if (audio._spatial) return;
+    resumeAudio();
     audio._spatial = true;
     try {
       const source = listener.context.createMediaStreamSource(audio.srcObject);
@@ -251,6 +263,8 @@ export function createVoice({ net, camera, controls }) {
       if (figureRoot) {
         figureRoot.add(panner);
         audio.muted = true;
+        // The panner graph only outputs while the shared context runs.
+        resumeAudio();
       } else {
         audio.play().catch(() => {});
       }
@@ -287,6 +301,7 @@ export function createVoice({ net, camera, controls }) {
     get muted() { return muted; },
     get peers() { return peers.size; },
     get remoteCount() { return remoteCount(); },
+    get audioState() { return listener.context.state; },
     join, leave, toggleMute, update,
     dispose() {
       leave(true);

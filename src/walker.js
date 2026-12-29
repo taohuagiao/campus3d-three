@@ -81,6 +81,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   }
   function update(dt) {
     const p=camera.position;
+    controls.walkThirdPerson=enabled;
     if(controls.transitioning){
       const t=controls.transition;
       // Appear at the destination while the camera approaches, and stay put

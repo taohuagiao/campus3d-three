@@ -56,6 +56,7 @@ export class TourControls {
 
     this.overviewState = { position: this.home.position.clone(), target: this.home.target.clone() };
     this.transition = null;
+    this.walkThirdPerson = true;
     const start = new THREE.Vector3(gate.x, this.floorAt(gate.x, gate.z - 22) + EYE_HEIGHT, gate.z - 22);
     this.walkState = { position: start.clone(), yaw: Math.PI, pitch: .05 };
     this.flyState = { position: new THREE.Vector3(gate.x, start.y + 16, gate.z - 34), yaw: Math.PI, pitch: -.22 };
@@ -313,13 +314,39 @@ export class TourControls {
       return { position: eye, target: target.clone(), fov: this.camera.userData.overviewFov ?? this.camera.fov,
         quaternion: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(eye, target, this.camera.up)) };
     }
+    if (mode === 'walk' && this.walkThirdPerson) return this._thirdPersonPose(this.walkState);
     const s = mode === 'walk' ? this.walkState : this.flyState;
     return { position: s.position.clone(), yaw: s.yaw, pitch: s.pitch,
       quaternion: new THREE.Quaternion().setFromEuler(new THREE.Euler(s.pitch, s.yaw, 0, 'YXZ')), fov: this._playFov() };
   }
 
-  _startTransition(mode, pose) {
-    const from = { position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), fov: this.camera.fov };
+  // Camera pose behind the walking character: matches the follow lens used in
+  // third-person play so a mode change never snaps through the first-person eye.
+  _thirdPersonPose(state = this.walkState) {
+    const pitch = clamp(state.pitch - .23, -1.08, .16);
+    const range = 3.65 * Math.max(1, Math.min(1.36, .53 / this.camera.aspect));
+    const sx = Math.sin(state.yaw), sz = Math.cos(state.yaw);
+    const target = new THREE.Vector3(state.position.x, state.position.y - EYE_HEIGHT + 1.26, state.position.z);
+    let back = range * Math.cos(pitch);
+    for (let d = .24; d < back; d += .22) {
+      const px = target.x + sx * d, pz = target.z + sz * d;
+      if (collides(this.obstacles, px, pz, .15) || libraryBlocked(px, pz, state.position.y - EYE_HEIGHT, .15)) {
+        back = d - .22;
+        break;
+      }
+    }
+    const x = target.x + sx * back, z = target.z + sz * back;
+    const floor = this.floorAt(x, z);
+    const height = Math.max(target.y - Math.tan(pitch) * back, floor + .44);
+    const position = new THREE.Vector3(x, height, z);
+    return { position, target, fov: this._playFov(),
+      quaternion: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(position, target, this.camera.up)) };
+  }
+
+  _startTransition(mode, pose, fromOverride = null) {
+    const from = fromOverride
+      ? { position: fromOverride.position.clone(), quaternion: fromOverride.quaternion.clone(), fov: fromOverride.fov }
+      : { position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), fov: this.camera.fov };
     const distance = from.position.distanceTo(pose.position);
     const angular = from.quaternion.angleTo(pose.quaternion);
     const duration = clamp(.45 + distance / 900 + angular * .28, .45, 1.35);
@@ -345,9 +372,9 @@ export class TourControls {
       this._clampOverview();
     } else {
       const s = t.mode === 'walk' ? this.walkState : this.flyState;
-      this.camera.position.copy(s.position);
+      this.camera.position.copy(t.to.position);
+      this.camera.quaternion.copy(t.to.quaternion);
       this.yaw = s.yaw; this.pitch = s.pitch;
-      this._syncCameraFromAngles();
     }
     this.camera.fov = t.to.fov;
     this.camera.updateProjectionMatrix();
@@ -392,7 +419,8 @@ export class TourControls {
     } else if (mode === 'fly') {
       this.bounds.fly(this.flyState.position);
     }
-    this._startTransition(mode, this._poseFor(mode));
+    const leavingWalk = previous === 'walk' && mode !== 'walk' && this.walkThirdPerson && !this.transition;
+    this._startTransition(mode, this._poseFor(mode), leavingWalk ? this._thirdPersonPose() : null);
     this.onModeChange(mode);
   }
 
@@ -460,7 +488,11 @@ export class TourControls {
     if (this.transition) {
       const t = this.transition;
       t.elapsed += dt;
-      const k = easeInOutCubic(clamp(t.elapsed / t.duration, 0, 1));
+      const raw = clamp(t.elapsed / t.duration, 0, 1);
+      let k = easeInOutCubic(raw);
+      // Springy settle: a small overshoot in the last fifth that bounces back.
+      const tail = clamp((raw - .8) / .2, 0, 1);
+      k += .05 * Math.sin(Math.PI * tail) * tail;
       this.camera.position.lerpVectors(t.from.position, t.to.position, k);
       this.camera.quaternion.slerpQuaternions(t.from.quaternion, t.to.quaternion, k);
       this.camera.fov = THREE.MathUtils.lerp(t.from.fov, t.to.fov, k);

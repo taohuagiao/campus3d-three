@@ -186,7 +186,9 @@ let labelsVisible = true;
 let selectedItem = null;
 
 let uiMode = 'overview';
+let uiFrame = 0;
 function applyModeUI(mode) {
+  uiMode = mode;
   document.body.dataset.mode = mode;
 
   document.querySelectorAll('.mode-switch button').forEach(button=>{
@@ -197,11 +199,15 @@ function applyModeUI(mode) {
   $('#hud').textContent=touch ? '左侧摇杆移动 · 拖动转向' : MODE_HINTS[mode];
   $('#joystick').hidden=!(mode!=='overview' && touch);
   $('#vertical-keys').hidden=!(mode==='fly' && touch);
-  requestAnimationFrame(()=>document.body.classList.remove('mode-pending'));
+  // Let the new layout settle for one frame, then push chrome back in.
+  cancelAnimationFrame(uiFrame);
+  uiFrame=requestAnimationFrame(()=>{uiFrame=requestAnimationFrame(()=>document.body.classList.remove('mode-pending'))});
 }
 
+// Called the moment a mode switch begins. Leaving the class on during repeated
+// clicks keeps every element parked off-screen until the last transition ends.
 function handleModeChange(mode) {
-  uiMode = mode;
+  cancelAnimationFrame(uiFrame);
   document.body.classList.add('mode-pending');
 }
 
@@ -478,8 +484,8 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
     else if(!key)reset();
   }
   window.addEventListener('hashchange',focusFromHash);
-  uiMode = controls.mode;
   applyModeUI(controls.mode);
+  document.body.classList.remove('mode-pending');
   if(location.hash)focusFromHash();
   return updatePlan;
 }
@@ -509,7 +515,9 @@ function updateLabels(camera,controls) {
   if(!labelsVisible)return;
   const placed=[];
   const narrow=innerWidth<740;
-  const overview=controls.mode==='overview';
+  // Keep overview labels visible for the whole transition; they follow the
+  // moving camera and only re-filter once the new mode settles.
+  const overview=controls.mode==='overview' || controls.transitioning;
   const far=overview && controls.orbit.getDistance()>465;
   for (const {item,el,rank} of labelEntries){
     const d=item.anchor.distanceTo(camera.position);

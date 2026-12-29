@@ -147,14 +147,17 @@ test('模式切换平滑过渡：非匀速、可连续点击改目标、完成�
   const samples=[];
   for(let i=0;i<120;i++){c.update(1/60);samples.push(cam.position.clone())}
   assert.ok(!c.transitioning && c.orbit.enabled===false);
-  assert.ok(cam.position.distanceTo(new THREE.Vector3(c.walkState.position.x,c.walkState.position.y,c.walkState.position.z))<1e-6);
+  assert.ok(cam.position.distanceTo(new THREE.Vector3(c.walkState.position.x,c.walkState.position.y,c.walkState.position.z))>2);
   // Walk -> fly and rapid click back to walk before finishing.
   c.setMode('fly');
   c.update(.1);
   const mid=cam.position.clone();
   assert.ok(c.transitioning);
   c.setMode('walk');
-  assert.ok(c.transitioning && c.transition.to.position.equals(new THREE.Vector3(c.walkState.position.x,c.walkState.position.y,c.walkState.position.z)));
+  assert.ok(c.transitioning);
+  // Walk target is the third-person follow pose behind the character, not the eye.
+  const behind=c.transition.to.position.distanceTo(new THREE.Vector3(c.walkState.position.x,c.walkState.position.y,c.walkState.position.z));
+  assert.ok(behind>2 && behind<6, 'third person distance '+behind);
   c.update(.05);
   assert.ok(cam.position.distanceTo(mid)>0.001);
   settle(c);
