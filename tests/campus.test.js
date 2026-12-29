@@ -71,7 +71,7 @@ test('卫星坐标往返、实景锚点与地标模型共用位置',()=>{
   }
   const source=JSON.parse(readFileSync('public/data/campus.geojson'));
   assert.deepEqual(geo,registerCampus(source));
-  assert.equal(geo.features.filter(f=>f.properties.kind==='ground').length,177);
+  assert.equal(geo.features.filter(f=>f.properties.kind==='ground').length,179);
   assert.equal(new Set(geo.features.map(f=>f.properties.id)).size,geo.features.length);
 });
 
@@ -945,12 +945,16 @@ test('教学楼和一饭堂常开，商铺区与主餐厅的连接门双向可�
   for(const p of teaching.plans){
     [x,z]=arrival(p.item,campus.obstacles);y=campus.floorAt(x,z);
     walk(...p.item.interior.position);
-    const hall=p.hall+1.7;
-    walk(x,hall);
-    for(const dir of [1,-1])for(let i=1;i<=4;i++){
-      walk(p.mid-dir*1.14,hall);walk(x,p.turn-1);
-      walk(p.mid+dir*1.14,z);walk(x,hall);
-      assert.ok(Math.abs(y-p.base-(dir===1?i:4-i)*p.H)<.001);
+    walk(x,p.hall+1.7);
+    for(const stair of p.stairs){
+      const hall=stair.hall+1.7;
+      walk(stair.mid,p.hall+1.7);walk(x,hall);
+      for(const dir of [1,-1])for(let i=1;i<=4;i++){
+        walk(stair.mid-dir*1.14,hall);walk(x,stair.turn-1);
+        walk(stair.mid+dir*1.14,z);walk(x,hall);
+        assert.ok(Math.abs(y-p.base-(dir===1?i:4-i)*p.H)<.001);
+      }
+      walk(x,p.hall+1.7);
     }
   }
   const item=campus.itemMap.get('building-26');
@@ -983,5 +987,17 @@ test('教学楼和一饭堂常开，商铺区与主餐厅的连接门双向可�
     }
     assert.ok(Math.abs(y-ground-(dir===1?i:2-i)*13/3)<.001);
     walk(-339.5+dir*4.8,z);
+  }
+});
+
+test('教学楼七处楼梯，林侧三扇门下穿连廊，铁丝网其余部分阻挡步行',()=>{
+  const {plans,gates}=campus.teaching;
+  assert.deepEqual(plans.map(p=>p.stairs.length),[1,2,2,2]);
+  const {left,right}=plans[0];
+  for(const [i,{z}] of gates.entries()){
+    for(let x=left-2;x<right+8;x+=.2){
+      assert.ok(!collides(campus.obstacles,x,z,i===2?1.65:.75,0),[x,z].join());
+    }
+    if(i<2)assert.ok(collides(campus.obstacles,right,plans[i].s+1,.4,0));
   }
 });

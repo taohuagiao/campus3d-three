@@ -1,3 +1,4 @@
+import {bayCount} from './teaching-access.js';
 import { libraryDoor } from './survey.js';
 // Exterior assemblies in metres. Source photographs are local modelling references only.
 import { pointInPolygon, ringBounds } from './geo.js';
@@ -397,7 +398,7 @@ export function makeBridge(props,bounds,kit,spans){
   const floors=teaching?5:6;
   const {cx,minX,maxX}=bounds;
   for(const [a,d] of spans){
-    const n=Math.ceil((d-a)/5.2);
+    const n=teaching?bayCount(d-a):Math.ceil((d-a)/5.2);
     const w=maxX-minX;
     for(let j=1;j<=floors;j++){
       const y=j*props.height/floors;

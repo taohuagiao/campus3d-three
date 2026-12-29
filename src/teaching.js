@@ -1,3 +1,4 @@
+import {bridgeAccess} from './teaching-access.js';
 import * as T from 'three';
 import { makeFloor, furnish, distantRoom } from './classroom.js';
 
@@ -8,9 +9,19 @@ const level=y=>Number.isFinite(y)?T.MathUtils.clamp(Math.round((y-base)/H),0,4):
 function plan(item,left,right,index){
   const {min,max}=item.box;
   const west=min.x,east=max.x,n=min.z,s=max.z,hall=s-3.6;
-  const a=index===3?right:west,b=index===3?east:left;
+  const a=index===3?right:west+(index?5.55:0),b=index===3?east-5.55:left;
   const count=Math.round((b-a)/18), length=(b-a)/count;
   const x0=left+.35, mid=x0+half,x1=mid+half,turn=hall-flight,back=turn-2.5;
+  const stairs=[{x0,mid,x1,hall,turn,back}];
+  if(index===0){
+    const first=stairs[0];
+    first.back=n+.35;
+    first.turn=first.back+2.5;
+    first.hall=first.turn+flight;
+  }else{
+    const x=index===3?east-5.1:west+.4;
+    stairs.push({x0:x,mid:x+half,x1:x+2*half,hall,turn,back});
+  }
   const walls=[],furniture=[];
   const wall=(x,z,u,v)=>walls.push([x,z,u,v]);
   const rooms=[];
@@ -44,19 +55,22 @@ function plan(item,left,right,index){
   if(index===3) {
     wall(right,n,east,n);
   }
-  for(const x of [x0,mid,x1])wall(x,x===mid?turn:back,x,hall);
-  wall(x0,back,x1,back);
+  for(const t of stairs){
+    for(const x of [t.x0,t.mid,t.x1])wall(x,x===t.mid?t.turn:t.back,x,t.hall);
+    wall(t.x0,t.back,t.x1,t.back);
+  }
   return {item,west,east,n,s,a,b,left,right,index,door,rooms,walls,partitions,furniture,
-    x0,mid,x1,hall,turn,back,H,base};
+    x0,mid,x1,hall,turn,back,H,base,stairs};
 }
 
 function inStair(p,x,z){
-  return x>=p.x0 && x<=p.x1 && z>=p.back && z<p.hall;
+  return p.stairs.find(t=>x>=t.x0&&x<=t.x1&&z>=t.back&&z<t.hall);
 }
 function surface(p,x,z,feet){
-  if(inStair(p,x,z)){
-    const step=Math.min(12,Math.ceil((p.hall-z)*12/flight));
-    const rise=(x<p.mid?step:24-step)*H/24;
+  const t=inStair(p,x,z);
+  if(t){
+    const step=Math.min(12,Math.ceil((t.hall-z)*12/flight));
+    const rise=(x<t.mid?step:24-step)*H/24;
     const storey=Number.isFinite(feet)?T.MathUtils.clamp(Math.round((feet-base-rise)/H),0,3):0;
     return base+storey*H+rise;
   }
@@ -69,6 +83,7 @@ export function createTeaching(items,group){
   if(schools.length!==4)return;
   const left=schools[3].box.min.x,right=schools[0].box.max.x;
   const plans=schools.map((s,i)=>plan(s,left,right,i));
+  const access=bridgeAccess(plans,left,right,group);
   const at=(x,z,r=0)=>plans.find(p=>x>=p.west-r&&x<=p.east+r&&z>=p.n-r&&z<=p.s+r);
   const bridge=(x,z)=>x>=left&&x<=right&&z>=plans[0].n&&z<=plans[3].s;
   function floor(x,z,feet){
@@ -79,17 +94,7 @@ export function createTeaching(items,group){
   function blocked(x,z,r,feet){
     const p=at(x,z,r+.15);
     const upper=level(feet)>0;
-    // Bridge columns continue through the open ground level.
-    if(z>plans[0].s && z<plans[3].n && (!p||z<p.n||z>p.s)){
-      for(let i=1;i<plans.length;i++){
-        const start=plans[i-1].s,end=plans[i].n;
-        if(z<start||z>end)continue;
-        const spacing=(end-start)/Math.ceil((end-start)/5.2);
-        const offset=z-start;
-        if(Math.abs(offset-Math.round(offset/spacing)*spacing)<r+.275 &&
-          Math.min(Math.abs(x-left-.26),Math.abs(x-right+.26))<r+.275)return true;
-      }
-    }
+    if(!upper&&access.blocked(x,z,r))return true;
     if(upper && x>left-1 && x<right+1 && z>plans[0].s && z<plans[3].n && (!p||z<p.n||z>p.s)
       && (x<left+r+.35||x>right-r-.35))return true;
     if(!p)return false;
@@ -137,5 +142,5 @@ export function createTeaching(items,group){
     const room=inside.rooms.find(r=>x>r.lo&&x<r.hi&&z<inside.hall);
     return inside.item.name+' · '+(f+1)+' 层 · '+(room?(f+1)+'0'+(inside.rooms.indexOf(room)+1)+' 教室':inStair(inside,x,z)?'楼梯间':'走廊');
   }
-  return {plans,floor,blocked,ceiling,update};
+  return {plans,gates:access.gates,floor,blocked,ceiling,update};
 }

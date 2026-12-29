@@ -8,10 +8,16 @@ export function makeFloor(p,f){
   const {west,east,n,s,a,b,x0,mid,x1,hall,turn,back,H,door,index,right}=p;
   const slab=(l,r,u,v,y)=>box((l+r)/2,y-.12,(u+v)/2,r-l,.24,v-u,0xe1e5dc);
   // Split the slab around the full stair opening, including the return landing.
-  slab(west,x0,n,s,0);slab(x1,east,n,s,0);
-  slab(x0,x1,n,back,0);slab(x0,x1,hall,s,0);
+  let edge=west;
+  for(const t of [...p.stairs].sort((a,b)=>a.x0-b.x0)){
+    slab(edge,t.x0,n,s,0);
+    slab(t.x0,t.x1,n,t.back,0);
+    slab(t.x0,t.x1,t.hall,s,0);
+    if(!f)slab(t.x0,t.x1,t.back,t.hall,0);
+    edge=t.x1;
+  }
+  slab(edge,east,n,s,0);
   if(f===4)slab(west,east,n,s,H);
-  if(!f)slab(x0,x1,back,hall,0);
   for(const [l,u,r,v] of p.partitions){
     const w=r-l+.18,d=v-u+.18;
     box((l+r)/2,1.98,(u+v)/2,w,3.96,d,white);
@@ -60,38 +66,40 @@ export function makeFloor(p,f){
     box(lo+2.05,.13,(n+hall-.35)/2,.025,.055,hall-n-.35,0xffda8b);
     for(let x=lo+2;x<hi;x+=4)box(x,3.86,hall+1.75,1.85,.09,.24,0xf2ffff,lit);
   }
-  const width=mid-x0,run=hall-turn;
-  box(x1+.1,1.81,hall-1.1,1.74,.46,.065,0xffffff,sign(p.item.name[0]+'号楼  '+(f+1)+'F'),0,Math.PI/2);
-  box(x1+.1,1.81,turn,1.74,.46,.065,0xffffff,sign('教学连廊'),0,Math.PI/2);
-  const rail=(x,y,z,d,dy=0)=>{
-    box(x,y+.99,z,.085,.085,Math.hypot(d,dy),0x78543c,paint,0,0,-Math.atan2(dy,d));
-    for(let k=0;k<=8;k++)box(x,y+.49+dy*(k/8-.5),z+d*(k/8-.5),.038,.98,.038,steel);
-  };
-  for(const x of [x0,x1]){
-    box(x,1.98,(back+hall)/2,.16,3.96,hall-back,white);
-    box(x,3.99,(back+hall)/2,.16,.42,hall-back,white);
-  }
-  box(mid,2,back,x1-x0,4.2,.18,white);
-  if(f<4){
-    slab(x0,x1,back,turn,H/2);
-    box(mid,3.74,back+.12,1.8,.45,.06,0xffffff,sign((f+1)+'F  ↗  '+(f+2)+'F'));
-    for(const side of [-1,1]){
-      const x=mid+side*width/2;
-      for(let i=0;i<12;i++){
-        const y=(side<0?i+1:23-i)*H/24,z=hall-(i+.5)*run/12;
-        box(x,y-.16,z,width,.32,run/12,0xc9d2cf);
-        box(x,y+.002,z-side*.127,width-.05,.008,.036,0x738587);
-      }
-      rail(mid+side*.075,H/2+side*H/4,(hall+turn)/2,run,side*H/2);
+  for(const {x0,mid,x1,hall,turn,back} of p.stairs){
+    const width=mid-x0,run=hall-turn;
+    box(x1+.1,1.81,hall-1.1,1.74,.46,.065,0xffffff,sign(p.item.name[0]+'号楼  '+(f+1)+'F'),0,Math.PI/2);
+    box(x1+.1,1.81,turn,1.74,.46,.065,0xffffff,sign('教学连廊'),0,Math.PI/2);
+    const rail=(x,y,z,d,dy=0)=>{
+      box(x,y+.99,z,.085,.085,Math.hypot(d,dy),0x78543c,paint,0,0,-Math.atan2(dy,d));
+      for(let k=0;k<=8;k++)box(x,y+.49+dy*(k/8-.5),z+d*(k/8-.5),.038,.98,.038,steel);
+    };
+    for(const x of [x0,x1]){
+      box(x,1.98,(back+hall)/2,.16,3.96,hall-back,white);
+      box(x,3.99,(back+hall)/2,.16,.42,hall-back,white);
     }
+    box(mid,2,back,x1-x0,4.2,.18,white);
+    if(f<4){
+      slab(x0,x1,back,turn,H/2);
+      box(mid,3.74,back+.12,1.8,.45,.06,0xffffff,sign((f+1)+'F  ↗  '+(f+2)+'F'));
+      for(const side of [-1,1]){
+        const x=mid+side*width/2;
+        for(let i=0;i<12;i++){
+          const y=(side<0?i+1:23-i)*H/24,z=hall-(i+.5)*run/12;
+          box(x,y-.16,z,width,.32,run/12,0xc9d2cf);
+          box(x,y+.002,z-side*.127,width-.05,.008,.036,0x738587);
+        }
+        rail(mid+side*.075,H/2+side*H/4,(hall+turn)/2,run,side*H/2);
+      }
+    }
+    if(!f||f===4){
+      const x=mid+(f?-.5:.5)*width;
+      box(x,.52,hall,width,1.04,.14,trim);
+      box(x,1.06,hall,width,.07,.18,steel);
+    }
+    box(mid,3.26,hall,x1-x0,1.39,.17,white);
+    box(mid,2.98,hall+.11,1.8,.45,.06,0xffffff,sign((f<4?'↑ 上楼  ':'')+(f?'下楼 ↓':'')));
   }
-  if(!f||f===4){
-    const x=mid+(f?-.5:.5)*width;
-    box(x,.52,hall,width,1.04,.14,trim);
-    box(x,1.06,hall,width,.07,.18,steel);
-  }
-  box(mid,3.26,hall,x1-x0,1.39,.17,white);
-  box(mid,2.98,hall+.11,1.8,.45,.06,0xffffff,sign((f<4?'↑ 上楼  ':'')+(f?'下楼 ↓':'')));
   for(const x of [x1+.15,right-.16])box(x,3.78,(n+s)/2,.25,.28,s-n,trim);
   const group=finish();
   group.position.y=p.base+f*H;

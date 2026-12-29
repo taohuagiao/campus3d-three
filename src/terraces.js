@@ -221,5 +221,16 @@ export function terraceHeight(x,z) {
       h=mix(h,center,weight);
     }
   }
+  // Bench both sides of the teaching drive and ease into the library terrace.
+  if(u>700&&u<843){
+    const forest=band(700,702,718,733,u)*band(450,480,645,663,v);
+    const bend=band(700,720,818,837,u)*band(628,639,653,672,v);
+    const south=band(794,809,833,843,u)*band(635,651,806,825,v);
+    h*=1-Math.max(forest,bend,south);
+  }
+  if(u>800&&u<946&&v>675&&v<740){
+    const grade=(rearSteps.top-.291)*smoothstep(820,932,u);
+    h=mix(h,grade,band(800,814,932,946,u)*band(675,693,725,735,v));
+  }
   return h;
 }
