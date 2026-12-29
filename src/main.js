@@ -443,13 +443,19 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
   canvasPointerEvents(controls, (start) => {
     downPos = start;
   }, (end) => {
-    if (!downPos || controls.mode !== 'overview') {
-      downPos = null;
+    const start = downPos;
+    downPos = null;
+    if (!start) return;
+    const label = labelEntries.find(({el}) => {
+      if (el.hidden) return false;
+      const rect = el.getBoundingClientRect();
+      return end.x >= rect.left && end.x <= rect.right && end.y >= rect.top && end.y <= rect.bottom;
+    });
+    if (label) {
+      pickItem(label.item);
       return;
     }
-    const moved = Math.hypot(end.x - downPos.x, end.y - downPos.y);
-    downPos = null;
-    if (moved > 6) return;
+    if (controls.mode !== 'overview') return;
     pointer.set(
       (end.x / window.innerWidth) * 2 - 1,
       -(end.y / window.innerHeight) * 2 + 1,
@@ -543,18 +549,28 @@ function canvasPointerEvents(controls, onDown, onUp) {
   const canvas = $('#scene');
   let start = null;
   canvas.addEventListener('pointerdown', (event) => {
-    if (start || event.isPrimary === false) {start=null;return}
-    if (controls.mode !== 'overview' || event.button !== 0) return;
-    start = { x: event.clientX, y: event.clientY };
+    // A second finger (or non-primary pointer) cancels any pending tap so pinch/drag never picks.
+    if (start || event.isPrimary === false) { if (start) onDown(null); start=null; return }
+    if (event.pointerType === 'mouse' && event.button !== 0) return;
+    start = { x: event.clientX, y: event.clientY, id: event.pointerId, dragged: false };
     onDown(start);
   });
-  canvas.addEventListener('pointerup', (event) => {
-    if (!start) return;
-    onUp({ x: event.clientX, y: event.clientY });
-    start = null;
+  canvas.addEventListener('pointermove', (event) => {
+    if (!start || event.pointerId !== start.id) return;
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) start.dragged = true;
   });
-  canvas.addEventListener('pointercancel', () => {
+  canvas.addEventListener('pointerup', (event) => {
+    if (!start || event.pointerId !== start.id) return;
+    const dragged = start.dragged || Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6;
+    const end = { x: event.clientX, y: event.clientY };
     start = null;
+    if (dragged) { onDown(null); return; }
+    onUp(end);
+  });
+  canvas.addEventListener('pointercancel', (event) => {
+    if (start && event.pointerId !== start.id) return;
+    start = null;
+    onDown(null);
   });
 }
 
