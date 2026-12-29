@@ -594,6 +594,12 @@ export class TourControls {
       t.elapsed += dt;
       const k = easeInOutCubic(clamp(t.elapsed / t.duration, 0, 1));
       this.camera.position.lerpVectors(t.from.position, t.to.position, k);
+      if(t.fromMode==='fly' && t.mode==='walk'){
+        // Both actor and HUD follow the last 12 m of actual camera travel.
+        const range=Math.min(12,t.from.position.distanceTo(t.to.position));
+        const remaining=this.camera.position.distanceTo(t.to.position);
+        t.landingProgress=range>.01 ? clamp(1-remaining/range,0,1) : k;
+      }
       this.camera.quaternion.slerpQuaternions(t.from.quaternion, t.to.quaternion, k);
       this.camera.fov = THREE.MathUtils.lerp(t.from.fov, t.to.fov, k);
       this.camera.updateProjectionMatrix();
