@@ -120,16 +120,22 @@ export function buildHall(p,props,parent){
   box(0,-.1,-d/2,w*2,.2,d+.1,0xe2dac7);
   box(0,H+.08,-d/2,w*2,.16,d,white);
   if(p.court)computerCourt(data);
-  else box(0,H/2,-d,w*2,H,.14,white);
+  else if(gym){
+    block((-w+5.5)/2,H/2,-d,w+5.5,H,.14,white);
+    block((w+8.5)/2,H/2,-d,w-8.5,H,.14,white);
+    box(7,(H+3)/2,-d,3,H-3,.14,white);
+  }else block(0,H/2,-d,w*2,H,.14,white);
   for(const s of [-1,1]){
-    box(s*w,H/2,-d/2,.13,H,d,white);
+    const gap=gym?0:props.category==='dorm'?2:2.65;
+    block(s*w,H/2,-(d+gap)/2,.13,H,d-gap,white);
+    if(gap)box(s*w,(H+2.45)/2,-gap/2,.13,H-2.45,gap,white);
     box(s*(w+1.68)/2,H/2,-.37,w-1.68,H,.15,white);
     box(s*1.68,1.5,-.15,.12,3,.67,steel);
     for(const h of [.06,2.8])box(s*1.75,h,.64,.08,.08,1.39,steel);
     box(s*1.75,1.44,1.31,.08,2.78,.08,steel);
     box(s*1.71,1.13,1.13,.075,.64,.046,wood);
     box(s*1.75,1.45,.66,.04,2.69,1.32,0xffffff,doorGlass);
-    box(s*(w-.09),.1,-d/2,.08,.2,d,steel);
+    box(s*(w-.09),.1,-(d+gap)/2,.08,.2,d-gap,steel);
   }
   box(0,(H+2.9)/2,-.36,3.38,H-2.9,.15,white);
   box(0,2.94,.03,3.55,.14,.98,steel);

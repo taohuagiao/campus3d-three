@@ -71,7 +71,8 @@ export function buildLobby(parent){
     for(let z=start+1;z<end;z++)box(0,.002,-z,w,.003,.009,0xd5c9b7);
     box(0,14,center,w,.22,end-start,ivory);
   }
-  box(0,7,-24,23,14,.22,ivory);
+  for(const s of [-1,1])solid(s*6.5,7,-24,10,14,.22,ivory);
+  box(0,8.5,-24,3,11,.22,ivory);
   for(const s of [-1,1]){
     solid(s*11.5,7,-18.75,.19,14,10.5,ivory);
     for(let i=0;i<4;i++){

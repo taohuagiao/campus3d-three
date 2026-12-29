@@ -1139,3 +1139,26 @@ test('新增门洞的中心线不被外立面或装饰模型挡住',()=>{
   }
   assert.deepEqual(fail,[]);
 });
+
+test('新增楼层的双跑楼梯可逐级上下，房门中线畅通',()=>{
+  const plans=campus.interiors.filter(a=>a.ground!=null&&Array.isArray(a.rooms));
+  assert.equal(plans.length,26);
+  for(const {stair,ground,H,levels,rooms} of plans){
+    if(levels===1)continue;
+    assert.ok(stair&&rooms.length);
+    let y=ground;
+    function walk(x,z){
+      const next=campus.floorAt(x,z,y);
+      assert.ok(Math.abs(next-y)<.32&&!collides(campus.obstacles,x,z,.44,y),JSON.stringify({x,z,y,next}));
+      y=next;
+    }
+    for(const s of [1,-1])for(let l=1;l<levels;l++){
+      for(let j=-9;j<=46;j++)walk(stair.x-s,stair.z+j*.1);
+      for(let j=-10;j<=10;j++)walk(stair.x+j*s*.1,stair.z+4.6);
+      for(let j=46;j>=-9;j--)walk(stair.x+s,stair.z+j*.1);
+      assert.ok(Math.abs(y-ground-H*(s===1?l:levels-l-1))<.001);
+      for(let j=10;j>=-10;j--)walk(stair.x+j*s*.1,stair.z-.9);
+      for(const r of rooms)for(const dz of [0,1.4])walk(r.x,r.z+dz);
+    }
+  }
+});

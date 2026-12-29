@@ -1,3 +1,4 @@
+import {createStoreys} from './storeys.js';
 import {entryPlan,openHall,trimEntry,buildHall,hallAccess} from './entry-halls.js';
 import {dormShops} from './dorm-shops.js';
 import {openLibraryFacade,buildLobby,libraryInterior} from './library-lobby.js';
@@ -201,7 +202,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     const solid=rings.map(ringToLocal);
     if(parts[index]===plan?.main)openHall(geometry,solid,plan,refined?0:.055);
     if(props.id==='building-25')openLibraryFacade(geometry,solid);
-    obstacles.push(solid);
+    if(parts[index]!==plan?.main&&props.id!=='building-25')obstacles.push(solid);
     const bounds = ringBounds(localRing);
     const partBox = new THREE.Box3(
       new THREE.Vector3(bounds.minX, 0, bounds.minZ),
@@ -253,6 +254,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     anchor: new THREE.Vector3(center.x, box.max.y + 4, center.z),
     box,
     group: meshGroup,
+    layout:plan??(props.id==='building-25'?{id:25,base:baseY,deck:4.7,main:parts[0]}:null),
     ...(plan?hallAccess(plan,props):{}),
   };
 }
@@ -514,7 +516,8 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   const teaching=indoor ? createTeaching(items,group) : undefined;
   const dining=createDining(items.find(i=>i.id==='building-26'),group);
   const library=libraryInterior(items.find(i=>i.id==='building-25'));
-  const interiors=[teaching,dining,library,...items.map(item=>item.hall)].filter(Boolean);
+  const storeys=items.filter(item=>item.layout).map(item=>createStoreys(item,item.hall??library));
+  const interiors=[teaching,dining,...storeys].filter(Boolean);
   obstacles.interiors=interiors;
   function floorAt(x,z,feet) {
     for(const area of interiors){
