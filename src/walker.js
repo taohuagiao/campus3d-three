@@ -17,7 +17,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   const follow=camera.clone();
   const last=new THREE.Vector3(),target=new THREE.Vector3();
   let enabled=true,muted=false,laughing=false,playing=null,stride=0;
-  controls.walkScale=()=>transform.isDragon() ? 1 : FROG_SCALE;
+  controls.walkScale=()=>FROG_SCALE;
   controls.hasWalker=true;
   controls.walkThirdPerson=enabled;
   let heading=0,previousWalk=false,time=0,followGround,indoorBack;
@@ -224,8 +224,8 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     const pitch=clip ? -.105 : THREE.MathUtils.clamp(controls.pitch-.23,-1.08,.16);
     const yaw=clip?.yaw ?? controls.yaw;
     const sx=Math.sin(yaw),sz=Math.cos(yaw);
-    // The frog is rendered 1.5x larger, so its follow and stance shots scale too.
-    const big=controls.walkScale();
+    // Only dedicated stance shots use avatar-specific framing.
+    const big=clip && transform.isDragon() ? 1 : controls.walkScale();
     const {eye,range:walkRange}=walkFraming(camera.aspect,big,closeUp);
     const range=clip ? Math.max(2.49,2.28/camera.aspect)*big : walkRange;
     let back=range*Math.cos(pitch);

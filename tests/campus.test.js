@@ -216,7 +216,13 @@ test('步行视角跟随角色，大笑时保持原落点与朝向，松开和�
   const initial=camera.position.clone();
   const heading=w.root.rotation.y;
   for(const id of ['frog','dragon']){
-    await w.selectAvatar(id);for(let i=0;i<100;i++)w.update(1/60);
+    const before=w.update(1/60).clone();
+    await w.selectAvatar(id);
+    for(let i=0;i<100;i++){
+      const lens=w.update(1/60);
+      assert.ok(lens.position.distanceTo(before.position)<1e-5);
+      assert.ok(lens.quaternion.angleTo(before.quaternion)<1e-5);
+    }
     assert.equal(w.avatar,id);
     assert.equal(w.root.getObjectByName('奶蛙').parent.visible,id==='frog');
     assert.equal(w.root.rotation.y,heading);
