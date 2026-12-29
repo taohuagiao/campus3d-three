@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>建筑模型查看器 · 茂名职业技术学院</title>
+  <link rel="stylesheet" href="./src/model-viewer.css">
+</head>
+<body>
+  <main>
+    <canvas aria-label="建筑三维视图"></canvas>
+    <header><span>校 园 三 维</span><strong id="name">建筑模型查看器</strong></header>
+    <button id="toggle" aria-controls="tools" aria-expanded="true">收起工具 ›</button>
+    <output hidden></output>
+    <footer>左键旋转　·　滚轮缩放　·　右键平移</footer>
+  </main>
+  <aside id="tools">
+    <h1>建筑模型查看器</h1>
+    <select aria-label="选择建筑"></select>
+    <div class="pair">
+      <button id="open">打开本地</button><button id="reload">重新加载</button>
+    </div>
+    <input type="file" accept=".glb" hidden>
+    <small>也可拖入本地 GLB 文件</small>
+    <section>
+      <h2>标准视角</h2>
+      <div id="views">
+        <button data-view="front">正面</button><button data-view="back">背面</button>
+        <button data-view="top">顶部</button><button data-view="left">左侧</button>
+        <button data-view="right">右侧</button><button data-view="angle">45°</button>
+      </div>
+      <h2>显示模式</h2>
+      <div id="modes">
+        <button data-mode="original" aria-pressed="true">材质</button>
+        <button data-mode="white">白模</button><button data-mode="wire">线框</button>
+      </div>
+      <div class="pair">
+        <label><input type="checkbox" id="grid" checked>地面网格</label>
+        <label><input type="checkbox" id="shadow" checked>阴影</label>
+      </div>
+    </section>
+    <section>
+      <h2>模型信息</h2>
+      <dl>
+        <dt>宽 × 高 × 深</dt><dd id="size">—</dd>
+        <dt>三角面</dt><dd id="faces">—</dd>
+        <dt>材质</dt><dd id="materials">—</dd>
+        <dt>文件大小</dt><dd id="bytes">—</dd>
+      </dl>
+    </section>
+    <button id="save">导出当前视角 PNG</button>
+  </aside>
+  <script type="module" src="./src/model-viewer.js"></script>
+</body>
+</html>
