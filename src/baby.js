@@ -5,8 +5,12 @@ import { characterScene } from './character-glb.js';
 import { rigFrog } from './frog-rig.js';
 import { laughPose } from './laugh-pose.js';
 
+// The default avatar is drawn 1.5x larger than the source GLB.
+export const FROG_SCALE = 1.5;
+
 export async function loadFrog(bytes) {
   const scene=await characterScene('./models/frog.glb',bytes);
+  scene.scale.setScalar(FROG_SCALE);
   return animate(scene,rigFrog(scene));
 }
 

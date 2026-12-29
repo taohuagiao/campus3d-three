@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 import {Box3,Vector3} from 'three';
 import {buildTomori} from '../src/tomori.js';
 import {companions,loadCompanion} from '../src/companions.js';
-import {loadFrog} from '../src/baby.js';
+import {loadFrog,FROG_SCALE} from '../src/baby.js';
 
 function bounds(root){
   root.updateMatrixWorld(true);
@@ -34,8 +34,10 @@ test('奶蛙保留原版 GLB 体型和五官，跑跳、大笑、起势后回到
   walk(0,0);
   const size=bounds(root);
   const pixels=353/root.children[0].scale.x;
-  assert.ok(Math.abs(size.y*pixels-353)<4);
-  assert.ok(Math.abs(size.x*pixels-214)<5);
+  assert.equal(FROG_SCALE,1.5);
+  const base=size.clone().divideScalar(FROG_SCALE);
+  assert.ok(Math.abs(base.y*pixels-353)<4);
+  assert.ok(Math.abs(base.x*pixels-214)<5);
   const {position,normal}=root.getObjectByName('Silhouette').geometry.attributes;
   assert.ok(position.array.every(Number.isFinite) && normal.array.every(Number.isFinite));
   const {characterScene}=await import('../src/character-glb.js');
