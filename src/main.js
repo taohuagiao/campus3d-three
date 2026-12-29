@@ -397,6 +397,16 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
     if (item) pickItem(item);
   });
 
+  // jump button (touch)
+  const jumpButton = $('#jump');
+  if (jumpButton) {
+    jumpButton.onpointerdown = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      controls.jump();
+    };
+  }
+
   // joystick
   const joystickEl = $('#joystick');
   const knob = joystickEl.querySelector('.joystick-knob');

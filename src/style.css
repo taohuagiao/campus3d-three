@@ -183,19 +183,22 @@ body[data-mode=walk] .aerial,body.following #crosshair{display:none}
   body[data-mode=walk] #hud{display:none}
 }
 @media(max-width:560px){
-  #walk-actions{left:10px;right:10px;bottom:max(10px,env(safe-area-inset-bottom));width:auto;flex-wrap:nowrap;justify-content:space-between;padding:4px 6px;gap:4px;border-radius:14px}
-  #walk-actions button{height:36px;font-size:12px;padding:0 7px;border-radius:10px}
-  #walk-actions #laugh{width:auto;height:40px;font-size:13px;padding:0 12px;flex:1}
+  /* Mobile: floating cluster on the right, joystick on the left */
+  #walk-actions{left:auto;right:10px;bottom:max(14px,env(safe-area-inset-bottom));width:150px;flex-wrap:wrap;justify-content:flex-end;align-items:flex-end;padding:0;gap:8px;background:transparent;border:0;box-shadow:none;backdrop-filter:none}
+  #walk-actions button{height:32px;font-size:11px;padding:0 8px;border-radius:10px;background:#fffffff2;border:1px solid #ffffffcb;box-shadow:0 3px 10px #1d374520}
+  #avatar{min-width:0;width:100%;height:32px;font-size:11px;padding:0 4px;background:#fffffff2;border:1px solid #ffffffcb;box-shadow:0 3px 10px #1d374520}
+  .avatar-picker{flex-direction:column;align-items:flex-end;width:100%;padding:0;gap:0;font-size:0}
   #walk-actions #stance{display:none}
-  #avatar{min-width:0;height:34px;font-size:12px;padding:0 4px}
-  .avatar-picker{font-size:11px;padding-left:2px;gap:3px}
-  #joystick{bottom:64px;left:16px;width:104px;height:104px}
-  #walk-actions ~ #joystick, body[data-mode=walk] #joystick{bottom:64px}
+  #walk-actions #jump,#walk-actions #laugh{width:58px;height:58px;border-radius:50%;padding:0;font-size:12px;line-height:1.1;text-align:center}
+  #walk-actions #laugh{background:#007c75;color:white;border:0}
+  #walk-actions #jump{background:#1c65e5;color:white;border:0}
+  #walk-actions #laugh[aria-pressed=true]{background:#ffb648;color:#402b0c}
+  #joystick{bottom:24px;left:16px;width:108px;height:108px}
   body[data-mode=walk] .rail{top:40%}
 }
 @media(max-width:430px){
-  #walk-actions button{padding:0 5px;font-size:11px}
-  #walk-actions #laugh{font-size:12px;padding:0 8px}
+  #walk-actions{width:140px}
+  #walk-actions #jump,#walk-actions #laugh{width:54px;height:54px;font-size:11px}
 }
 @media(max-height:570px){
   body[data-mode=walk] .rail{display:none}
@@ -225,9 +228,13 @@ body[data-mode=walk] .aerial,body.following #crosshair{display:none}
 #voice-button.muted{background:#ffb648;color:#402b0c;border-color:#ffb648}
 #voice-toast{position:absolute;left:50%;top:150px;transform:translateX(-50%);z-index:40;padding:8px 16px;font-size:13px;font-weight:600;color:#1c3450;white-space:nowrap}
 @media(max-width:850px){
-  #voice-button{left:auto;right:var(--edge);top:124px;font-size:11px;padding:4px 9px}
+  #voice-button{left:auto;right:var(--edge);top:124px;font-size:11px;padding:4px 10px;height:27px}
   #voice-button svg{width:13px;height:13px}
   #voice-toast{top:168px;font-size:12px;padding:7px 13px}
+}
+@media(max-width:400px){
+  #net-pill{max-width:calc(100vw - 2*var(--edge) - 78px)}
+  #voice-button{top:122px;height:28px}
 }
 @media(max-height:570px){
   #voice-button{top:auto;bottom:56px;left:auto;right:var(--edge)}

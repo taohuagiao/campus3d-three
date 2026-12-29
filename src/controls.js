@@ -274,6 +274,13 @@ export class TourControls {
     }
   }
 
+  jump() {
+    if (this.mode !== 'walk' || !this.onGround || this.laughLocked) return false;
+    this.verticalVelocity = JUMP_SPEED;
+    this.onGround = false;
+    return true;
+  }
+
   setJoystick(x, y) {
     this.joystick.x = clamp(x, -1, 1);
     this.joystick.y = clamp(y, -1, 1);
