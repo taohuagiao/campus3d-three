@@ -149,13 +149,13 @@ function library(walls,kit,group){
 
   // Recessed blue curtain wall. The stepped fins fan out toward the portal.
   const b=anchored('玻璃幕墙');
-  b(x,13.43,42.04,25.7,26.7,.26,frame);
-  for(let col=-8;col<=8;col++)for(let j=0;j<12;j++){
-    b(x+col*1.47,1.16+j*2.15,42.22,1.397,2.085,.13,
-      j===6?'#99b6bc':pane((col+9)*5+j));
+  // Retain the opaque spandrels above and below the glazed atrium.
+  for(const [lo,hi] of [[0,4.7],[18.7,26.78]]){
+    b(x,(lo+hi)/2,42.04,25.7,hi-lo,.26,frame);
+    const rows=Math.round((hi-lo)/2.15),pitch=(hi-lo)/rows;
+    for(let col=-8;col<=8;col++)for(let j=0;j<rows;j++)
+      b(x+col*1.47,lo+(j+.5)*pitch,42.22,1.397,pitch-.065,.13,pane(col+j+10));
   }
-  for(let i=-8;i<=8;i++)b(x+(i+.5)*1.47,13.04,42.35,.065,25.7,.12,steel);
-  for(let j=1;j<=12;j++)b(x,j*2.15+.083,42.39,25,.073,.15,steel);
   const port=anchored('门廊与遮阳翼');
   const y=25.93;
   for(const s of [-1,1]){
@@ -191,13 +191,8 @@ function library(walls,kit,group){
   for(let j=-8;j<=8;j++)port(x+j*1.35,25.92,44.35,.04,.046,5.01,sandstone);
   sign(group,'图书馆',x+dx,27.61,46.94+dz,10.83,2.45);
   const e=anchored('门厅雨篷');
-  e(x,7.24,42.66,11.38,5.45,1.28,ivory);
-  e(x,6.9,43.33,9.5,4.46,.2,frame);
-  for(let i=-3;i<=3;i++){
-    e(x+i*1.335,6.9,43.47,1.225,4.18,.12,pane(i+4));
-    e(x+i*1.335,7.99,43.57,1.28,.085,.1,ivory);
-    e(x+i*1.335+.43,6.24,43.58,.053,.75,.1,cool);
-  }
+  for(const side of [-1,1])e(x+side*4.9,7.37,42.66,.64,5.34,1.28,ivory);
+  e(x,9.75,42.66,10.42,.58,1.28,ivory);
   e(x,10.24,45.1,12.32,.14,5.7,'#94b9bf');
   for(let j=-4;j<=4;j++)e(x+j*1.51,10.13,45.1,.105,.21,5.91,steel);
   for(let j=0;j<=3;j++)e(x,10.16,42.52+j*1.82,12.4,.19,.12,steel);

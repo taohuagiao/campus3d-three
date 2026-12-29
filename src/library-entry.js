@@ -47,7 +47,7 @@ export function libraryBlocked(x,z,feet,radius=.39){
     if(piers.some(px=>Math.hypot(u-px,v-4.68)<.41+radius))return true;
     return false;
   }
-  if(v<1.71+radius)return true;
+  if(v<1.71+radius)return u>2.55-radius;
   return u>7.92-radius;
 }
 

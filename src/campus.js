@@ -1,3 +1,4 @@
+import {openLibraryFacade,buildLobby,libraryInterior} from './library-lobby.js';
 import { createDining } from './dining.js';
 import { createTeaching } from './teaching.js';
 import { plazaCutout, oldPlazaLayer, plazaFloor, plazaStone, buildWisdomPlaza } from './wisdom-plaza.js';
@@ -191,7 +192,9 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
 
     const localRing = ringToLocal(rings[0]);
     outerRings.push(localRing);
-    obstacles.push(rings.map(ringToLocal));
+    const solid=rings.map(ringToLocal);
+    if(props.id==='building-25')openLibraryFacade(geometry,solid);
+    obstacles.push(solid);
     const bounds = ringBounds(localRing);
     const partBox = new THREE.Box3(
       new THREE.Vector3(bounds.minX, 0, bounds.minZ),
@@ -210,7 +213,10 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     const widths=polygons.map(([r])=>{const b=ringBounds(r);return b.maxX-b.minX});
     const primary=widths.indexOf(Math.max(...widths));
     polygons.forEach((p,i)=>buildExterior(props,p,kit,meshGroup,i===primary));
-    if(props.id==='building-25')buildLibraryEntry(kit);
+    if(props.id==='building-25'){
+      buildLibraryEntry(kit);
+      buildLobby(meshGroup);
+    }
     kit.finish();
   }else{
     const details = editable ? createBatch(meshGroup) : batch;
@@ -498,7 +504,8 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   const squareRings=entry?.geometry.coordinates.map(ringToLocal);
   const teaching=indoor ? createTeaching(items,group) : undefined;
   const dining=createDining(items.find(i=>i.id==='building-26'),group);
-  const interiors=[teaching,dining].filter(Boolean);
+  const library=libraryInterior(items.find(i=>i.id==='building-25'));
+  const interiors=[teaching,dining,library].filter(Boolean);
   obstacles.interiors=interiors;
   function floorAt(x,z,feet) {
     for(const area of interiors){

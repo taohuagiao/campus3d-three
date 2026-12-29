@@ -1031,3 +1031,18 @@ test('热血运动场宿舍门廊接平，停车带平坦，楼间车道可通�
   const pad=local(1290,482),foot=local(1290,499);
   assert.ok(terraceHeight(pad.x,pad.z)-terraceHeight(foot.x,foot.z)>3);
 });
+
+test('图书馆正门接通大厅，绕过花池能进入左右侧廊',()=>{
+  const {x,z}=libraryDoor;
+  function clear(u,v){
+    assert.ok(!collides(campus.obstacles,x+u,z+v,.75,4.7)&&!libraryBlocked(x+u,z+v,4.7),[u,v].join());
+    assert.ok(Math.abs(campus.floorAt(x+u,z+v,4.7)-4.7)<.01);
+  }
+  for(let v=4;v>=-7;v-=.2)clear(0,v);
+  for(const side of [-1,1]){
+    for(let u=0;u<=6.6;u+=.2)clear(u*side,-7);
+    for(let v=-7;v>=-12.4;v-=.2)clear(6.6*side,v);
+    for(let u=0;u<=22;u+=.2)clear(u*side,-12.4);
+  }
+  assert.ok(collides(campus.obstacles,x,z-9.2,.44,4.7));
+});
