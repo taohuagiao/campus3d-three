@@ -1,3 +1,4 @@
+import { createFpvFilm } from './fpv-tour.js';
 import { createWalker, bindWalker } from './walker.js';
 import { tour, panorama } from './visits.js';
 import { icon, pin } from './icons.js';
@@ -116,8 +117,8 @@ async function setupScene(geojson, terrain) {
   scene.add(walker.root);
   const updateWalker = bindWalker(walker, controls, true);
   let lens = camera;
-  const updatePlan = setupInterface(renderer, scene, camera, controls, campus, geojson, () => lens, walker);
   let firstFrame=true;
+  const {updatePlan,stepFilm} = setupInterface(renderer, scene, camera, controls, campus, geojson, () => lens, walker);
 
   const net = createNet({ scene, controls, walker, camera });
   const voice = createVoice({ net, camera, controls });
@@ -149,7 +150,7 @@ async function setupScene(geojson, terrain) {
     const now = performance.now();
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
-    if(!$('#survey').open)controls.update(dt);
+    if(!$('#survey').open && !stepFilm(dt))controls.update(dt);
     const walking=controls.mode==='walk' && !controls.transitioning;
     if(campus.dining?.animate(dt,camera.position))redraw=true;
     let locationText='';
@@ -191,7 +192,7 @@ async function setupScene(geojson, terrain) {
     lastLabelMenu=labelMenuOpen;
     lastToolsOpen=toolsOpen;
     updatePlan(controls);
-    updateLabels(lens, controls);
+    if(!document.body.classList.contains('filming'))updateLabels(lens, controls);
     updateCompass(controls);
     renderer.render(scene, lens);
     if(firstFrame){
@@ -274,27 +275,67 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
     $('#stops').append(button);
     return button;
   });
-  let timer=null;
-  function stopTour(){
-    clearTimeout(timer);
-    timer=null;
-    autoplay.querySelector('i').innerHTML=icon('play');
-    autoplay.querySelector('span').textContent='自动导览';
+  let film=null;
+  const marker=document.createComment('tour controls');
+  autoplay.before(marker);
+  function caption(text, glyph){
+    autoplay.querySelector('i').innerHTML=icon(glyph);
+    autoplay.querySelector('span').textContent=text;
+    autoplay.title=text;
   }
-  function advance(i){
-    if(i===tour.length){reset();return}
-    pickItem(campus.itemMap.get(tour[i]));
-    autoplay.querySelector('i').innerHTML=icon('pause');
-    autoplay.querySelector('span').textContent='暂停导览';
-    stops[i].scrollIntoView({block:'nearest',inline:'nearest',behavior:'smooth'});
-    timer=setTimeout(()=>advance(i+1),6000);
+  function stopTour(){
+    if(!film)return;
+    if(film.path){
+      camera.fov=camera.userData.overviewFov;
+      camera.updateProjectionMatrix();
+      controls._takeControl();
+    }
+    film=null;
+    document.body.classList.remove('filming');
+    marker.after(autoplay);
+    caption('自动导览','play');
+  }
+  function stepFilm(dt){
+    if(!film || controls.transitioning || controls.mode!=='overview')return false;
+    if(film.paused)return true;
+    if(!film.path){
+      controls.flight=null;
+      controls.zoom=null;
+      controls.orbit.enabled=false;
+      film.path=createFpvFilm({from:{position:camera.position,target:controls.orbit.target},home:controls.home,overviewFov:camera.fov});
+    }
+    const {path,pose}=film;
+    film.time+=dt;
+    // Speed up only the high-altitude approaches; match cruise speed at both joins.
+    const ramp=(t,len)=>t+(len-1)*(t-Math.sin(2*Math.PI*t)/(2*Math.PI));
+    const lead=path.routeStartTime, tail=path.duration-path.routeEndTime;
+    const intro=Math.min(10,lead), outro=Math.min(10,tail);
+    const t=film.time, end=intro+path.routeEndTime-lead;
+    const time=t<intro?intro*ramp(t/intro,lead/intro):t<end?lead+t-intro:
+      path.routeEndTime+outro*ramp(Math.min(1,(t-end)/outro),tail/outro);
+    path.sample(time,pose);
+    camera.position.copy(pose.position);
+    camera.quaternion.copy(pose.quaternion);
+    controls.orbit.target.copy(pose.target);
+    camera.fov=pose.fov;
+    camera.updateProjectionMatrix();
+    if(t>=end+outro)stopTour();
+    return true;
   }
   autoplay.onclick=()=>{
-    if(timer!==null){stopTour();return}
-    const i=tour.indexOf(selectedItem?.id);
-    advance((i+1)%tour.length);
+    if(film)film.paused=!film.paused;
+    else {
+      togglePanel(false);tools(false);updateSelected(null);
+      if(controls.mode!=='overview')controls.setMode('overview');
+      film={time:0,pose:{},paused:false};
+      document.body.append(autoplay);
+      document.body.classList.add('filming');
+    }
+    if(film.paused)caption('继续导览','play');
+    else caption('暂停导览','pause');
   };
-  document.addEventListener('pointerdown',e=>{if(!autoplay.contains(e.target))stopTour()});
+  window.addEventListener('resize',stopTour);
+  document.addEventListener('pointerdown',e=>{if(!autoplay.contains(e.target))stopTour()},true);
   document.addEventListener('wheel',stopTour,{capture:true,passive:true});
   document.addEventListener('keydown',e=>{if(controls.keys.has(e.code))stopTour()});
   function togglePanel(open) {
@@ -542,7 +583,7 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
   applyModeUI(controls.mode);
   document.body.classList.remove('mode-pending','returning-walk');
   if(location.hash)focusFromHash();
-  return updatePlan;
+  return {updatePlan,stepFilm};
 }
 
 function canvasPointerEvents(controls, onDown, onUp) {
