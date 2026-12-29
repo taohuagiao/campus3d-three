@@ -137,7 +137,8 @@ export function buildHall(p,props,parent){
   }else block(0,H/2,-d,w*2,H,.14,white);
   for(const s of [-1,1]){
     const gap=gym?0:props.category==='dorm'?2:2.65;
-    block(s*w,H/2,-(d+gap)/2,.13,H,d-gap,white);
+    const end=p.court?d-3:d;
+    block(s*w,H/2,-(end+gap)/2,.13,H,end-gap,white);
     if(gap)box(s*w,(H+2.45)/2,-gap/2,.13,H-2.45,gap,white);
     box(s*(w+1.68)/2,H/2,-.37,w-1.68,H,.15,white);
     box(s*1.68,1.5,-.15,.12,3,.67,steel);
@@ -145,7 +146,7 @@ export function buildHall(p,props,parent){
     box(s*1.75,1.44,1.31,.08,2.78,.08,steel);
     box(s*1.71,1.13,1.13,.075,.64,.046,wood);
     box(s*1.75,1.45,.66,.04,2.69,1.32,0xffffff,doorGlass);
-    box(s*(w-.09),.1,-(d+gap)/2,.08,.2,d-gap,steel);
+    box(s*(w-.09),.1,-(end+gap)/2,.08,.2,end-gap,steel);
   }
   box(0,(H+2.9)/2,-.36,3.38,H-2.9,.15,white);
   box(0,2.94,.03,3.55,.14,.98,steel);

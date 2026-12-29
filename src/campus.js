@@ -202,7 +202,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     outerRings.push(localRing);
     const solid=rings.map(ringToLocal);
     if(parts[index]===plan?.main)openHall(geometry,solid,plan,refined?0:.055);
-    if(plan?.id===7){
+    if(category==='lab'&&parts[index]===plan?.main&&solid[1]){
       // Keep the perforated roof and outer facade, omit the courtyard quads.
       const court=ringBounds(solid[1]),side=geometry.groups[1],pos=geometry.attributes.position;
       const indices=Array.from({length:side.start},(_,i)=>i);

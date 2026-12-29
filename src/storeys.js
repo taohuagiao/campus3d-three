@@ -128,10 +128,10 @@ function furnish(box,blocks,r,H,kind,variant){
 
 function labPlan(p,b){
   const c=ringBounds(p.main[1]),L=b.minX+.4,R=b.maxX-.4;
-  const west=Math.min(c.minX-1,L+18),south=Math.min(west,p.x-p.w-3);
-  const sx=p.id===7?p.x-p.w-2.6:p.nx?west:Math.max(L+3,south);
+  const west=Math.min(c.minX-1,L+18);
+  const sx=p.nx?p.x+p.d+3:p.x-p.w-2.6;
   const east=Math.min(...p.main[0].map(([x])=>x).filter(x=>x>c.maxX));
-  const stairs=[{x:sx,z:b.maxZ-(p.id===7?10:6)},{x:west+6,z:b.minZ+3},
+  const stairs=[{x:sx,z:p.nx?p.z-7:b.maxZ-10},{x:west+6,z:b.minZ+3},
     {x:east-2.6,z:c.minZ+2}];
   const rooms=[];
   function row(a,b,z,d,side,n=1){
@@ -145,10 +145,8 @@ function labPlan(p,b){
   row(west+10.5,R,north,north-b.minZ-.35,'north',2);
   const southRow=(a,b,n)=>row(a,b,front,boundsEnd-front,'south',n);
   const boundsEnd=b.maxZ-.35;
-  if(p.id!==7)southRow(L,sx-2.4,1);
-  if(p.nx)southRow(sx+2.4,R,3);
+  if(p.nx)southRow(L,R,3);
   else{
-    southRow(sx+2.4,p.x-p.w-.2,1);
     southRow(p.x+p.w+.2,R,R-p.x-p.w>18?2:1);
     rooms.push({x:p.x,z:front,w:p.w*2,d:boundsEnd-front,side:'entry'});
   }
@@ -187,7 +185,7 @@ export function createStoreys(item,hall){
   const {x,z}=lib?libraryDoor:p;
   const reserve=lib?[rect(x-30,z-13.5,x+30,z+.2),rect(x-11.5,z-24,x+11.5,z)]:
     [rect(...p.at(-p.w,0),...p.at(p.w,-p.d))];
-  const food=id===27,openCourt=id===7;
+  const food=id===27,openCourt=item.category==='lab'&&!!main[1];
   const blocks=[],kit=builder();
   const dining=food?secondDining(p,bounds,H,kit.box,blocks):null;
   const outline=food?[main]:clip.difference(main,...reserve);
@@ -246,6 +244,7 @@ export function createStoreys(item,hall){
     for(let i=1;i<ring.length;i++){
       const [a,b]=ring[i-1],[c,d]=ring[i],n=Math.ceil(Math.hypot(c-a,d-b)/1.65);
       for(let l=0;l<levels;l++){
+        if(p.court&&!l&&b===court.maxZ&&d===court.maxZ)continue;
         for(const h of [.12,.58,1.1])box((a+c)/2,l*H+h,(b+d)/2,Math.abs(c-a)+.08,h===.12?.24:.07,Math.abs(d-b)+.08,h===.12?wall:steel);
         for(let j=0;j<n;j++)box(a+(c-a)*j/n,l*H+.55,b+(d-b)*j/n,.07,1.1,.07,steel);
       }
@@ -314,10 +313,6 @@ export function createStoreys(item,hall){
     const [a,b]=p.at(0,0);
     for(let l=0;l<levels;l++)if(l!==entry){
       box(a,(l+.5)*H,b,p.nz?2*p.w:.08,H,p.nz?.08:2*p.w,wall);
-    }
-    if(p.court){
-      const [u,v]=p.at(0,-p.d);
-      box(u,(levels+1)*H/2,v,2*p.w,(levels-1)*H,.09,wall);
     }
   }
   const path=r=>r.map(([a,b])=>new T.Vector2(a,-b));
