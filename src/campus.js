@@ -216,6 +216,10 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
       const indices=Array.from({length:side.start},(_,i)=>i);
       for(let i=side.start;i<side.start+side.count;i+=6){
         if(Math.abs(pos.getZ(i)-pos.getZ(i+1))<.01)continue;
+        if(plan.id===11&&Math.abs(pos.getZ(i)-pos.getZ(i+1))>10){
+          const sill=plan.deck-baseY+(height-.56)/props.levels-mesh.position.y;
+          for(let j=i;j<i+6;j++)if(pos.getY(j)<.01)pos.setY(j,sill);
+        }
         for(let j=0;j<6;j++)indices.push(i+j);
       }
       side.count=indices.length-side.start;

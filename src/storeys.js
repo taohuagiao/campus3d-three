@@ -399,6 +399,16 @@ export function createStoreys(item,hall){
   }
   if(cluster){
     for(const [u,v,w,d] of edges){
+      if(id===11&&(d>5||Math.abs(v-rooms[0].outer)<.02&&!d)){
+        const span=2*(w||d);
+        box(u,.16,v,w?span:.36,.32,d?span:.36,0xbcbab0);
+        box(u,H-.19,v,w?span:.42,.38,d?span:.42,white);
+        if(d){
+          const n=Math.ceil(span/3.5);
+          wire(box,u,v,span,true,H-.35);
+          for(let j=0;j<=n;j++)box(u,H/2,v-d+j*span/n,.42,H,.38,white);
+        }
+      }
       if(d||!w)continue;
       const joint=p.links.find(g=>Math.abs(g.z-v)<.02&&Math.abs(g.x-u)<=w);
       if(joint){
