@@ -206,6 +206,7 @@ let selectedItem = null;
 let uiMode = 'overview';
 let uiFrame = 0;
 function applyModeUI(mode) {
+  document.body.classList.remove('returning-walk');
   uiMode = mode;
   document.body.dataset.mode = mode;
 
@@ -230,7 +231,7 @@ function setActiveMode(mode) {
 
 function handleModeChange(mode) {
   cancelAnimationFrame(uiFrame);
-  // Button feedback is immediate; only the layout waits for the camera.
+  document.body.classList.toggle('returning-walk', mode==='walk' && uiMode!=='overview');
   setActiveMode(mode);
   document.body.classList.add('mode-pending');
 }
