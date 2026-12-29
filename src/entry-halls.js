@@ -13,8 +13,8 @@ export function entryPlan(props,parts,base){
   const width=part=>{const b=ringBounds(part[0]);return b.maxX-b.minX};
   const main=parts.reduce((a,b)=>width(a)>width(b)?a:b);
   const {minX,maxX,minZ,maxZ,cx}=ringBounds(main[0]);
-  const north=[11,15,23].includes(id),west=[6,12,14,27].includes(id);
-  const nx=west?-1:[13,17,19].includes(id)?1:0,nz=nx?0:north?-1:1;
+  const north=[11,23].includes(id),west=[6,12,14,27].includes(id);
+  const nx=west?-1:[13,15,17,19].includes(id)?1:0,nz=nx?0:north?-1:1;
   const x=west?minX:nx?maxX:id===22?-215:cx;
   const z=id===6?local(1157,235).z:id===14?local(1287.44,440).z:id===27?canteenDoor.z:nx===1?(minZ+main[0][0][1])/2:nx?-193.78:north?minZ:maxZ;
   const yaw=Math.atan2(nx,nz);

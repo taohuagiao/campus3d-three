@@ -319,7 +319,7 @@ function dormitory(walls,kit,props,group,h,mainPart){
     const bays=Math.max(2,Math.round((len-1)/4.2)), width=(len-1)/bays;
     const depth=gallery?1.61:1.88;
     const accent=num>=11?'#c27b62':'#c88469';
-    const entry=num!==4&&mainPart && facing===wall && len>13;
+    const entry=![4,5,7,9].includes(num)&&mainPart && facing===wall && len>13;
     const core=bays>10?Math.floor(bays*.52):-1;
     const outer=gallery?ivory:accent;
     bal(0,h-0.11,depth/2,len,.31,depth+.42,cool);
@@ -397,7 +397,7 @@ function dormitory(walls,kit,props,group,h,mainPart){
     }
     if(core>0)bal((core-(bays-1)/2)*width,h*.58,depth+.17,width*.42,h*.84,.21,ivory);
   }
-  if(![1,4,7,9].includes(num) && mainPart && facing && facing.length>13)entrance(facing,kit,group,props.name,rise);
+  if(![1,4,5,7,9].includes(num) && mainPart && facing && facing.length>13)entrance(facing,kit,group,props.name,rise);
 }
 
 export function buildExterior(props,rings,kit,group,mainPart){
