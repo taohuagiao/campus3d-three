@@ -24,6 +24,11 @@ export function dormRows(id){
   if(id===12){row(64,116,-197,8);row(123,130,-197,8)}
   if(id===13)row(131.5,166,-197,8);
   if(id===14)row(125,181,-169.6,9);
+  for(const r of rooms){
+    r.dir=id%2?-1:1;
+    if(r.dir<0)r.z+=r.d;
+    r.outer=({11:-228.59,12:-186.48,13:-201.08,14:-157.96})[id];
+  }
   const stair={11:[67.6,-214.5],12:[116.4,-206.7],13:[173.55,-185.8],14:[173.55,-178.1]}[id];
   return {rooms,stair:{x:stair[0],z:stair[1]}};
 }

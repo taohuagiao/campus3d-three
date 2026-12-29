@@ -292,6 +292,7 @@ function dormitory(walls,kit,props,group,h,mainPart){
     const rail=wall.on(kit.layer('护栏与晾杆'));
     const trim=wall.on(kit.layer('山墙与管线'));
     const gallery=wall.inner || (num<=10 && Math.abs(wall.nz)>.9 && wall.nz*(num%2?1:-1)>.99);
+    if(num<=4&&Math.abs(wall.nz)>.9)continue;
     if(len<11 || (Math.abs(wall.nx)>.9 && !wall.inner)){
       // Nearly blank white gables. Recessed service grilles and corner downpipes.
       if(len>=11){

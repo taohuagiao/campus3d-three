@@ -212,6 +212,16 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     outerRings.push(localRing);
     const solid=rings.map(ringToLocal);
     if(parts[index]===plan?.main)openHall(geometry,solid,plan,refined?0:.055);
+    if(plan?.links.length){
+      const side=geometry.groups[1],pos=geometry.attributes.position;
+      const indices=Array.from({length:side.start},(_,i)=>i);
+      for(let i=side.start;i<side.start+side.count;i+=6){
+        if(Math.abs(pos.getZ(i)-pos.getZ(i+1))<.01)continue;
+        for(let j=0;j<6;j++)indices.push(i+j);
+      }
+      side.count=indices.length-side.start;
+      geometry.setIndex(indices);
+    }
     if(parts[index]===plan?.main&&(plan.id===27||(category==='lab'&&solid[1]))){
       // Storeys supplies the glazed facade around the original roof.
       geometry.groups[1].count=0;

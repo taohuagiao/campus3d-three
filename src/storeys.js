@@ -50,17 +50,29 @@ function bays(polys,width){
 function furnish(box,blocks,r,H,kind,variant){
   const {x,z,w,d}=r;
   function part(u,y,v,a,b,c,color,solid=false,mat){
-    box(x+u,y,z+v,a,b,c,color,mat);
-    if(solid)blocks.push([x+u,z+v,a/2,c/2]);
+    const dir=r.dir??1;
+    box(x+u,y,z+dir*v,a,b,c,color,mat,0,dir<0?Math.PI:0);
+    if(solid)blocks.push([x+u,z+dir*v,a/2,c/2]);
   }
   const h=H-.16;
   const classroom=kind==='教室';
-  if(!classroom)part(0,h/2,d,w-.08,h,.09,wall,true);
+  if(r.outer!=null){
+    const edge=Math.abs(r.outer-z)-.1;
+    for(const s of [-1,1]){
+      part(s*(w+1.7)/4,h/2,d,(w-1.7)/2,h,.1,wall,true);
+      part(s*(w/2-.06),h/2,(d+edge)/2,.11,h,edge-d,wall,true);
+    }
+    part(0,(h+2.35)/2,d,1.7,h-2.35,.12,wall);
+    part(0,2.65,(d+edge)/2,w-.22,.045,.045,steel);
+    part(0,.34,edge,w,.68,.13,0xc88469,true);
+    part(0,1.13,edge,w,.07,.08,steel);
+    for(let u=.1;u<w;u+=.36)part(u-w/2,.89,edge,.035,.47,.035,steel);
+  }else if(!classroom)part(0,h/2,d,w-.08,h,.09,wall,true);
   part(0,(h+2.32)/2,0,1.72,h-2.32,.1,wall);
   part(0,2.54,-.07,1.42,.32,.05,white,false,sign(kind));
-  if(!classroom)part(0,1.65,d-.06,w*.64,1.48,.04,0xbcd7de,false,lit);
-  if(!classroom)for(let i=-1;i<=1;i++)part(i*w*.16,1.65,d-.09,.036,1.51,.04,steel);
-  if(!classroom)for(const v of [.91,1.99,2.39])part(0,v,d-.09,w*.65,.04,.04,steel);
+  if(!classroom&&!r.dir)part(0,1.65,d-.06,w*.64,1.48,.04,0xbcd7de,false,lit);
+  if(!classroom&&!r.dir)for(let i=-1;i<=1;i++)part(i*w*.16,1.65,d-.09,.036,1.51,.04,steel);
+  if(!classroom&&!r.dir)for(const v of [.91,1.99,2.39])part(0,v,d-.09,w*.65,.04,.04,steel);
   for(const v of [-.88,d*.32,d*.74])part(0,h-.07,v,1.7,.09,.17,white,false,lit);
   for(const s of [-1,1]){
     part(s*(w/2-.048),h/2,d/2,.09,h,d,wall,true);
@@ -265,7 +277,7 @@ export function createStoreys(item,hall){
   // are permanent so looking into the stairwell shows adjacent levels.
   root.add(repeated);
   // The dining hall is visible through its entrances even from outside.
-  if(food)for(let l=1;l<levels;l++){
+  if(food||cluster)for(let l=1;l<levels;l++){
     const floor=repeated.clone();
     floor.position.y=l*H;
     root.add(floor);
@@ -360,6 +372,16 @@ export function createStoreys(item,hall){
     }
   }
   if(cluster){
+    for(const [u,v,w,d] of edges){
+      if(d||!w||p.links.some(g=>Math.abs(g.z-v)<.02&&Math.abs(g.x-u)<=w))continue;
+      const outer=Math.abs(v-rooms[0].outer)<.02;
+      if(outer)continue;
+      for(let l=0;l<levels;l++){
+        box(u,l*H+.13,v,2*w,.26,.14,wall);
+        for(const h of [.61,1.13])box(u,l*H+h,v,2*w,.07,.08,steel);
+        for(let j=0;j<2*w;j+=1.45)box(u-w+j,l*H+.57,v,.065,1.14,.065,steel);
+      }
+    }
     for(const [u,v,len] of ({11:[[61.4,-212,7],[122.6,-212,7]],12:[[61.4,-204.7,7],[122.6,-204.7,7]],13:[[167.5,-183,6]],14:[[114.75,-179.7,12],[123,-179.7,12],[167.5,-176,6]]})[id]){
       wire(box,u,v,len,true);
       blocks.push([u,v,.03,len/2]);
@@ -475,7 +497,7 @@ export function createStoreys(item,hall){
         current.mesh.position.y=l*H;
       }
       upper.visible=l!==entry;
-      if(!food)repeated.position.y=l*H;
+      if(!food&&!cluster)repeated.position.y=l*H;
       if(scan)return item.name+' · '+scan;
       upper.position.y=l===entry?(entry===0?H:0):l*H;
       if(food){
@@ -494,7 +516,7 @@ export function createStoreys(item,hall){
         const room=labFloor(l).list.find(r=>Math.abs(pos.x-r.x)<r.w/2&&(pos.z-r.z)*r.dir>=0&&(pos.z-r.z)*r.dir<r.d);
         return item.name+' · '+(l+1)+' 层 · '+(room?.kind??(stairs(pos.x,pos.z,y)!=null?'楼梯间':'走廊'));
       }
-      const i=(l!==entry&&reserved(pos.x,pos.z)?extra:rooms).findIndex(r=>Math.abs(pos.x-r.x)<r.w/2&&pos.z>=r.z&&pos.z<r.z+r.d);
+      const i=(l!==entry&&reserved(pos.x,pos.z)?extra:rooms).findIndex(r=>Math.abs(pos.x-r.x)<r.w/2&&(pos.z-r.z)*(r.dir??1)>=0&&(pos.z-r.z)*(r.dir??1)<r.d);
       return item.name+' · '+(l+1)+' 层 · '+(i>=0?kind(i):stairs(pos.x,pos.z,y)!=null?'楼梯间':'走廊');
     }
   };
