@@ -130,7 +130,10 @@ body.mode-pending #vertical-keys{transform:translateX(calc(100% + 32px))}
 body[data-mode=walk] #walk-actions{display:flex}
 @media(pointer:coarse),(max-width:850px),(max-height:570px){
   body[data-mode=fly] #walk-actions{display:flex;visibility:hidden;transform:translateY(calc(100% + var(--edge) + 24px))}
-  body.mode-pending.returning-walk #walk-actions{visibility:visible;transform:none}
+  body.mode-pending.returning-walk #walk-actions{
+    visibility:visible;transition:none;
+    transform:translateY(calc((190px + env(safe-area-inset-bottom)) * var(--walk-offset,1)));
+  }
   body.mode-pending #walk-actions>*{pointer-events:none}
 }
 body[data-mode=walk] .aerial,body.following #crosshair{display:none}
