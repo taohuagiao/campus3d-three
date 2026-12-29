@@ -1,0 +1,256 @@
+{
+  "unit": "m",
+  "axes": "三维包围盒依次为东西宽、竖向高、南北深。其余数组按键名解释。",
+  "confidenceNote": "high 仅表示模型参数可复核，不能转为实测。小数按显示位取近似值。",
+  "dimensions": {
+    "外包": {
+      "value": [
+        138.094,
+        29.447,
+        61.979
+      ],
+      "source": "exports/library/Library.glb · 全场景 · 世界坐标顶点包围盒",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "主体": {
+      "value": [
+        136.644,
+        23.6,
+        42.558
+      ],
+      "source": "exports/library/Library.glb · 主体 · 世界坐标顶点包围盒",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "门框及遮阳翼": {
+      "value": [
+        29.44,
+        29.285,
+        18.37
+      ],
+      "source": "exports/library/Library.glb · 门廊与遮阳翼 · 世界坐标顶点包围盒",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "首层门组": {
+      "value": [
+        10.69,
+        4.08,
+        0.967
+      ],
+      "source": "exports/library/Library.glb · 首层双开玻璃门 · 世界坐标顶点包围盒",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "入口梯组": {
+      "value": [
+        22.29,
+        5.16,
+        18.613
+      ],
+      "source": "exports/library/Library.glb · 入口楼梯 · 世界坐标顶点包围盒",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "翼部窗排竖向节距": {
+      "value": 5.65,
+      "source": "src/buildings.js · library / roof，单翼六跨",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "单翼柱廊面宽": {
+      "value": 35.6,
+      "source": "src/buildings.js · library / roof，单翼六跨",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "柱廊轴距": {
+      "value": 5.9333,
+      "source": "src/buildings.js · library / roof，单翼六跨",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "柱廊柱高": {
+      "value": 17.46,
+      "source": "src/buildings.js · library / roof，单翼六跨",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "柱截面可见宽度": {
+      "value": [
+        0.76,
+        1.09
+      ],
+      "source": "src/buildings.js · library / roof，单翼六跨",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "翼窗宽": {
+      "value": 5.3533,
+      "source": "src/buildings.js · library / roof，单翼六跨",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "翼窗各排高": {
+      "value": [
+        3.75,
+        3.75,
+        3.75,
+        2.95
+      ],
+      "source": "src/buildings.js · library / roof，单翼六跨",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "雨篷玻璃宽深": {
+      "value": [
+        12.32,
+        5.7
+      ],
+      "source": "src/buildings.js · library / roof，单翼六跨",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "女儿墙主体高": {
+      "value": 0.77,
+      "source": "src/buildings.js · library / roof，单翼六跨",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "平台标高": {
+      "value": 4.7,
+      "source": "src/library-entry.js · 入口中线为横坐标零点，每跑14级",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "梯脚标高": {
+      "value": 0.2,
+      "source": "src/library-entry.js · 入口中线为横坐标零点，每跑14级",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "两跑总升高": {
+      "value": 4.5,
+      "source": "src/library-entry.js · 入口中线为横坐标零点，每跑14级",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "单跑水平长度": {
+      "value": 5.45,
+      "source": "src/library-entry.js · 入口中线为横坐标零点，每跑14级",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "休息平台深": {
+      "value": 2.8,
+      "source": "src/library-entry.js · 入口中线为横坐标零点，每跑14级",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "踏步深": {
+      "value": 0.3893,
+      "source": "src/library-entry.js · 入口中线为横坐标零点，每跑14级",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "踏步升高": {
+      "value": 0.1607,
+      "source": "src/library-entry.js · 入口中线为横坐标零点，每跑14级",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "门廊圆柱横坐标": {
+      "value": [
+        -10.27,
+        -5.42,
+        5.42,
+        10.27
+      ],
+      "source": "src/library-entry.js · 入口中线为横坐标零点，每跑14级",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "门厅预留宽深": {
+      "value": [
+        60,
+        24
+      ],
+      "source": "src/library-lobby.js · half × 2, depth",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "东北转角梯高差": {
+      "value": 6.1,
+      "source": "src/survey.js rearSteps + src/library-rear.js · 6.3 − 0.2",
+      "status": "existing",
+      "confidence": "high"
+    },
+    "实景东西长": {
+      "value": null,
+      "source": "现有照片与地图缺少可核验标尺或剖面",
+      "status": "unknown",
+      "confidence": null
+    },
+    "实景南北深": {
+      "value": null,
+      "source": "现有照片与地图缺少可核验标尺或剖面",
+      "status": "unknown",
+      "confidence": null
+    },
+    "实景总高": {
+      "value": null,
+      "source": "现有照片与地图缺少可核验标尺或剖面",
+      "status": "unknown",
+      "confidence": null
+    },
+    "实景各层层高": {
+      "value": null,
+      "source": "现有照片与地图缺少可核验标尺或剖面",
+      "status": "unknown",
+      "confidence": null
+    },
+    "实景实际柱距": {
+      "value": null,
+      "source": "现有照片与地图缺少可核验标尺或剖面",
+      "status": "unknown",
+      "confidence": null
+    },
+    "实景门洞净宽": {
+      "value": null,
+      "source": "现有照片与地图缺少可核验标尺或剖面",
+      "status": "unknown",
+      "confidence": null
+    },
+    "实景实际踏步高深": {
+      "value": null,
+      "source": "现有照片与地图缺少可核验标尺或剖面",
+      "status": "unknown",
+      "confidence": null
+    },
+    "实景坡道长度及升高": {
+      "value": null,
+      "source": "现有照片与地图缺少可核验标尺或剖面",
+      "status": "unknown",
+      "confidence": null
+    },
+    "实景女儿墙高": {
+      "value": null,
+      "source": "现有照片与地图缺少可核验标尺或剖面",
+      "status": "unknown",
+      "confidence": null
+    },
+    "实景屋顶设备尺寸": {
+      "value": null,
+      "source": "现有照片与地图缺少可核验标尺或剖面",
+      "status": "unknown",
+      "confidence": null
+    },
+    "实景东翼退进深度": {
+      "value": null,
+      "source": "现有照片与地图缺少可核验标尺或剖面",
+      "status": "unknown",
+      "confidence": null
+    }
+  }
+}

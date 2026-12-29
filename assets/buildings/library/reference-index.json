@@ -1,0 +1,214 @@
+{
+  "base": "相对本文件；原始 reference/mmpt 与 exports 为本机目录，校方照片另列原网址",
+  "items": [
+    {
+      "id": "F1",
+      "type": "photo",
+      "path": "../../../reference/mmpt/scenery/11_南校区图书馆.jpg",
+      "groups": [
+        "front",
+        "right",
+        "entrance"
+      ],
+      "caption": "南偏西望向东北 · 东翼柱廊及主阶",
+      "url": "https://w.mmpt.edu.cn/zsw/uploads/images/20191219/caae0ea9544d36e159684dc747e074e9.jpg",
+      "usable": true
+    },
+    {
+      "id": "F2",
+      "type": "photo",
+      "path": "../../../reference/mmpt/scenery/07_图书馆.jpg",
+      "groups": [
+        "entrance",
+        "details",
+        "front"
+      ],
+      "caption": "南向北仰看 · 门框、竖片与花池",
+      "url": "https://w.mmpt.edu.cn/zsw/uploads/images/20191219/9c455b0e6d5ae0e3ea311b1a983d4e0f.jpg",
+      "usable": true
+    },
+    {
+      "id": "F3",
+      "type": "photo",
+      "path": "../../../reference/mmpt/scenery/28_图书馆测角.jpg",
+      "groups": [
+        "front",
+        "details"
+      ],
+      "caption": "南侧斜看 · 馆名与檐口",
+      "url": "https://w.mmpt.edu.cn/zsw/uploads/images/20191219/5d5c1246ecee59550896142026e240e4.jpg",
+      "usable": true
+    },
+    {
+      "id": "L1",
+      "type": "photo",
+      "path": "../../../reference/mmpt/official/02_南校区图书馆（宣传部供稿）.jpg",
+      "groups": [
+        "left",
+        "front"
+      ],
+      "caption": "西南望东北 · 西端横窗与低体量",
+      "url": "https://www.mmpt.edu.cn/__local/8/D1/48/EEFE67F2D898C2E3961961DBF69_AC6265DC_21828.jpg",
+      "usable": true
+    },
+    {
+      "id": "L2",
+      "type": "photo",
+      "path": "../../../reference/mmpt/scenery/16_南校区图书馆夜景.jpg",
+      "groups": [
+        "left",
+        "front"
+      ],
+      "caption": "西南夜景 · 亮窗与楼层关系",
+      "url": "https://w.mmpt.edu.cn/zsw/uploads/images/20191219/b1b7aabafeb41edf567b5d8aa06cb6e2.jpg",
+      "usable": true
+    },
+    {
+      "id": "F4",
+      "type": "photo",
+      "path": "../../../reference/mmpt/scenery/34_图书馆正角.jpg",
+      "groups": [
+        "front",
+        "details"
+      ],
+      "caption": "南向北 · 原 JPEG 下部损坏，仅核顶部",
+      "url": "https://w.mmpt.edu.cn/zsw/uploads/images/20230213/37250af36311e1cc244fc2fa07792869.jpg",
+      "usable": false
+    },
+    {
+      "id": "A1",
+      "type": "map_screenshot",
+      "path": "reference/aerial/A1.jpg",
+      "groups": [
+        "aerial"
+      ],
+      "caption": "上北下南 · 两处暗色内凹与屋面分区",
+      "source": "用户提供 codex-clipboard-0b7a87d7-3e8f-4d0c-8016-6511ba7c432b.png",
+      "region": "259x121+464+417"
+    },
+    {
+      "id": "I1",
+      "type": "panorama_screenshot",
+      "path": "reference/interior/I1.jpg",
+      "groups": [
+        "interior"
+      ],
+      "caption": "大厅向南 · 高窗及入口",
+      "source": "用户提供 codex-clipboard-c372aac6-a03f-4f77-811b-c019fc424c4e.png",
+      "region": "full"
+    },
+    {
+      "id": "I2",
+      "type": "panorama_screenshot",
+      "path": "reference/interior/I2.jpg",
+      "groups": [
+        "interior"
+      ],
+      "caption": "同机位向右 · 西侧通道",
+      "source": "用户提供 codex-clipboard-888e3a52-4224-4cda-a724-ea0ac06d9cf0.png",
+      "region": "full"
+    },
+    {
+      "id": "I3",
+      "type": "panorama_screenshot",
+      "path": "reference/interior/I3.jpg",
+      "groups": [
+        "interior"
+      ],
+      "caption": "同机位向左 · 东侧通道",
+      "source": "用户提供 codex-clipboard-2d4c9219-a736-4ae1-b1c2-df3055ecb3a3.png",
+      "region": "full"
+    },
+    {
+      "id": "I4",
+      "type": "panorama_screenshot",
+      "path": "reference/interior/I4.jpg",
+      "groups": [
+        "interior"
+      ],
+      "caption": "阅览空间 · 朝向未定",
+      "source": "用户提供 codex-clipboard-720f983a-2db2-48da-b5bf-27a23e118ee7.png",
+      "region": "full"
+    },
+    {
+      "id": "M1",
+      "type": "model_render",
+      "path": "../../../exports/library/Library.png",
+      "groups": [
+        "comparison"
+      ],
+      "caption": "仅对照模型，方位以文件内容为准"
+    },
+    {
+      "id": "M2",
+      "type": "model_render",
+      "path": "../../../exports/library/Portal.png",
+      "groups": [
+        "comparison"
+      ],
+      "caption": "仅对照模型，方位以文件内容为准"
+    },
+    {
+      "id": "M3",
+      "type": "model_render",
+      "path": "../../../exports/library/Library-Stairs.png",
+      "groups": [
+        "comparison"
+      ],
+      "caption": "仅对照模型，方位以文件内容为准"
+    },
+    {
+      "id": "M4",
+      "type": "model_render",
+      "path": "../../../exports/library/Library-Doors.png",
+      "groups": [
+        "comparison"
+      ],
+      "caption": "仅对照模型，方位以文件内容为准"
+    },
+    {
+      "id": "M5",
+      "type": "model_render",
+      "path": "../../../docs/library/lobby.png",
+      "groups": [
+        "comparison"
+      ],
+      "caption": "仅对照模型，方位以文件内容为准"
+    },
+    {
+      "id": "M6",
+      "type": "model_render",
+      "path": "../../../docs/library/left.png",
+      "groups": [
+        "comparison"
+      ],
+      "caption": "仅对照模型，方位以文件内容为准"
+    },
+    {
+      "id": "M7",
+      "type": "model_render",
+      "path": "../../../docs/library/right.png",
+      "groups": [
+        "comparison"
+      ],
+      "caption": "仅对照模型，方位以文件内容为准"
+    }
+  ],
+  "missing": [
+    "rear",
+    "right 正投影",
+    "left 全景",
+    "屋顶近景"
+  ],
+  "online": {
+    "status": "仅场景目录，未取得线上图像",
+    "url": "https://www.720yun.com/t/690jedektn3?scene_id=",
+    "scenes": {
+      "图书馆": "73836364",
+      "大厅": "25472781",
+      "流通库": "25472782",
+      "阅览室": "25472783",
+      "过刊室": "73836371"
+    }
+  }
+}
