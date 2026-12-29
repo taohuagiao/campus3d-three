@@ -88,7 +88,7 @@ function moveArm(q,swing,spread,fold,palm=0,fist=0){
   // Solve the raised arm in shoulder space: forward reach, not a lateral salute.
   shoulder.rotation.set(swing,0,s*spread);
   if(palm){
-    reach.set(-.153,.183+spread,.279).normalize();
+    reach.set(-.125,.183+spread,.315).normalize();
     aim.setFromUnitVectors(q.start.clone().normalize(),reach);
     shoulder.quaternion.slerp(aim,palm);
   }
