@@ -1,5 +1,6 @@
 import { preparePaving } from './paving.js';
-import { lonLatToLocal } from './geo.js';
+import { outline } from './dining-plan.js';
+import { localToLonLat, lonLatToLocal } from './geo.js';
 
 // Web Mercator pixel frame of the existing 1994 × 1523 satellite reference.
 // The source crop starts at (785,303) within the stitched zoom-18 tiles.
@@ -146,6 +147,10 @@ function registerBuildings(features) {
   }
   // The gate structure is separate from the exchange centre south of the drive.
   features.get('building-29').geometry.coordinates=[ring([[1735,875],[1781,875],[1781,795],[1735,795]])];
+  features.get('building-26').geometry.coordinates=[[...outline,outline[0]].map(([x,z])=>{
+    const {lon,lat}=localToLonLat(x,z);
+    return [lon,lat];
+  })];
   const step=(i,points)=>{features.get('corridor-'+i).geometry.coordinates=[ring(points)]};
   const [x,y]=library, [a,b]=canteen;
   for(let i=0;i<5;i++){

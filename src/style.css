@@ -261,3 +261,7 @@ body[data-mode=walk] #hud.indoors{
 @media(max-width:740px),(max-height:500px){
   body[data-mode=walk] #hud.indoors{top:62px;font-size:11px;padding:6px 10px}
 }
+
+#dining-lift{position:absolute;top:32%;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:10px 14px;white-space:nowrap;z-index:10;font-size:14px}
+#dining-lift button{border-radius:9px;background:#e3f1fa;padding:12px;color:#164865;font-weight:600}
+#dining-lift button:disabled{background:#107b70;color:white}

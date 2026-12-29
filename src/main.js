@@ -116,6 +116,18 @@ async function setupScene(geojson, terrain, frog) {
     onTransitionEnd: (mode) => applyModeUI(mode),
   });
 
+  const liftPanel=$('#dining-lift');
+  const liftButtons=[...liftPanel.querySelectorAll('button')];
+  liftButtons.forEach((button,f)=>{
+    button.onclick=()=>{
+      if(controls.mode!=='walk'||controls.transitioning||!campus.dining.inLift(camera.position))return;
+      controls.jumpOffset=controls.verticalVelocity=0;
+      controls.onGround=true;
+      camera.position.y=campus.dining.landing(f)+1.7;
+      controls.walkState.position.copy(camera.position);
+      button.blur();
+    };
+  });
   const walker = createWalker(controls, frog);
   scene.add(walker.root);
   const updateWalker = bindWalker(walker, controls);
@@ -158,6 +170,10 @@ async function setupScene(geojson, terrain, frog) {
     lastTime = now;
     if(!$('#survey').open)controls.update(dt);
     const walking=controls.mode==='walk' && !controls.transitioning;
+    liftPanel.hidden=!(walking&&campus.dining?.inLift(camera.position));
+    if(!liftPanel.hidden)liftButtons.forEach((b,f)=>{
+      b.disabled=Math.abs(camera.position.y-controls.jumpOffset-1.7-campus.dining.landing(f))<.1;
+    });
     let locationText='';
     for(const area of campus.interiors){
       const label=area.update(walking ? camera.position : null,camera.position.y-1.7-controls.jumpOffset);

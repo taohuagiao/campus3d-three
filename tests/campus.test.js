@@ -956,13 +956,23 @@ test('教学楼和一饭堂常开，商铺区与主餐厅的连接门双向可�
   const item=campus.itemMap.get('building-26');
   [x,z]=arrival(item,campus.obstacles);y=campus.floorAt(x,z);
   walk(-339.5,z);walk(x,51.1);walk(...item.interior.position);
-  walk(-375,51.1);walk(x,44);walk(-369,44);walk(x,51.1);walk(-362.01,z);
-  walk(x,29);walk(x,51.1);walk(x,29);
-  for(const side of [-1,1])assert.ok(collides(campus.obstacles,x+side*2,43.32,.34,y));
-  walk(-378.5,29);walk(x,62);walk(x,45);walk(-395,45);
-  const ground=y;
-  for(let i=1;i<=2;i++){
-    walk(-395,56);walk(-398,56);walk(-398,45);walk(-395,45);
-    assert.ok(Math.abs(y-ground-i*13/3)<.001);
+  walk(-384,51.1);walk(x,30.65);walk(-370,30.65);
+  walk(-384,30.65);walk(-370,30.65);
+  for(const x of [-375,-381])for(const side of [-1,1])
+    assert.ok(collides(campus.obstacles,x,30.65+side*2,.34,y));
+  for(const [cx,start,d] of [[-331.5,23,-1],[-359.5,41.1,1]]){
+    const hall=start-d*1.25;
+    x=cx;z=hall;y=campus.floorAt(x,z);
+    const ground=y;
+    for(const dir of [1,-1])for(let i=1;i<=2;i++){
+      walk(cx-dir*1.12,hall);walk(x,start+d*5);walk(cx+dir*1.12,z);walk(x,hall);
+      assert.ok(Math.abs(y-ground-(dir===1?i:2-i)*13/3)<.001);
+    }
+  }
+  for(let f=0;f<3;f++){
+    x=-339.5;z=45;y=dining.landing(f);
+    assert.ok(dining.inLift({x,z}));
+    walk(x,29);walk(x,45);
+    assert.ok(Math.abs(y-dining.landing(f))<.001);
   }
 });

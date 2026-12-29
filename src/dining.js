@@ -1,15 +1,15 @@
 import * as T from 'three';
 import {builder,texture,timber,shade,sign,paint,lit,round} from './indoor-kit.js';
 
-// Surveyed L-shaped footprint of building 26, in campus metres.
-const W=-402.07, E=-326.51, N=20.34, S=60.02, corner=-355, glazing=43.32;
-const base=.115, H=13/3, stairX=-398, top=46.4, bottom=54.8;
-const door=-339.5, northDoor=27.5, westDoor=-378.5;
-const annex=-343, sideDoor=51.1, linkX=-362.01, linkHalf=1.5;
-const inAnnex=(x,z)=>x>=corner&&x<=annex&&z>=glazing&&z<=S;
-const inside=(x,z)=> (x>=-380.26&&x<=E&&z>=N&&z<=glazing) ||
-  (x>=W&&x<=corner&&z>=37.16&&z<=S)||inAnnex(x,z);
-const onSteps=(x,z)=>Math.abs(x-stairX)<1.45&&z>top&&z<bottom;
+import {pointInRing} from './geo.js';
+import {mainPlan,shops,passage,mainEnd,shopEnd,link,lift,stairs,N,E,S,W,glazing,annex} from './dining-plan.js';
+const base=.115,H=13/3,door=lift,northDoor=27.5,sideDoor=51.1;
+const inMain=(x,z)=>pointInRing(x,z,mainPlan);
+const inside=(x,z)=>inMain(x,z)||pointInRing(x,z,shops)||pointInRing(x,z,passage)||
+  (x>=shopEnd-.1&&x<=mainEnd+.1&&Math.abs(z-link)<2);
+const run=3.96,width=2.32;
+const along=(s,z)=>(z-s.z)*s.dir;
+const onSteps=(x,z)=>stairs.find(s=>Math.abs(x-s.x)<width&&along(s,z)>0&&along(s,z)<6.2);
 const level=y=>Number.isFinite(y)?T.MathUtils.clamp(Math.round((y-base)/H),0,2):0;
 const dark=0x292329, oak=0xc88655, pale=0xffdc9c, cream=0xf9efe4, aluminium=0xbcb3a6;
 const glass=new T.MeshBasicMaterial({color:0xc4edff,transparent:true,opacity:.115,depthWrite:false});
@@ -18,22 +18,20 @@ const ring=new T.TorusGeometry(.68,.022,6,48);
 const tire=new T.CylinderGeometry(.5,.5,1,24);
 const menus=['广式肠粉','潮汕汤粉','自选快餐','鲜肉云吞','烧腊饭','现炒小碗菜','粤式点心','营养早餐'];
 const tables=[];
-for(const [start,count,rows] of [[-375.8,12,[32,34.74,37.48,40.22]],[-392,10,[49.2,51.94,54.68,57.42]]]){
-  for(let i=0;i<count;i++){
-    let x=start+i*3.94;
-    if(start===-375.8 && i>=9)x=i===9?-335.85:i===10?-331.91:-327;
-    if(Math.abs(x-door)<3||Math.abs(x-westDoor)<2.4||x> -330)continue;
-    for(const z of rows)tables.push([x,z]);
+for(const x of [-371.9,-367.88,-363.86,-359.84,-355.82,-351.8,-347.78,-343.76,-335.49,-331.92]){
+  for(const z of [32.45,35.15,37.85,40.55]){
+    if(z>37&&Math.abs(x+359.5)<5)continue;
+    tables.push([x,z]);
   }
 }
-// On the ground floor the lower wing occupies the last four western table bays.
-const shopTables=tables.filter(([x,z])=>!(x> -377 && z>43)&&!(x< -365&&x> -377&&z>39)).map(t=>[...t]);
-// Keep the central aisle aligned with the connecting doors.
-for(const table of shopTables){
-  if(Math.abs(table[0]-linkX)<2)table[0]+=Math.sign(table[0]-linkX)*.58;
+const shopTables=[...tables];
+for(const x of [-364,-368,-372,-376,-380,-388,-392,-396,-400]){
+  for(const z of [45,47.8,54.9,57.65]){
+    if(z>53&&x>-379||x===-400||x===-384)continue;
+    shopTables.push([x,z]);
+  }
 }
-for(const x of [-350.7,-354.85,-358.96,-364.44])for(const z of [45.1,48.02])shopTables.push([x,z]);
-for(const x of [-370.4,-366.5])shopTables.push([x,57.38]);
+for(const x of [-388,-392])for(const z of [34.6,37.5,40.4])shopTables.push([x,z]);
 const tableBounds=list=>list.map(([x,z])=>[x-1.51,z-.89,x+1.51,z+.89]);
 const parking=[[-319,32,0xd5e4eb],[-319,35.25,0x363b43],[-319,38.5,0x813435],[-314,47,0x282e38]];
 const saplings=[[-309.4,21.8],[-304.6,33.5],[-300.8,40.3],[-297.6,46.3],[-305,47.1]];
@@ -43,46 +41,77 @@ const groundOnly=[
   [E+2.12,24.12,E+2.7,24.68],[E+2.12,36.68,E+2.7,37.24],
   [-302.54,35.4,-302.06,36.6],
   ...tableBounds(shopTables),
-  [-366,glazing-.12,linkX-linkHalf,glazing+.12],
-  [linkX+linkHalf,glazing-.12,corner,glazing+.12],
-  ...[-1,1].map(s=>[linkX+s*linkHalf-.09,glazing-1.53,linkX+s*linkHalf+.09,glazing]),
-  [annex,glazing,annex,sideDoor-1.85],[annex,sideDoor+1.85,annex,S],
-  [corner,S,annex,S],[-364.8,54,annex,S],[-348.5,glazing,annex,47.64],
+  [annex-21.8,54,annex,S],[annex-5.5,47.6,annex,48.78],
 ];
-const upstairs=[...tableBounds(tables),[corner,glazing,corner,S]];
+const upstairs=[...tableBounds(tables),[mainEnd,link-2,mainEnd,link+2]];
 const barriers=[
-  [W,37.16,W,S],[W,37.16,-380.26,37.16],[-380.26,N,-380.26,37.16],
-  [-380.26,N,E,24.55],[E,N,E,northDoor-1.9],[E,northDoor+1.9,E,glazing],
-  [corner,glazing,door-2,glazing],[door+2,glazing,E,glazing],
-  [W,S,westDoor-2,S],[westDoor+2,S,corner,S],
-  [-330.35,30.6,E,40.2],[-394,37.16,-380.26,41.2],
-
-  ...[-1,1].map(s=>[stairX+s*1.45,top,stairX+s*1.45,bottom]),
+  [lift-3,glazing-.1,lift-1.72,glazing+.1],[lift+1.72,glazing-.1,lift+3,glazing+.1],
+  [-375,N,-335,24.55],[-330.95,30.6,E,40.2],
   [-353,25.1,-353,27.1],[-353,27.1,-347,27.1],[-347,25.1,-347,27.1],
-  [-345.5,30.05,-344.6,30.75],[-333.4,24.55,-332.3,25.34],
+  [-345.5,30.05,-344.6,30.75],
   [-346.4,73.2,-341.9,75.2],
   ...[-352,-338,-327].map(u=>[u-2.73,61.5,u+2.73,62.5]),
 ];
+// Split the perimeter at actual door jambs. The same segments drive collision and walls.
+function edges(plan){
+  const lines=[];
+  plan.forEach(([x,z],i)=>{
+    const [u,v]=plan[(i+1)%plan.length];
+    const vertical=x===u;
+    let opening;
+    if(vertical&&x===E)opening=[northDoor,1.9];
+    if(vertical&&x===annex)opening=[sideDoor,1.85];
+    if(vertical&&(x===mainEnd||x===shopEnd)&&Math.min(z,v)<link)opening=[link,1.6];
+    if(!vertical&&z===48)opening=[lift,1.65];
+    if(!opening){lines.push([x,z,u,v]);return}
+    const [c,r]=opening;
+    if(vertical)lines.push([x,Math.min(z,v),x,c-r],[x,c+r,x,Math.max(z,v)]);
+    else lines.push([Math.min(x,u),z,c-r,z],[c+r,z,Math.max(x,u),z]);
+  });
+  return lines;
+}
+const mainWalls=edges(mainPlan);
+// The stair enclosure and the partition shared by both wings are already in mainWalls.
+const shopWalls=edges(shops).slice(3);
+shopWalls.at(-1)[2]=mainEnd;
+const linkWalls=[-2,2].map(d=>[shopEnd,link+d,mainEnd,link+d]);
+const walls=[...mainWalls,...shopWalls,...linkWalls];
+for(const s of stairs){
+  for(const dx of [-width,0,width]){
+    const end=s.z+s.dir*(dx===0?run:6.2);
+    barriers.push([s.x+dx,Math.min(s.z,end),s.x+dx,Math.max(s.z,end)]);
+  }
+  const end=s.z+s.dir*6.2;
+  barriers.push([s.x-width,end,s.x+width,end]);
+}
 function floor(x,z,feet){
   if(!inside(x,z))return;
-  if(!onSteps(x,z))return base+level(feet)*H;
-  const rise=Math.ceil((bottom-z)*24/(bottom-top))*H/24;
+  const s=onSteps(x,z);
+  if(!s)return base+(inMain(x,z)?level(feet)*H:0);
+  const i=Math.min(12,Math.ceil(along(s,z)*12/run));
+  const rise=(x<s.x?i:24-i)*H/24;
   const flight=Number.isFinite(feet)?T.MathUtils.clamp(Math.round((feet-base-rise)/H),0,1):0;
   return base+flight*H+rise;
 }
 function blocked(x,z,r,feet){
-  if(x<W-1||x>E+33||z<N-1||z>76)return false;
+  if(x<W-1||x>E+33||z<15||z>76)return false;
   r=Math.min(r,.34);
   const hit=([a,b,c,d])=>x>=a-r&&x<=c+r&&z>=b-r&&z<=d+r;
   if(barriers.some(hit)||(level(feet)?upstairs:groundOnly).some(hit))return true;
-  if(level(feet)&&((Math.abs(z-glazing)<r&&Math.abs(x-door)<2.2)||
-      (Math.abs(z-S)<r&&Math.abs(x-westDoor)<2.2)||(Math.abs(x-E)<r&&Math.abs(z-northDoor)<2.1)))return true;
+  for(const [a,b,c,d] of walls){
+    const dx=c-a,dz=d-b;
+    const t=T.MathUtils.clamp(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz),0,1);
+    if(Math.hypot(x-a-t*dx,z-b-t*dz)<r+.09)return true;
+  }
+  if(level(feet)&&((Math.abs(z-48)<r&&Math.abs(x-lift)<2)||
+    (Math.abs(x-E)<r&&Math.abs(z-northDoor)<2.1)))return true;
   return onSteps(x,z)&&Number.isFinite(feet)&&Math.abs(floor(x,z,feet)-feet)>.32;
 }
 function ceiling(x,z,feet){
   return inside(x,z)?floor(x,z,feet)+3.45:Infinity;
 }
 
+const inLift=p=>Math.abs(p.x-lift)<2.73&&p.z>43.7&&p.z<47.95;
 export function createDining(item,group){
   if(!item)return;
   item.entrance=[E+11,northDoor];
@@ -104,10 +133,11 @@ export function createDining(item,group){
   function update(pos,feet){
     if(!pos||!inside(pos.x,pos.z))return '';
     const f=level(feet);
-    if(!f&&pos.z>42&&pos.x>-377&&pos.x<=annex)return '1号饭堂 · 1 层 · '+(pos.x<-365?'用餐区':'商铺区');
+    if(inLift(pos))return '一饭堂 · 外置电梯';
+    if(!inMain(pos.x,pos.z))return '1号饭堂 · 1 层 · '+(pos.z<33&&pos.x>=shopEnd?'连廊':pos.x<-377?'用餐区':'商铺区');
     return '1号饭堂 · '+(f+1)+' 层 · '+(onSteps(pos.x,pos.z)?'楼梯间':pos.z<30?'取餐区':'用餐区');
   }
-  return {shell,floor,blocked,ceiling,update};
+  return {shell,floor,blocked,ceiling,update,inLift,landing:f=>base+f*H};
 }
 
 const panels=new Map();
@@ -127,23 +157,43 @@ function panel(text,menu=false,bg='#9c4b28'){
 
 function structure(f){
   const {box,finish}=builder(),wood=timber();
-  const slab=(l,r,a,b,y)=>box((l+r)/2,y-.12,(a+b)/2,r-l,.24,b-a,0x898080);
-  const deck=y=>{
-    slab(-380.26,E,N,glazing,y);
-    slab(W,-380.26,37.16,glazing,y);
-    slab(W,corner,glazing,top,y);
-    slab(W,corner,bottom,S,y);
-    slab(W,stairX-1.45,top,bottom,y);
-    slab(stairX+1.45,corner,top,bottom,y);
-  };
-  deck(0);
-  if(f===2){deck(H);slab(stairX-1.45,stairX+1.45,top,bottom,H)}
-  const wall=(x,z,w,d)=>box(x,2,z,w,4.2,d,cream);
-  wall((-380.26+E)/2,N,E+380.26,.23);
-  wall(-380.26,28.75,.23,16.82);
-  wall((W-380.26)/2,37.16,-380.26-W,.24);
-  wall(W,(S+37.16)/2,.24,S-37.16);
-  if(f)wall(corner,(S+glazing)/2,.24,S-glazing);
+  const group=new T.Group();
+  function slab(plan,y,holes=false){
+    const shape=new T.Shape(plan.map(([x,z])=>new T.Vector2(x,-z)));
+    if(holes)for(const s of stairs){
+      const far=s.z+s.dir*6.2;
+      shape.holes.push(new T.Path([[s.x-width,s.z],[s.x+width,s.z],[s.x+width,far],[s.x-width,far]].map(([x,z])=>new T.Vector2(x,-z))));
+    }
+    const geo=new T.ExtrudeGeometry(shape,{depth:.18,bevelEnabled:false});
+    geo.rotateX(-Math.PI/2);
+    const mesh=new T.Mesh(geo,new T.MeshLambertMaterial({color:0xc6af99}));
+    mesh.position.y=y-.18;
+    group.add(mesh);
+  }
+  slab(mainPlan,0,f>0);
+  if(f===2)slab(mainPlan,H);
+  if(!f)for(const plan of [shops,passage]){slab(plan,0);slab(plan,H)}
+  function wall([x,z,u,v],color=cream){
+    box((x+u)/2,2.08,(z+v)/2,Math.hypot(u-x,v-z),4.16,.18,color,paint,0,Math.atan2(z-v,u-x));
+  }
+  for(const line of mainWalls){
+    const [x,z,u,v]=line;
+    if(!f&&x===E&&u===E)continue;
+
+    if(z===glazing&&v===glazing&&x>lift)continue;
+    if(z===glazing&&v===glazing&&x===lift-3)continue;
+    wall(line);
+  }
+  if(f){
+    wall([mainEnd,link-1.6,mainEnd,link+1.6]);
+    wall([lift-1.65,48,lift+1.65,48]);
+    wall([E,northDoor-1.9,E,northDoor+1.9]);
+  }else{
+    for(const line of shopWalls)if(line[0]!==annex||line[2]!==annex)wall(line);
+    for(const line of linkWalls)wall(line);
+    for(const x of [mainEnd,shopEnd])connectingDoor(box,x);
+    box((mainEnd+shopEnd)/2,3.84,link,3.8,.08,.32,0xfff5e1,lit);
+  }
   // A local frame lets the same door assembly face the plaza or the dormitory.
   function facade(l,r,edge,entry,east=false){
     const part=(u,y,v,w,h,d,c,m=paint)=>east?
@@ -187,22 +237,57 @@ function structure(f){
     part(entry,3.54,.92,5.7,.16,2.15,cream);
     part(entry,3.58,1.99,4.1,.85,.08,0xffffff,panel('第 一 饭 堂'));
   }
-  facade(corner,E,glazing,door);
-  facade(W,corner,S,westDoor);
+  // Window banks flank the external lift, leaving the cabin entrance open.
+  for(const [a,b] of [[lift+3,E],[-356,lift-3]]){
+    const w=b-a,c=(a+b)/2;
+    box(c,.31,glazing,w,.62,.19,oak,wood);
+    box(c,2.23,glazing,w,3.24,.035,0xffffff,glass);
+    for(let i=0;i<=6;i++)box(a+w*i/6,2.22,glazing,.079,3.35,.14,aluminium);
+    box(c,3.95,glazing,w,.42,.26,cream);
+  }
   if(!f)facade(N,glazing,E,northDoor,true);
-  else wall(E,(glazing+N)/2,.19,glazing-N);
-  for(const s of [-1,1]){
-    box(stairX+s*1.45,1.99,(top+bottom)/2,.16,4.2,bottom-top,cream);
-    if(f<2)box(stairX+s*1.31,H/2+.91,(top+bottom)/2,.075,.075,Math.hypot(H,bottom-top),dark,paint,0,0,Math.atan2(H,bottom-top));
+  for(const side of [-1,1]){
+    box(lift+side*1.66,1.47,glazing,.12,2.95,.29,aluminium);
+    box(lift+side*2.48,1.5,glazing-.15,.31,.64,.05,dark);
+    box(lift+side*2.48,1.52,glazing-.19,.18,.17,.03,0x8ddcc7,lit);
+    box(lift+side*2.36,2.05,glazing,1.28,4.12,.24,0x687881);
+    box(lift+side*2.97,2.05,45.65,.23,4.18,4.8,0x536775);
   }
-  if(f<2)for(let j=0;j<24;j++){
-    const y=(j+1)*H/24,z=bottom-(j+.5)*.35;
-    box(stairX,y-.17,z,2.86,.34,.35,0xc7b09a);
-    box(stairX,y+.004,z+.14,2.78,.012,.04,0x644d40);
+  box(lift,3.57,glazing,3.5,1.14,.28,0x445659);
+  box(lift,3.52,glazing-.17,2.62,.61,.06,0xffffff,sign('电梯  '+(f+1)+'F'),0,Math.PI);
+  box(lift,3.38,48,3.48,1.62,.24,0x52606a);
+  box(lift,3.38,48.15,2.87,.61,.06,0xffffff,sign('电梯  '+(f+1)+'F'));
+  box(lift,3.75,45.62,2.7,.09,1.3,0xffffff,lit);
+  if(f===2){
+    // Louvred roof panels above the long dining hall.
+    for(let i=0;i<14;i++)for(let j=0;j<5;j++){
+      box(-372+i*3.03,H+.084,26.4+j*2.93,2.92,.16,2.82,0x3c4c61);
+      for(const dz of [-.7,0,.7])box(-372+i*3.03,H+.17,26.4+j*2.93+dz,2.91,.02,.028,aluminium);
+    }
+    box(lift,H+.24,45.62,5.94,.48,4.62,0x546878);
   }
-  if(!f||f===2)box(stairX,.55,f?bottom:top,2.9,1.1,.15,oak,wood);
-  box(stairX,3.57,bottom,2.9,.59,.11,0xffffff,sign((f+1)+'F  '+(f<2?'上楼 ↑':'三楼')));
-  const g=finish();g.position.y=base+f*H;return g;
+  for(const s of stairs)buildSteps(box,s,f);
+  group.add(finish());
+  group.position.y=base+f*H;return group;
+}
+
+function buildSteps(box,s,f){
+  const at=d=>s.z+s.dir*d;
+  for(const a of [-1,1]){
+    box(s.x+a*width,2.06,at(3.1),.18,4.15,6.2,cream);
+    if(f===2)continue;
+    for(let i=0;i<12;i++){
+      const y=(a<0?i+1:23-i)*H/24,z=at((i+.5)*run/12);
+      box(s.x+a*width/2,y-.17,z,width,.34,run/12,0xc7b9a9);
+      box(s.x+a*width/2,y+.004,z+a*s.dir*.13,width,.009,.04,0x584e48);
+      box(s.x+a*.08,y+.47,z,.045,.94,.045,dark);
+    }
+    box(s.x+a*.08,H/2+a*H/4+.97,at(run/2),.085,.08,Math.hypot(run,H/2),oak,paint,0,0,s.dir*a*Math.atan2(H/2,run));
+  }
+  box(s.x,2.07,at(6.2),width*2,4.17,.18,cream);
+  if(f<2)box(s.x,H/2-.11,at((run+6.2)/2),2*width,.22,6.2-run,0xc7b9a9);
+  if(f!==1)box(s.x+(f?-1:1)*width/2,.55,s.z,width,1.1,.14,oak, timber());
+  box(s.x,3.43,s.z,2.42,.58,.12,0xffffff,sign('楼梯  '+(f+1)+'F'));
 }
 
 function restaurant(ground){
@@ -224,13 +309,9 @@ function restaurant(ground){
       }
     }
   }
-  flooring(24.4,glazing,-380.26,E);
-  flooring(37.16,glazing,W,-380.26);
-  if(ground)flooring(glazing,S,corner,annex);
-  flooring(glazing,top,W,corner);
-  flooring(top,bottom,W,stairX-1.45);
-  flooring(top,bottom,stairX+1.45,corner);
-  flooring(bottom,S,W,corner);
+  flooring(24.4,39.9,mainEnd,E);
+  if(ground){flooring(glazing,S,W,-363);flooring(47.65,S,-363,annex)}
+  if(ground)flooring(23.25,43.3,-391.45,shopEnd);
   // Soft pools of daylight under the south-facing glass.
   const lightMap=texture('dining-daylight',128,256,(ctx,w,h)=>{
     const g=ctx.createLinearGradient(0,0,0,h);
@@ -271,8 +352,8 @@ function restaurant(ground){
     box(x+1.42,1.35,z+.15,.29,.22,.025,0x67bfbe,lit);
     shadow(x,z,w,1.3);
   }
-  for(let i=0;i<8;i++)stall(-377.26+i*6,24.55,6,menus[i],i);
-  for(let i=0;i<2;i++)stall(-390.6+i*6.8,41.2,6.8,menus[i],i);
+  for(let i=0;i<6;i++)stall(-372+i*6,24.55,6,menus[i],i);
+
   box(-328.35,2,35.4,3.65,4,9.6,oak,wood);
   box(-330.22,1.95,35.4,.14,2.11,8.68,0x715242);
   box(-330.42,.52,35.4,.82,1,8.8,0xb86b3c,wood);
@@ -283,9 +364,6 @@ function restaurant(ground){
     for(let k=0;k<5;k++)post(-330.65,1.2,32+j*1.62+k*.19,.13,.22,cream);
   }
   // Drinks fridge and stainless steel warming trolley.
-  box(-332.85,1.06,24.92,1.1,2.1,.81,0xb72a2e);
-  box(-332.85,1.21,25.34,.98,1.45,.02,0x375459);
-  for(let j=0;j<4;j++)for(let k=0;k<5;k++)post(-333.2+.175*k,.69+j*.32,25.38,.134,.24,[0xe54d32,0x76b499,0xfab23d][j%3]);
   const tx=-345.05,tz=30.4;
   box(tx,.79,tz,.9,.34,.65,aluminium);
   box(tx,.97,tz,.81,.02,.56,dark);
@@ -347,8 +425,8 @@ function restaurant(ground){
       }
     }
   }
-  for(const z of [25.1,37.63])ceilingBay(-380,E,z,z===25.1?5.6:10.6);
-  ceilingBay(-395,corner,55.35,8.93);
+  for(const z of [25.1,37.63])ceilingBay(mainEnd,E,z,z===25.1?5.6:10.6);
+  if(ground)ceilingBay(-395,annex,55.35,8.93);
   function chandelier(x,z){
     post(x,3.6,z,.055,.94,dark);
     box(x,3.1,z,1,1,1,dark,paint,0,0,Math.PI/2,ring);
@@ -360,7 +438,7 @@ function restaurant(ground){
       post(x+dx,3.183,z+dz,.25,.018,0xfff1da,lit);
     }
   }
-  for(const [a,b,z] of [[-380,E,30.07],[-394,corner,47.7]]){
+  for(const [a,b,z] of [[mainEnd,E,30.07],...(ground?[[-394,-364,47.7]]:[])]){
     for(const s of [-1,1]){
       box((a+b)/2,3.87,z+s*2.06,b-a,.46,.29,0x726566);
       for(let x=a+1;x<b;x+=2.33){
@@ -381,7 +459,7 @@ function restaurant(ground){
 function street(){
   const {box,finish}=builder();
   // Stone thresholds bridge the grass verge between each door and the campus paving.
-  for(const [x,z,w,d] of [[door,44.9,7.6,3.42],[westDoor,61.65,6.5,3.45],[E+.57,northDoor,1.25,5.15]]){
+  for(const [x,z,w,d] of [[door,48.6,4.1,1.26],[E+.57,northDoor,1.25,5.15]]){
     box(x,.046,z,w,.1,d,0xc9bbab);
     for(let k=-3;k<=3;k++)box(x+w*k/7,.097,z,.015,.002,d,0x93887e);
   }
@@ -404,8 +482,6 @@ function forecourt(){
   const tile=0xe9e9e5,frame=0x414143;
   const front=(x,z,y,w,h,d,c,m=paint)=>box(x,y,z,w,h,d,c,m,0,Math.PI/2);
   const label=(x,z,y,w,h,text,bg)=>front(x,z,y,w,h,.065,0xffffff,panel(text,false,bg));
-  box((annex+corner)/2,4.32,(S+glazing)/2,annex-corner+.22,.36,S-glazing+.2,tile);
-  box((annex+corner)/2,2.18,S,annex-corner,4.31,.22,tile);
   for(const [a,b] of [[glazing,sideDoor-1.85],[sideDoor+1.85,S]]){
     front(annex,(a+b)/2,2.2,b-a,4.35,.24,tile);
     for(let i=1;i<8;i++)front(annex+.125,(a+b)/2,i*.55,b-a,.012,.01,0xc6c8c3);
@@ -422,7 +498,7 @@ function forecourt(){
     for(const y of [.16,2.98])front(annex-.78,sideDoor+s*1.8,y,.08,.075,1.5,frame);
   }
   front(annex,sideDoor,3.03,3.64,.16,.13,frame);
-  box(annex+.63,.064,sideDoor,1.35,.086,4.62,0xbeb8ab);
+  box(annex+6,.05,sideDoor,12,.11,4.65,0xbeb8ab);
 
   // Three-storey white tile frontage, dark mullions, AC units and projecting porch.
   for(let f=1;f<=2;f++){
@@ -488,7 +564,11 @@ function shopWing(box){
   ];
   function counter(x,z,w,angle,name,color,menu,kind){
     const a=Math.cos(angle),b=Math.sin(angle);
-    const part=(u,y,v,sx,sy,sz,c,m=paint,shape)=>box(x+a*u+b*v,y,z-b*u+a*v,sx,sy,sz,c,m,0,angle,0,shape);
+    const part=(u,y,v,sx,sy,sz,c,m=paint,shape)=>{
+      // The fruit counter backs onto the landing, so keep its fixtures shallow.
+      if(kind===4){v*=.38;sz*=.38}
+      box(x+a*u+b*v,y,z-b*u+a*v,sx,sy,sz,c,m,0,angle,0,shape);
+    };
     const board=(u,y,v,width,h,text,light=false)=>part(u,y,v,width,h,.04,0xffffff,
       panel(text,light,'#'+color.toString(16).padStart(6,'0')));
     part(0,1.94,-2.59,w,3.89,.13,cream);
@@ -533,14 +613,14 @@ function shopWing(box){
     part(0,.017,0,w, .001,1.49,0xffffff,shade());
   }
   shops.forEach(([name,color,menu],i)=>counter(annex-(i+.5)*5.45,54,5.45,Math.PI,name,color,menu,i));
-  counter(-345.75,47.64,5.5,0,'鲜 果 · 水果捞',0xd65051,['时令鲜果','酸奶水果捞','芒果西米露'],4);
-  connectingDoor(box);
+  counter(annex-2.75,48.78,5.5,0,'鲜 果 · 水果捞',0xd65051,['时令鲜果','酸奶水果捞','芒果西米露'],4);
+
   // Perpendicular light boxes make the first stalls readable from the doorway.
-  for(const [z,name,color] of [[53.14,'蜜雪冰城','#d70c28'],[48.52,'水果捞','#d65051']]){
-    box(-347.26,2.96,z,1.68,.53,.12,0xffffff,panel(name,false,color),0,Math.PI/2);
-    box(-347.26,3.61,z,.055,.79,.055,metal);
+  for(const [z,name,color] of [[53.14,'蜜雪冰城','#d70c28'],[49.34,'水果捞','#d65051']]){
+    box(annex-4.26,2.96,z,1.68,.53,.12,0xffffff,panel(name,false,color),0,Math.PI/2);
+    box(annex-4.26,3.61,z,.055,.79,.055,metal);
   }
-  for(let x=-344;x>-374;x-=3.55){
+  for(let x=annex-1;x>-377;x-=3.55){
     box(x,3.98,51.22,.21,.17,5.18,cream);
     box(x,3.84,51.22,.18,.092,2.26,0xfff8e5,lit);
   }
@@ -568,32 +648,17 @@ function parkedCar(draw,x,z,ground,body){
   }
 }
 
-// Both glass leaves are fixed open against the restaurant side of the partition.
-function connectingDoor(box){
-  const frame=0x423a34,trim=0xc39a68,h=2.87;
-  const z=glazing;
-  for(const [l,r] of [[-366,linkX-linkHalf],[linkX+linkHalf,corner]]){
-    const c=(l+r)/2,w=r-l;
-    box(c,.51,z,w,1.02,.21,oak,timber());
-    box(c,.105,z,w,.21,.24,frame);
-    box(c,1.04,z,w,.09,.27,trim);
-    box(c,1.96,z,w,1.78,.036,0xffffff,glass);
-    const n=Math.ceil(w/1.4);
-    for(let i=0;i<=n;i++)box(l+w*i/n,1.97,z,.065,1.8,.12,frame);
-  }
-  box((-366+corner)/2,3.75,z,corner+366,.71,.24,cream);
-  box((-366+corner)/2,3.15,z,corner+366,.54,.036,0xffffff,glass);
-  for(const y of [h,3.41])box((-366+corner)/2,y,z,corner+366,.099,.22,frame);
-  box(linkX,h-.095,z,linkHalf*2,.07,.23,trim);
-  box(linkX,.014,z,linkHalf*2,.01,.25,aluminium);
+// The two openings are on opposite ends of the short connecting corridor.
+function connectingDoor(box,x){
+  const d=x===mainEnd?-1:1;
+  box(x,3.5,link,.25,1.32,3.36,cream);
+  box(x,2.84,link,.28,.14,3.36,dark);
   for(const side of [-1,1]){
-    const x=linkX+side*linkHalf;
-    box(x,1.7,z,.147,3.42,.27,frame);
-    box(x,h/2,z-.77,.045,h-.17,1.4,0xffffff,glass);
-    for(const d of [.08,1.46])box(x,h/2,z-d,.085,h-.12,.08,frame);
-    for(const y of [.12,1.04,h-.12])box(x,y,z-.76,.089,.085,1.46,frame);
-    const pull=x-side*.126;
-    box(pull,1.27,z-1.3,.035,.77,.035,aluminium);
-    for(const y of [.92,1.62])box((x+pull)/2,y,z-1.3,.14,.035,.035,aluminium);
+    const z=link+side*1.56;
+    box(x,1.42,z,.23,2.84,.12,dark);
+    box(x+d*.78,1.42,z,1.52,2.7,.052,0xffffff,glass);
+    box(x+d*1.53,1.42,z,.078,2.74,.085,dark);
+    for(const y of [.09,1.06,2.75])box(x+d*.78,y,z,1.55,.08,.085,dark);
+    box(x+d*1.35,1.26,z-side*.1,.04,.69,.04,aluminium);
   }
 }
