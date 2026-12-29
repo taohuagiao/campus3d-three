@@ -36,7 +36,7 @@ export function createVoice({ net, camera, controls }) {
   const label = document.createElement('span');
   label.textContent = '语音';
   button.append(label);
-  document.querySelector('#app')?.append(button);
+  document.querySelector('#presence')?.append(button);
 
   const toast = document.createElement('div');
   toast.id = 'voice-toast';

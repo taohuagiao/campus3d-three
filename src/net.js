@@ -137,7 +137,7 @@ export function createNet({ scene, controls, walker, camera }) {
   const dot = document.createElement('i');
   const text = document.createElement('span');
   pill.append(dot, text);
-  document.querySelector('#app')?.append(pill);
+  document.querySelector('#presence')?.append(pill);
 
   function refreshPill() {
     dot.className = connected ? 'on' : 'off';
@@ -413,7 +413,8 @@ export function createNet({ scene, controls, walker, camera }) {
     }
   }
 
-  connect();
+  if(location.protocol==='file:')document.querySelector('#presence').hidden=true;
+  else connect();
 
   return {
     room,

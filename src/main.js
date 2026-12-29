@@ -241,6 +241,18 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
   const items=campus.items;
   document.querySelectorAll('[data-icon]').forEach(el=>{el.innerHTML=icon(el.dataset.icon)});
 
+  const more=$('#more'),utilities=$('#utilities');
+  function tools(open){
+    more.setAttribute('aria-expanded',String(open));
+    more.innerHTML=icon(open?'close':'menu');
+    if(open)togglePanel(false);
+  }
+  more.onclick=()=>tools(more.getAttribute('aria-expanded')!=='true');
+  document.addEventListener('click',e=>{
+    if(more.getAttribute('aria-expanded')!=='true'||e.composedPath().includes(more))return;
+    if(!e.composedPath().includes(utilities)||e.target.closest('#stops,#autoplay,#home-button,#map,#photo'))tools(false);
+  });
+
   const stopNames=['北门','图书馆','西湖','好心亭','运动场','宿舍区'];
   const stops=tour.map((id,i)=>{
     const button=document.createElement('button');
@@ -275,7 +287,7 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
   function togglePanel(open) {
     panel.hidden=!open;
     $('#panel-toggle').setAttribute('aria-expanded',String(open));
-    if(open){search.focus();search.select()}
+    if(open){tools(false);search.focus();search.select()}
     else search.blur();
   }
   function updateSelected(item){
@@ -409,6 +421,7 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
     if($('#survey').open)return;
     if(e.key==='/'&&e.target!==search){e.preventDefault();togglePanel(true)}
     if(e.key==='Escape'){
+      if(more.getAttribute('aria-expanded')==='true'){tools(false);more.focus();return}
       stopTour();
       if(!panel.hidden)togglePanel(false);
       else updateSelected(null);
@@ -550,7 +563,8 @@ const projected=new THREE.Vector3();
 function updateLabels(camera,controls) {
   if(!labelsVisible)return;
   const placed=[];
-  const narrow=innerWidth<740;
+  const narrow=innerWidth<=850||innerHeight<=570;
+  const top=narrow?(controls.mode==='walk'?165:118):135;
   // Keep overview labels visible for the whole transition; they follow the
   // moving camera and only re-filter once the new mode settles.
   const overview=controls.mode==='overview' || controls.transitioning;
@@ -560,8 +574,8 @@ function updateLabels(camera,controls) {
     const p=projected.copy(item.anchor).project(camera);
     const x=(p.x+1)*innerWidth/2, y=(1-p.y)*innerHeight/2;
     const w=48+item.name.length*13;
-    const clipped=p.z>1||p.z< -1||x<w/2||x>innerWidth-w/2-4||y<(narrow?166:130)||y>innerHeight-(overview?100:65);
-    const outside=far ? rank>=(narrow?6:10) : d>(overview?375:controls.mode==='fly'?480:130);
+    const clipped=p.z>1||p.z< -1||x<w/2||x>innerWidth-w/2-4||y<top||y>innerHeight-(narrow?92:overview?116:85);
+    const outside=far ? rank>=(narrow?4:8) : d>(overview?375:controls.mode==='fly'?480:130);
     const covered=placed.some(r=>Math.abs(y-r.y)<59&&Math.abs(x-r.x)<(w+r.w)/2+15);
     const hide=clipped||outside||covered||d<14||(selectedItem && item.id!==selectedItem.id);
     el.hidden=!!hide;
