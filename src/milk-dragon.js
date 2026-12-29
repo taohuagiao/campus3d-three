@@ -25,21 +25,10 @@ export function buildMilkDragon(){
   const torso=bone(root,'Spine',0,.43,0);
   const head=bone(torso,'Head',0,.65,0);
   for(const [y,z,r] of [[1.526,-.157,.043],[1.419,-.27,.06],[1.286,-.307,.051]]){
-    const spot=oval(head,0x241c17,0,y-1.08,z,r,r,.042);
+    const spot=oval(head,0xd79b47,0,y-1.08,z,r,r,.042);
     spot.name='后脑斑点';
   }
   const tail=bone(torso,'Tail',0,-.11,-.27);
-  // Taper the two dorsal scutes into the tail, then cap the tip.
-  const scute=new T.LatheGeometry([[0,-.016],[.023,-.012],[.023,.001],
-    [.019,.014],[.013,.023],[.007,.027],[0,.028]].map(([x,y])=>new T.Vector2(x,y)),28);
-  const ochre=new T.MeshStandardMaterial({color:0x98601b,roughness:.74});
-  for(const [z,y] of [[-.382,.282],[-.47,.254]]){
-    const spine=new T.Mesh(scute,ochre);
-    spine.position.set(0,y-.32,z+.27);
-    spine.rotation.x=-.27;
-    tail.add(spine);
-  }
-  oval(tail,0x824912,0,-.098,-.289,.027,.026,.028);
   const mouthY=1.095,mouthZ=faceFront(0,mouthY);
   const smile=new T.CatmullRomCurve3(Array.from({length:17},(_,i)=>{
     const u=i/8-1,x=.141*u,y=mouthY+.017*u*u;
