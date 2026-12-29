@@ -490,9 +490,10 @@ export class TourControls {
       t.elapsed += dt;
       const raw = clamp(t.elapsed / t.duration, 0, 1);
       let k = easeInOutCubic(raw);
-      // Springy settle: a small overshoot in the last fifth that bounces back.
-      const tail = clamp((raw - .8) / .2, 0, 1);
-      k += .05 * Math.sin(Math.PI * tail) * tail;
+      // Subtle settle: tiny overshoot, capped in metres so long flights stay calm.
+      const tail = clamp((raw - .86) / .14, 0, 1);
+      const overshoot = Math.min(.022, .55 / Math.max(1, t.from.position.distanceTo(t.to.position)));
+      k += overshoot * Math.sin(Math.PI * tail) * tail;
       this.camera.position.lerpVectors(t.from.position, t.to.position, k);
       this.camera.quaternion.slerpQuaternions(t.from.quaternion, t.to.quaternion, k);
       this.camera.fov = THREE.MathUtils.lerp(t.from.fov, t.to.fov, k);
