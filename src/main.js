@@ -151,6 +151,14 @@ async function setupScene(geojson, terrain) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
     if(!$('#survey').open && !stepFilm(dt))controls.update(dt);
+    const move=controls.transition;
+    if(move?.mode==='walk' && move.fromMode==='fly'){
+      const remaining=(move.duration-move.elapsed)/Math.min(.42,move.duration*.3);
+      if(remaining<1){
+        const offset=remaining*remaining*(3-2*remaining);
+        document.body.style.setProperty('--walk-offset',String(offset));
+      }
+    }
     const walking=controls.mode==='walk' && !controls.transitioning;
     if(campus.dining?.animate(dt,camera.position))redraw=true;
     let locationText='';
@@ -227,6 +235,9 @@ function applyModeUI(mode) {
   $('#hud').textContent=touch ? '左侧摇杆移动 · 拖动转向' : MODE_HINTS[mode];
   $('#joystick').hidden=!(mode!=='overview' && touch);
   $('#vertical-keys').hidden=!(mode==='fly' && touch);
+  if(mode==='walk' && document.body.classList.contains('returning-walk')){
+    document.body.style.setProperty('--walk-offset','0');
+  }
   // Let the new layout settle for one frame, then push chrome back in.
   cancelAnimationFrame(uiFrame);
   uiFrame=requestAnimationFrame(()=>{uiFrame=requestAnimationFrame(()=>document.body.classList.remove('mode-pending','returning-walk'))});
@@ -243,7 +254,8 @@ function setActiveMode(mode) {
 
 function handleModeChange(mode) {
   cancelAnimationFrame(uiFrame);
-  document.body.classList.toggle('returning-walk', mode==='walk' && uiMode!=='overview');
+  document.body.style.removeProperty('--walk-offset');
+  document.body.classList.toggle('returning-walk', mode==='walk' && uiMode==='fly');
   setActiveMode(mode);
   document.body.classList.add('mode-pending');
 }
