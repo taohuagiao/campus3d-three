@@ -8,6 +8,9 @@ import { collides, indoorCeiling } from './campus.js';
 
 const dragGain = event => event.pointerType === 'touch' ? 1.25 : 1;
 const ROTATE_SPEED = .65;
+export function walkFraming(aspect, scale, closeUp=0) {
+  return { eye: 1.26*scale, range: (3.65-1.47*closeUp)*clamp(.53/aspect,1,1.36)*scale };
+}
 const EYE_HEIGHT = 1.7;
 export const WALK_SPEED = 6;
 export const RUN_SPEED = 13;
@@ -328,9 +331,10 @@ export class TourControls {
   // third-person play so a mode change never snaps through the first-person eye.
   _thirdPersonPose(state = this.walkState) {
     const pitch = clamp(state.pitch - .23, -1.08, .16);
-    const range = 3.65 * Math.max(1, Math.min(1.36, .53 / this.camera.aspect));
+    const scale = this.walkScale?.() ?? 1;
+    const { eye, range } = walkFraming(this.camera.aspect, scale);
     const sx = Math.sin(state.yaw), sz = Math.cos(state.yaw);
-    const target = new THREE.Vector3(state.position.x, state.position.y - EYE_HEIGHT + 1.26, state.position.z);
+    const target = new THREE.Vector3(state.position.x, state.position.y - EYE_HEIGHT + eye, state.position.z);
     let back = range * Math.cos(pitch);
     for (let d = .24; d < back; d += .22) {
       const px = target.x + sx * d, pz = target.z + sz * d;
@@ -343,7 +347,7 @@ export class TourControls {
     const feet = state.position.y - EYE_HEIGHT;
     const floor = this.floorAt(x, z, feet);
     const height = Math.min(indoorCeiling(this.obstacles,x,z,feet)-.18,
-      Math.max(target.y - Math.tan(pitch) * back, floor + .44));
+      Math.max(target.y - Math.tan(pitch) * back, floor + .44 * scale));
     const position = new THREE.Vector3(x, height, z);
     return { position, target, fov: this._playFov(),
       quaternion: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(position, target, this.camera.up)) };

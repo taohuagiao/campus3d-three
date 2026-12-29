@@ -627,6 +627,29 @@ test('图书馆两跑之间有水平休息平台，下方可从两侧到达双�
   assert.ok(libraryBlocked(x+8.05,z+11.5,2.45));
 });
 
+test('总览进入漫游时跟随镜头与过渡终点一致',async ()=>{
+  const events=new EventTarget();
+  const canvas=Object.assign(new EventTarget(),{style:{},getRootNode:()=>events});
+  const camera=new THREE.PerspectiveCamera(62,16/9,.12,14000);
+  globalThis.document=events;
+  globalThis.window=events;
+  try{
+    const c=new TourControls(camera,canvas,{terrain,obstacles:campus.obstacles,floorAt:campus.floorAt});
+    const walker=createWalker(c,await loadFrog(frogBytes));
+    c.setMode('walk');
+    const end=c.transition.to;
+    let lens;
+    for(let i=0;i<100 && c.transitioning;i++){
+      c.update(1/60);
+      lens=walker.update(1/60);
+    }
+    assert.ok(!c.transitioning);
+    assert.ok(lens.position.distanceTo(end.position)<1e-5);
+    assert.ok(lens.quaternion.angleTo(end.quaternion)<1e-5);
+    assert.equal(lens.fov,end.fov);
+  }finally{delete globalThis.document;delete globalThis.window}
+});
+
 test('图书馆侧入时步行与跟随相机保持在梯下，正面上楼可原路返回',async ()=>{
   const events=new EventTarget();
   const canvas=Object.assign(new EventTarget(),{style:{},getRootNode:()=>events});
