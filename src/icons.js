@@ -19,6 +19,7 @@ const paths = {
   book:'M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5Q17 3 12 6v14',
   ball:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM2 12h20M12 2v20M5 5q8 7 0 14M19 5q-8 7 0 14',
   tree:'m12 2-7 9h3l-5 6h18l-5-6h3ZM12 17v5',
+  layers:'m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 5 9 5 9-5',
 };
 export function icon(key) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round" fill="${['play','pause'].includes(key)?'currentColor':'none'}"><path d="${paths[key]}"/></svg>`;

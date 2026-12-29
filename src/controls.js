@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { arrival, views } from './visits.js';
 import { collides, indoorCeiling } from './campus.js';
+import { fitOverview } from './overview-fit.js';
 
 const dragGain = event => event.pointerType === 'touch' ? 1.25 : 1;
 const ROTATE_SPEED = .65;
@@ -17,6 +18,12 @@ export const RUN_SPEED = 13;
 const FLY_SPEED = 27;
 const JUMP_SPEED = 5.1;
 const GRAVITY = 15;
+const OVERVIEW_ELEVATION = 70;
+const OVERVIEW_MARGIN = .94;
+const FALLBACK_HOME = {
+  position: new THREE.Vector3(210, 600, 680),
+  target: new THREE.Vector3(-26, 0, -52),
+};
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
@@ -53,9 +60,10 @@ export class TourControls {
     this.lastLookY = 0;
 
     this.home = {
-      position: new THREE.Vector3(210, 600, 680),
-      target: new THREE.Vector3(-26, 0, -52),
+      position: FALLBACK_HOME.position.clone(),
+      target: FALLBACK_HOME.target.clone(),
     };
+    this._homeReady = false;
 
     this.overviewState = { position: this.home.position.clone(), target: this.home.target.clone() };
     this.transition = null;
@@ -85,25 +93,58 @@ export class TourControls {
     this._bindEvents();
   }
 
-  resizeOverview() {
-    // Fit the campus outline in both axes, including perspective foreshortening.
-    const { position, target } = this.home;
-    const back = position.clone().sub(target).normalize();
-    const right = new THREE.Vector3().crossVectors(this.camera.up, back).normalize();
-    const up = new THREE.Vector3().crossVectors(back, right);
-    const h = Math.tan(THREE.MathUtils.degToRad(this.camera.userData.overviewFov ?? this.camera.fov) / 2);
-    let distance = Math.hypot(236, 600, 732);
-    for (const [x,z] of this.baseRingLocal ?? []) {
-      const p = new THREE.Vector3(x, 0, z).sub(target);
-      const span = Math.max(Math.abs(p.dot(right)) / this.camera.aspect, Math.abs(p.dot(up)));
-      distance = Math.max(distance, p.dot(back) + span * 1.08 / h);
+  _heightAt(x, z) {
+    const y = this.terrain?.heightAtLocal?.(x, z);
+    return Number.isFinite(y) ? y : 0;
+  }
+
+  _updateHome() {
+    const fit = fitOverview({
+      ring: this.baseRingLocal,
+      aspect: this.camera.aspect,
+      fov: this.camera.userData.overviewFov ?? this.camera.fov,
+      heightAt: (x, z) => this._heightAt(x, z),
+      elevationDeg: OVERVIEW_ELEVATION,
+      margin: OVERVIEW_MARGIN,
+    });
+    if (fit) {
+      this.home.target.set(fit.target.x, fit.target.y, fit.target.z);
+      this.home.position.set(fit.position.x, fit.position.y, fit.position.z);
+      // Leave room to zoom out; main.js derives fog from maxDistance, so this
+      // also keeps the whole boundary clear of fog at the home framing.
+      this.orbit.maxDistance = Math.max(1100, fit.distance * 1.08, fit.farDistance + 260);
+    } else {
+      this.home.position.copy(FALLBACK_HOME.position);
+      this.home.target.copy(FALLBACK_HOME.target);
+      this.orbit.maxDistance = Math.max(1100, this.home.position.distanceTo(this.home.target) * 1.08);
     }
-    const atHome = this.overviewState?.position.distanceTo(position) < .01;
-    const viewingHome = this.camera.position.distanceTo(position) < .01;
-    position.copy(target).addScaledVector(back, distance);
-    if (atHome) this.overviewState.position.copy(position);
-    if (viewingHome && this.mode === 'overview') this.camera.position.copy(position);
-    this.orbit.maxDistance = Math.max(1100, distance * 1.08);
+    return fit;
+  }
+
+  resizeOverview() {
+    // Fit the campus boundary for the current viewport, keeping the campus's
+    // long axis vertical on portrait phones and horizontal on landscape screens.
+    const hadHome = this._homeReady;
+    const previousPosition = this.home.position.clone();
+    const previousTarget = this.home.target.clone();
+    const atHome = !hadHome || (
+      this.overviewState.position.distanceTo(previousPosition) < .01 &&
+      this.overviewState.target.distanceTo(previousTarget) < .01
+    );
+    const viewingHome = hadHome &&
+      this.camera.position.distanceTo(previousPosition) < .01 &&
+      this.orbit.target.distanceTo(previousTarget) < .01;
+    this._updateHome();
+    this._homeReady = true;
+    if (atHome) {
+      this.overviewState.position.copy(this.home.position);
+      this.overviewState.target.copy(this.home.target);
+    }
+    if (viewingHome && this.mode === 'overview' && !this.transition) {
+      this.camera.position.copy(this.home.position);
+      this.orbit.target.copy(this.home.target);
+      this.orbit.update();
+    }
   }
 
   _takeControl() {
@@ -501,12 +542,11 @@ export class TourControls {
   }
 
   focusHome() {
-    if (this.mode !== 'overview') {
-      this.setMode('overview');
-    }
+    this._updateHome();
     this.overviewState.position.copy(this.home.position);
     this.overviewState.target.copy(this.home.target);
-    this._startTransition('overview', this._poseFor('overview'));
+    if (this.mode !== 'overview') this.setMode('overview');
+    else this._startTransition('overview', this._poseFor('overview'));
   }
 
   focusItem(item) {
