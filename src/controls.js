@@ -399,9 +399,8 @@ export class TourControls {
         this.overviewState.position.copy(this.camera.position);
         this.overviewState.target.copy(this.orbit.target);
       } else if (previous === 'walk') {
-        // Third-person camera sits behind the character; the walk state is
-        // already the authoritative character position, so keep it.
-        if (!this.walkThirdPerson) this.walkState = { position: this.camera.position.clone(), yaw: this.yaw, pitch: this.pitch };
+        // Remember where the character actually stood, so returning to walk resumes there.
+        this.walkState = { position: this.camera.position.clone(), yaw: this.yaw, pitch: this.pitch };
       } else {
         this.flyState = { position: this.camera.position.clone(), yaw: this.yaw, pitch: this.pitch };
       }
@@ -439,9 +438,13 @@ export class TourControls {
       this.bounds.fly(this.flyState.position);
     }
     if (mode === 'walk' && previous === 'overview' && !item && !this.transition) {
-      // Entering walking from the overview always starts at the north gate.
-      this.walkState = { position: new THREE.Vector3(gate.x, this.floorAt(gate.x, gate.z - 22) + EYE_HEIGHT, gate.z - 22),
-        yaw: Math.PI, pitch: .05 };
+      // First entry starts at the north gate (initial walkState); later entries
+      // resume at the position where walking last ended.
+      const s = this.walkState;
+      if (!this.bounds.walkable(s.position.x, s.position.z) || collides(this.obstacles, s.position.x, s.position.z)) {
+        this.walkState = { position: new THREE.Vector3(gate.x, this.floorAt(gate.x, gate.z - 22) + EYE_HEIGHT, gate.z - 22),
+          yaw: Math.PI, pitch: .05 };
+      }
     }
     const leavingWalk = previous === 'walk' && mode !== 'walk' && this.walkThirdPerson && !this.transition;
     this._startTransition(mode, this._poseFor(mode), leavingWalk ? this._thirdPersonPose() : null);
