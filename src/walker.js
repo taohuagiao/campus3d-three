@@ -18,7 +18,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   let enabled=true,muted=false,laughing=false,playing=null,stride=0;
   controls.hasWalker=true;
   controls.walkThirdPerson=enabled;
-  let heading=0,previousWalk=false,time=0,followGround;
+  let heading=0,previousWalk=false,time=0,followGround,indoorBack;
   const motion={pace:0,run:0,lean:0,landing:0};
   let airborne=false,landingAge=1;
   const walking=()=>controls.mode==='walk';
@@ -112,7 +112,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     if(!previousWalk) {
       last.copy(p);
       heading=controls.yaw+Math.PI;
-      followGround=undefined;
+      followGround=indoorBack=undefined;
       framing=0;
       previousWalk=true;
       motion.pace=motion.run=motion.lean=motion.landing=0;
@@ -173,22 +173,41 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
       (3.65-1.47*closeUp)*Math.max(1,Math.min(1.36,.53/camera.aspect));
     let back=range*Math.cos(pitch);
     const requestedBack=back;
+    const indoor=!clip&&Number.isFinite(indoorCeiling(obstacles,p.x,p.z,ground));
+    if(indoor)back=Math.min(back,2.65);
     for(let d=.24;d<back;d+=.22){
       const px=p.x+sx*d,pz=p.z+sz*d;
+      if(indoor){
+        const ceiling=indoorCeiling(obstacles,px,pz,ground);
+        const rayY=ground+controls.jumpOffset+1.26-closeUp*.45-Math.tan(pitch)*d;
+        if(rayY>ceiling-.24||rayY<controls.floorAt(px,pz,ground)+.24){
+          back=d-.22;
+          break;
+        }
+      }
       if(collides(obstacles,px,pz,.15,ground)||libraryBlocked(px,pz,ground,.15)){
         back=d-.22;
         break;
       }
     }
-    // Raise the lens if backed into a wall to avoid clipping through the head.
+    // Retract immediately at a wall, but ease back out after clearing it.
+    if(indoor){
+      if(indoorBack!==undefined&&distance<2)back=Math.min(back,damp(indoorBack,back,8,dt));
+      indoorBack=back;
+    }else indoorBack=undefined;
     // Smooth small stair height changes on the lens only, never on the feet.
     if(followGround===undefined || distance>2 || Math.abs(ground-followGround)>.5)followGround=ground;
     else followGround=damp(followGround,ground,17,dt);
     if(clip)target.set(p.x-.045*sz,ground+.68,p.z+.045*sx);
     else target.set(p.x,followGround+controls.jumpOffset+(1.26-closeUp*.45),p.z);
+    const blend=indoor?THREE.MathUtils.smoothstep(back,.36,1.34):1;
+    if(blend<1){
+      target.y=THREE.MathUtils.lerp(p.y,target.y,blend);
+      root.visible=back>.83;
+    }
     const x=target.x+sx*back,z=target.z+sz*back;
     const height=Math.max(target.y-Math.tan(pitch)*back,
-      controls.groundHeightAt(x,z)+.44, back<requestedBack && !clip ? target.y+Math.max(0,2.25-back) : -Infinity);
+      controls.groundHeightAt(x,z)+.44, back<requestedBack && !clip && !indoor ? target.y+Math.max(0,2.25-back) : -Infinity);
     const ceiling=Math.min(libraryCeiling(x,z,ground),indoorCeiling(obstacles,x,z,ground));
     follow.position.set(x,Math.min(height,ceiling-.18),z);
     if(clip){
@@ -200,6 +219,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
       follow.projectionMatrixInverse.copy(camera.projectionMatrixInverse);
     }
     follow.lookAt(target);
+    if(blend<1)follow.quaternion.slerp(camera.quaternion,1-blend);
     follow.updateMatrixWorld();
     return follow;
   }

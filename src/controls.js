@@ -471,7 +471,11 @@ export class TourControls {
     };
     this.jumpOffset = this.verticalVelocity = 0;
     this.onGround = true;
-    if (this.mode === 'walk') this._startTransition('walk', this._poseFor('walk'));
+    if (this.mode === 'walk') {
+      this._startTransition('walk', this._poseFor('walk'));
+      // Indoor shortcuts must not interpolate through roofs and upper floors.
+      if(inside)this._finishTransition();
+    }
   }
 
   focusHome() {

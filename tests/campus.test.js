@@ -959,7 +959,7 @@ test('教学楼和一饭堂常开，商铺区与主餐厅的连接门双向可�
   }
   const item=campus.itemMap.get('building-26');
   [x,z]=arrival(item,campus.obstacles);y=campus.floorAt(x,z);
-  walk(-339.5,z);walk(x,42);walk(-334.7,42);walk(x,51.1);walk(...item.interior.position);
+  walk(-339.5,z);walk(x,42);walk(-349.75,42);walk(x,51.1);walk(...item.interior.position);
   walk(-384,51.1);walk(x,30.65);walk(-370,30.65);
   walk(-384,30.65);walk(-370,30.65);
   for(const x of [-375,-381])for(const side of [-1,1])
@@ -973,7 +973,10 @@ test('教学楼和一饭堂常开，商铺区与主餐厅的连接门双向可�
       assert.ok(Math.abs(y-ground-(dir===1?i:2-i)*13/3)<.001);
     }
   }
-  x=-334.7;z=46.65;y=campus.floorAt(x,z);
+  assert.ok(dining.blocked(-334.7,43.32,.34,.115));
+  x=-342;z=49;y=campus.floorAt(x,z);
+  walk(x,44.5);walk(x,49);
+  walk(-334.7,z);walk(x,46.65);
   const ground=y;
   assert.equal(dining.conveyor({x:-339.5,z:44.65},ground),0);
   walk(-336,z);
@@ -1056,4 +1059,24 @@ test('四号宿舍商铺门前全段与横路齐平，步道直达入口',()=>{
   const door=local(1315,459);
   assert.ok(collides(campus.obstacles,door.x,door.z,.35));
   for(let v=440;v<464;v++)walkHeight(1282,v);
+});
+
+test('室内落点不穿过楼板，背靠餐厅玻璃时跟随镜头不翻到头顶',async()=>{
+  const events=new EventTarget();
+  globalThis.document=globalThis.window=events;
+  const canvas=Object.assign(new EventTarget(),{style:{},getRootNode:()=>events});
+  const camera=new THREE.PerspectiveCamera(62,16/9,.12,14000);
+  const c=new TourControls(camera,canvas,{terrain,obstacles:campus.obstacles,floorAt:campus.floorAt});
+  try{
+    const w=createWalker(c,await loadFrog(frogBytes));
+    c.setMode('walk');
+    c.walkTo(campus.itemMap.get('building-26'),true);
+    assert.ok(!c.transitioning);
+    camera.position.set(-339.5,1.815,42.81);
+    c.yaw=c.pitch=0;
+    camera.quaternion.identity();
+    const lens=w.update(1/60);
+    assert.ok(lens.position.z<43.32&&lens.position.y<2.2);
+    assert.ok(lens.getWorldDirection(new THREE.Vector3()).z<-.8);
+  }finally{c.orbit.dispose();delete globalThis.document;delete globalThis.window}
 });
