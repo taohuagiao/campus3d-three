@@ -224,7 +224,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     const yaw=clip?.yaw ?? controls.yaw;
     const sx=Math.sin(yaw),sz=Math.cos(yaw);
     // The frog is rendered 1.5x larger, so its follow and stance shots scale too.
-    const big=(clip ? clip.avatar : transform.avatar)==='frog' ? FROG_SCALE : 1;
+    const big=transform.avatar==='frog' ? FROG_SCALE : 1;
     const eye=1.26*big;
     const range=clip ? Math.max(2.49,2.28/camera.aspect)*big :
       (3.65-1.47*closeUp)*Math.max(1,Math.min(1.36,.53/camera.aspect))*big;
@@ -251,7 +251,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     if(indoor){
       if(indoorBack!==undefined&&distance<2)back=Math.min(back,damp(indoorBack,back,8,dt));
       indoorBack=back;
-    }else indoorBack=undefined;
+    }else if(!clip)indoorBack=undefined;
     // Smooth small stair height changes on the lens only, never on the feet.
     if(followGround===undefined || distance>2 || Math.abs(ground-followGround)>.5)followGround=ground;
     else followGround=damp(followGround,ground,17,dt);
@@ -269,7 +269,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     follow.position.set(x,Math.min(height,ceiling-.18),z);
     if(clip){
       follow.aspect=camera.aspect;
-      follow.fov=Math.max(39,THREE.MathUtils.radToDeg(2*Math.atan(.83*Math.max(1,.96/camera.aspect)/Math.max(.01,back))));
+      follow.fov=Math.max(39,THREE.MathUtils.radToDeg(2*Math.atan(.83*big*Math.max(1,.96/camera.aspect)/Math.max(.01,back))));
       follow.updateProjectionMatrix();
     }else{
       // Keep the follow lens in sync with the active camera, including fov,

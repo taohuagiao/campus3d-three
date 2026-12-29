@@ -821,12 +821,14 @@ test('起势机位不随拖动或腾空改变，停止后恢复漫游朝向、�
   let track;
   globalThis.Audio=class {constructor(){track=this} async play(){this.paused=false} pause(){this.paused=true}};
   t.after(()=>{if(original)globalThis.Audio=original;else delete globalThis.Audio});
-  for(const aspect of [16/9,390/844]){
+  for(const avatar of ['frog','dragon'])for(const aspect of [16/9,390/844]){
     const camera=new THREE.PerspectiveCamera(62,aspect,.12,14000);
     const c={camera,mode:'walk',keys:new Set(),onGround:true,joystick:{x:0,y:0},
       pitch:-.79,yaw:.65,obstacles:[],groundHeightAt:()=>0,jumpOffset:0};
     const w=createWalker(c,await loadFrog(frogBytes));
     const tick=()=>w.update(1/60);
+    await w.selectAvatar(avatar);
+    for(let i=0;i<90;i++)tick();
     const before=tick().matrixWorld.clone();
     w.toggleClip();
     const fixed=tick().matrixWorld.clone();
@@ -837,12 +839,13 @@ test('起势机位不随拖动或腾空改变，停止后恢复漫游朝向、�
       w.root.updateMatrixWorld(true);
       for(const name of ['HandL','HandR','AnkleL','AnkleR','EyeL']){
         const p=w.root.getObjectByName(name).getWorldPosition(new THREE.Vector3()).project(lens);
-        assert.ok(Math.abs(p.x)<.95 && Math.abs(p.y)<.96,`${name} ${time} ${aspect}`);
+        assert.ok(Math.abs(p.x)<.95 && Math.abs(p.y)<.96,`${avatar} ${name} ${time} ${aspect} ${p.x} ${p.y}`);
       }
     }
-    w.toggleClip();
+    if(avatar==='dragon')track.ended=true;
+    else w.toggleClip();
     const restored=tick();
-    assert.equal(w.avatar,'frog');
+    assert.equal(w.avatar,avatar);
     assert.ok(restored.matrixWorld.equals(before));
     assert.ok(restored.projectionMatrix.equals(camera.projectionMatrix));
   }
