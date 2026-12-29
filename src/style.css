@@ -261,3 +261,6 @@ body[data-mode=walk] #hud.indoors{
 @media(max-width:740px),(max-height:500px){
   body[data-mode=walk] #hud.indoors{top:62px;font-size:11px;padding:6px 10px}
 }
+#room-links:not([hidden]){display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#room-links button{background:#e9f2ff;color:#1753a4;padding:7px 9px;border-radius:8px;font-size:12px}
+#room-links button:hover{background:#d4e5ff}

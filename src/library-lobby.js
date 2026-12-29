@@ -34,6 +34,10 @@ export function openLibraryFacade(geometry,solid){
 export function libraryInterior(item){
   if(!item)return;
   item.interior={position:[origin.x,origin.z-12.4],yaw:Math.PI,label:'进图书馆'};
+  item.rooms=[
+    {label:'阅览室',position:[origin.x+13.6,origin.z-3.8],yaw:-Math.PI/2},
+    {label:'图书流通库',position:[origin.x-13.6,origin.z-3.8],yaw:Math.PI/2}
+  ];
   const fittings=item.group.getObjectByName('图书馆 · 挑空门厅').userData.solids;
   const inside=(x,z)=>Math.abs(x-origin.x)<=half&&z>=origin.z-(Math.abs(x-origin.x)>11.5?wingDepth:depth)&&z<=origin.z+front;
   return {

@@ -1116,3 +1116,26 @@ test('图书馆侧廊通往阅览室和图书流通库，体育馆两场相通',
     assert.ok(!collides(campus.obstacles,x+offset,z-v,.75));
   }
 });
+
+test('室内快捷位置无遮挡，实训楼可步行至读书角及天井',()=>{
+  for(const item of campus.items)for(const {position:[x,z],label} of item.rooms??[]){
+    assert.ok(!collides(campus.obstacles,x,z,.75,campus.floorAt(x,z)),label);
+  }
+  const [x,z]=campus.itemMap.get('building-5').interior.position;
+  for(let i=0;i<23;i+=.2)assert.ok(!collides(campus.obstacles,x,z-i,.75),String(i));
+  for(let i=0;i<2.6;i+=.2)assert.ok(!collides(campus.obstacles,x-i,z-8.5,.75));
+});
+
+test('新增门洞的中心线不被外立面或装饰模型挡住',()=>{
+  campus.group.updateMatrixWorld(true);
+  const ray=new THREE.Raycaster(),fail=[];
+  for(const item of campus.items.filter(i=>i.hall)){
+    const [x,z]=item.interior.position,[a,b]=item.entrance;
+    const yaw=item.entranceYaw,y=campus.floorAt(x,z)+1.55;
+    ray.set(new THREE.Vector3(x,y,z),new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw)));
+    ray.far=Math.min(6,Math.hypot(a-x,b-z));
+    const hit=ray.intersectObject(campus.group).find(h=>h.object.visible&&h.object.isMesh&&h.object.material.opacity!==0);
+    if(hit)fail.push([item.id,hit.object.name,hit.distance].join());
+  }
+  assert.deepEqual(fail,[]);
+});

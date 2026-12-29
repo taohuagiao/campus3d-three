@@ -296,6 +296,14 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
     updateSelected(item);
     $('#info-category').textContent=item.categoryLabel;
     $('#info-name').textContent=item.name;
+    const rooms=$('#room-links');
+    rooms.hidden=!item.rooms?.length;
+    rooms.replaceChildren(...(item.rooms??[]).map(room=>{
+      const link=document.createElement('button');
+      link.textContent=room.label;
+      link.onclick=()=>enter('walk',true,room);
+      return link;
+    }));
     $('#classroom').hidden=!item.interior;
     if(item.interior)$('#classroom').textContent=item.interior.label;
     $('#info-meta').textContent=item.height?'约 '+item.height+' 米 · '+item.levels+' 层':'';
@@ -307,13 +315,13 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
   function reset(){
     stopTour();togglePanel(false);updateSelected(null);controls.focusHome();
   }
-  function enter(mode,inside=false){
+  function enter(mode,inside=false,room=null){
     stopTour();togglePanel(false);
     const item=selectedItem;
     updateSelected(null);
     if(inside && walker.enabled)walker.toggleView();
     controls.setMode(mode);
-    if(mode==='walk' && item)controls.walkTo(item,inside);
+    if(mode==='walk' && item)controls.walkTo(room?{...item,interior:room}:item,inside);
   }
   $('#classroom').onclick=()=>enter('walk',true);
   $('#visit').onclick=()=>enter('walk');

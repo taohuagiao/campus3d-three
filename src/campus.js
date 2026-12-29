@@ -499,7 +499,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     dormGate.entrance=[gate.x,gate.z];
     dormGate.entranceYaw=-Math.PI/2;
   }
-  landscape(geojson, terrain, group, batch, obstacles);
+  landscape(geojson, terrain, group, batch, obstacles, items);
   batch.finish();
   const ground = groundFeatures.flatMap(f => {
     if(wisdom && oldPlazaLayer(f.properties.id))return [];

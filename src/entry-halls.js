@@ -33,7 +33,9 @@ export function entryPlan(props,parts,base){
   }
   while(!fits()&&w>4)w-=.5;
   while(!fits()&&d>6)d-=.5;
-  return {id,main,x,z,nx,nz,yaw,at,across,outward,deck,base,height,w,d,solids:[]};
+  const court=id===5?ringBounds(main[1]):null;
+  if(court)d=z-court.maxZ;
+  return {id,court,main,x,z,nx,nz,yaw,at,across,outward,deck,base,height,w,d,solids:[]};
 }
 
 // Subdivide just the wall quad that contains the doorway. Interpolate the
@@ -48,6 +50,12 @@ export function openHall(geo,solid,p,offset){
   const cut=[[-gap,0],[-gap,-.45],[-w,-.45],[-w,-d],[w,-d],[w,-.45],[gap,-.45],[gap,0]];
   if(across(...ring[i])>0)cut.reverse();
   ring.splice(i+1,0,...cut.map(c=>at(...c)));
+  cutQuad(geo,p,offset);
+  if(p.court)cutQuad(geo,{...p,outward:(x,z)=>outward(x,z)+d},offset);
+}
+
+function cutQuad(geo,p,offset){
+  const {across,outward}=p,gap=1.68;
   const {position}=geo.attributes;
   const sides=geo.groups[1];
   for(let j=sides.start;j<sides.start+sides.count;j+=6){
@@ -85,7 +93,7 @@ export function trimEntry(batch,p,base){
     const along=Math.abs(Math.cos(yaw-p.yaw))>.5;
     const span=(along?w:d)/2,thick=(along?d:w)/2;
     const bottom=p.deck-base;
-    if(Math.abs(v)>thick+2.15||Math.abs(u)>span+1.68||y-h/2>=bottom+2.91||y+h/2<=bottom+.01)
+    if((Math.abs(v)>thick+2.15&&(!p.court||Math.abs(v+p.d)>thick+.15))||Math.abs(u)>span+1.68||y-h/2>=bottom+2.91||y+h/2<=bottom+.01)
       return batch.box(x,y,z,w,h,d,c,yaw,...rest);
     const draw=(a,b,cy,dy)=>{
       if(b-a<.002||dy<.002)return;
@@ -111,7 +119,8 @@ export function buildHall(p,props,parent){
   const data={box,block,text,p};
   box(0,-.1,-d/2,w*2,.2,d+.1,0xe2dac7);
   box(0,H+.08,-d/2,w*2,.16,d,white);
-  box(0,H/2,-d,w*2,H,.14,white);
+  if(p.court)computerCourt(data);
+  else box(0,H/2,-d,w*2,H,.14,white);
   for(const s of [-1,1]){
     box(s*w,H/2,-d/2,.13,H,d,white);
     box(s*(w+1.68)/2,H/2,-.37,w-1.68,H,.15,white);
@@ -135,7 +144,7 @@ export function buildHall(p,props,parent){
       box(s*w*.46,H-.15,-j,1.85,.29,.19,white);
       box(s*w*.46,H-.31,-j,1.77,.04,.13,0xefffff,lit);
     }
-    text(0,H-.66,-d+.12,3.3,.56,props.name);
+    if(!p.court)text(0,H-.66,-d+.12,3.3,.56,props.name);
   }
   if(props.category==='dorm')dormRoom(data,id===24);
   else if(gym)sportsHall(data);
@@ -208,12 +217,20 @@ function dormRoom({p,box,block,text},loft){
       box(aisle,.91,z+.51,.05,1.82,.05,frame);
       box(aisle,2.17,z-.24,.045,.052,1.53,frame);
       for(let j=0;j<5;j++)box(aisle,1.93,z-.94+j*.34,.034,.46,.034,frame);
+      for(const y of [1.86,2.22,2.57])box(aisle-side*.04,y,z-.62,.023,.019,.715,0xaabacb);
       for(let j=0;j<11;j++)box(aisle,2.18,z-.96+j*.068,.06,.98,.074,j%2?cloth:blue);
       if(loft){
         box(x,.77,z,1.07,.08,1.95,wood);
         box(x+side*.41,.85,z,.11,1.62,1.96,white);
         box(x-side*.43,.42,z,.56,.08,.52,wood);
         for(let k=0;k<8;k++)box(x,.97,z-.89+k*.074,.25,.34,.069,[blue,white,wood][k%3]);
+      }
+    }
+    if(!loft){
+      block(side*3.72,.74,-3.65,1.72,.085,2.86,wood);
+      for(const k of [-1,1]){
+        box(side*3.72,.38,-3.65+k*1.27,1.54,.76,.085,white);
+        block(side*4.98,.42,-3.65+k*.65,.61,.07,.58,steel);
       }
     }
     block(side*1.72,.52,-7.04,1.58,1.04,.1,white);
@@ -237,20 +254,33 @@ function dormRoom({p,box,block,text},loft){
 
 export function hallAccess(p,props){
   const {w,d,at,across,outward,deck,height,solids}=p;
+  const inCourt=(x,z)=>p.court&&Math.abs(across(x,z))<=10&&outward(x,z)<-d&&z>=p.court.minZ+.8;
   const inside=(x,z)=>Math.abs(across(x,z))<=w&&outward(x,z)<=0&&outward(x,z)>=-d;
   const hall={
-    floor:(x,z)=>inside(x,z)||(p.id===14&&Math.abs(across(x,z))<3.3&&outward(x,z)>=0&&outward(x,z)<3.9)?deck:undefined,
+    floor:(x,z)=>inside(x,z)||inCourt(x,z)||(p.id===14&&Math.abs(across(x,z))<3.3&&outward(x,z)>=0&&outward(x,z)<3.9)?deck:undefined,
     ceiling:(x,z)=>inside(x,z)?deck+height:Infinity,
     blocked(x,z,r){
       const u=across(x,z),v=outward(x,z);
-      if(Math.abs(u)>w+1||v>1.6||v< -d-1)return false;
+      if(Math.abs(u)>w+1||v>1.6||v< -d-1&&!p.court)return false;
+      if(p.court&&v< -d){
+        if(z<p.court.minZ||Math.abs(u)>10.5)return false;
+        if(z<p.court.minZ+1+r||Math.abs(u)>9.95-r)return true;
+      }
       if(Math.abs(u)>1.62-r&&Math.abs(u)<1.86+r&&v>-.44-r)return true;
       return solids.some(([a,b,l,h])=>Math.abs(u-a)<l+r&&Math.abs(v-b)<h+r);
     },
-    update(pos){return pos&&inside(pos.x,pos.z)?props.name+' · '+(p.id===28?(outward(pos.x,pos.z)<-24?'篮球馆':'羽毛球馆'):props.category==='dorm'?(p.id===24?'上床下桌':'八人间'):'入口层'):''}
+    update(pos){if(pos&&inCourt(pos.x,pos.z))return props.name+' · 一楼中庭';return pos&&inside(pos.x,pos.z)?props.name+' · '+(p.id===28?(outward(pos.x,pos.z)<-24?'篮球馆':'羽毛球馆'):props.category==='dorm'?(p.id===24?'上床下桌':'八人间'):'入口层'):''}
   };
-  return {hall,entrance:at(0,p.id===27?15:3.4),entranceYaw:p.yaw,
-    interior:{position:at(0,props.category==='dorm'?-2.72:-2.1),yaw:p.yaw,label:'进入'+props.name}};
+  const rooms=p.id===28?[
+    {label:'羽毛球馆',position:at(3,-5),yaw:0},
+    {label:'篮球馆',position:at(-3,-35),yaw:-Math.PI/2}
+  ]:p.court?[
+    {label:'一楼中庭',position:at(0,-17),yaw:0},
+    {label:'读书角',position:at(-2.35,-10.6),yaw:1.86},
+    {label:'智能楼宇实训',position:at(0,-1.55),yaw:-.85}
+  ]:[];
+  return {hall,rooms,entrance:at(0,p.id===27?15:3.4),entranceYaw:p.yaw,
+    interior:{position:at(0,props.category==='dorm'?-2.72:-2.1),yaw:p.yaw,label:props.category==='dorm'?'进宿舍':props.category==='lab'?'进实训室':'进楼'}};
 }
 
 function sportsHall({p,box,block,text}){
@@ -272,6 +302,8 @@ function sportsHall({p,box,block,text}){
       box(x+s*3.13,.11,-12,.3,.16,.68,gold);
     }
     block(x,1.16,-12,6.2,.76,.018,net);
+    for(let k=-35;k<=35;k++)box(x+k*.088,1.16,-12,.007,.76,.008,steel);
+    for(let k=0;k<9;k++)box(x,.8+k*.086,-12,6.2,.008,.008,steel);
     box(x,1.55,-12,6.22,.04,.035,white);
   }
   for(const s of [-1,1]){
@@ -317,6 +349,12 @@ function sportsHall({p,box,block,text}){
     }
   }
   line(0,-35,.05,15);circle(0,-35,1.8);
+  for(const s of [-1,1])for(let k=0;k<8;k++){
+    const x=s*(1.72+k*2.7);
+    box(x,4.5,-46.85,1.85,6.56,.08,0xd6e9ed,lit);
+    for(let j=-2;j<=2;j++)box(x+j*.4,4.5,-46.77,.034,6.56,.06,steel);
+    for(let j=0;j<7;j++)box(x,1.4+j,-46.76,1.85,.05,.07,steel);
+  }
   for(let z=-2;z>-47;z-=5.4){
     box(0,8.46,z,46,.51,.32,steel);
     for(let x=-20;x<=20;x+=5){
@@ -361,5 +399,85 @@ function training({box,block,text,p}){
       for(let i=0;i<8;i++)box(s*(w-.2-i%2*.04),1.96,-1.09-j*2.5-i*.093,.12,2.42,.102,i%2?0x90a873:0x748c57);
     }
   }
-  text(0,2.15,-d+.12,4.7,.61,computer?'计算机综合实训室':'专业技能实训室');
+  text(0,p.court?3.39:2.15,-d+.12,4.7,.61,computer?'计算机综合实训室':'专业技能实训室');
 }
+
+function computerCourt({box,block,text,p}){
+  const {w,d,court,z}=p;
+  const back=court.minZ-z+1,mid=(back-d)/2,len=-back-d;
+  const terra=0xb66551;
+  // The door through the training room leads to the existing open light well.
+  for(const s of [-1,1]){
+    block(s*(w+1.65)/2,1.93,-d,w-1.65,3.86,.19,white);
+    box(s*9.88,2.06,mid,.19,4.1,len,white);
+    for(let j=0;j<5;j++){
+      const y=j*4.4;
+      box(s*8.74,y,mid,2.5,.18,len,white);
+      if(j)box(s*7.58,y+.52,mid,.17,1.02,len,white);
+      for(let k=0;k<5;k++)box(s*7.63,y+2.2,back+k*len/4,.33,4.4,.38,white);
+      if(j){
+        box(s*7.58,y+1.18,mid,.065,.063,len,steel);
+        box(0,y,back+1.3,15.3,.21,2.55,white);
+        box(0,y+.51,back+2.5,15.4,1,.2,white);
+        box(0,y+1.15,back+2.5,15.4,.07,.065,steel);
+      }
+    }
+    for(let k=0;k<4;k++){
+      const x=s*(1.14+2*k);
+      box(x,10.8,back+2.42,.34,21.6,.39,white);
+    }
+    for(let i=0;i<3;i++){
+      const x=s*4.7,v=mid+3.2*(i-1);
+      block(x,.21,v,3.29,.42,3.16,0x69944d);
+      box(x,2.14,v,.23,4.2,.23,wood,paint,0,0,0,round);
+      for(let k=0;k<11;k++){
+        const t=k*2.4;
+        box(x+Math.cos(t)*.83,3.2+.16*k,v+Math.sin(t)*.83,.83,.19,2.72,
+          [0x477335,0x5d983f,0x26733a][k%3],paint,0,Math.PI/2-t,.6,newLeaf);
+      }
+    }
+    // Red tiled pilasters, grille, pale infill and classroom windows.
+    for(let i=0;i<5;i++){
+      const x=s*(4.15+i*4.26);
+      for(let k=0;k<24;k++)box(x-1.94+k*.167,1.65,1.03,.024,3.25,.038,steel);
+      for(let k=0;k<7;k++)box(x,.25+k*.44,1.03,4.16,.032,.043,steel);
+      box(x+s*2.04,10.6,.84,.39,21.2,.48,terra);
+      for(let j=1;j<=4;j++){
+        const y=j*4.4;
+        box(x,y+.57,.67,4.2,1.16,.29,0xe2cb98);
+        box(x,y+2.44,.64,4.14,2.62,.14,0x7da2b0);
+        box(x,y+4,.84,4.27,.74,.43,terra);
+        for(let k=0;k<6;k++)box(x-1.69+k*.68,y+2.43,.76,.048,2.61,.12,steel);
+      }
+    }
+  }
+  box(0,3.46,-d,3.3,1,.19,white);
+  box(0,-.11,mid,20,.22,len,0xcfcabb);
+  box(0,2,back,20,4,.15,white);
+  for(let i=0;i<114;i++)box(-9.89+i*.175,1.95,back+2.45,.025,3.9,.025,steel);
+  for(const y of [1,2.25,3.68])box(0,y,back+2.45,20,.042,.047,steel);
+  p.solids.push([0,back+2.45,10,.08]);
+  box(0,4,1.28,15,.91,.15,0xb23632);
+  for(const s of [-1,1]){
+    for(let j=0;j<5;j++)box(s*1.91,6.04+j*3.57,1.01,3.78,3.46,.18,0x913e32);
+    for(let j=0;j<4;j++)box(s*1.91,6.84+j*4.4,1.16,3.27,2.44,.14,0x83a6ad);
+  }
+  text(0,3.97,1.38,13.6,.82,'计算机工程系 · 实训中心');
+  // Shared reading table and books behind the computer benches.
+  const x=-5.7;
+  block(x,.76,-11.3,3.96,.09,1.01,wood);
+  for(const side of [-1,1]){
+    for(let j=0;j<4;j++){
+      const u=x-1.53+j*1.01;
+      block(u,.46,-11.3+side*.81,.57,.08,.54,white);
+      box(u,.78,-11.3+side*1.06,.57,.6,.054,wood);
+      for(const k of [-1,1])box(u+k*.22,.23,-11.3+side*.81,.046,.46,.46,steel);
+    }
+    box(x+side*1.86,.38,-11.3,.077,.76,.86,white);
+  }
+  block(x,1.23,-13.37,4.23,2.46,.48,wood);
+  for(let k=0;k<5;k++)for(let i=0;i<45;i++)box(x-1.97+i*.089,.33+k*.43,-13.07,.078,.32+.056*Math.sin(i*5+k),.2,
+    [white,terra,blue,0x83bace,0xe4bf79][(i+2*k)%5]);
+  text(x,2.85,-13.18,2.81,.54,'读书时光');
+}
+const newLeaf=new T.DodecahedronGeometry(.5);

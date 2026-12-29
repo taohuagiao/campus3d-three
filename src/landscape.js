@@ -189,7 +189,11 @@ export function surfaces() {
   };
 }
 
-export function landscape(geo, terrain, group, batch, obstacles) {
+export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
+  const entries=items.filter(i=>i.hall).map(i=>i.entrance);
+  const courtyard=items.find(i=>i.id==='building-5')?.box;
+  const clearEntry=(x,z)=>entries.some(([u,v])=>Math.abs(u-x)<4&&Math.abs(v-z)<4)||
+    (courtyard&&x>courtyard.min.x&&x<courtyard.max.x&&z>courtyard.min.z&&z<courtyard.max.z);
   const { box, post, crown } = batch;
   const raised=draw=>(x,y,z,...args)=>draw(x,y+terraceHeight(x,z),z,...args);
   const site={box:raised(box),post:raised(post),crown:raised(crown)};
@@ -213,8 +217,10 @@ export function landscape(geo, terrain, group, batch, obstacles) {
   function tree(x,z,size,outer=false) {
     const y = Math.max(outer ? -10 : 0, terrain.heightAtLocal(x,z));
     const tone = palette[Math.floor(rng()*palette.length)];
+    const rotation=rng()*6;
+    if(!outer&&clearEntry(x,z))return;
     post(x,y+size*2,z,size*0.52,size*4.3,size*0.52,'#946949');
-    crown(x,y+size*5.2,z,size*6.7,size*7.1,size*6.9,tone,rng()*6,0.27);
+    crown(x,y+size*5.2,z,size*6.7,size*7.1,size*6.9,tone,rotation,0.27);
     if (!outer) {
       crown(x+size*1.7,y+size*4.6,z+size,4.4*size,size*5.2,size*4.8,tone,1.7);
       crown(x-size,y+size*6.6,z-size,4.8*size,size*5.7,size*4.9,tone,2.2);
@@ -351,7 +357,7 @@ export function landscape(geo, terrain, group, batch, obstacles) {
     if (!pointInPolygon(x,z,boundary) || !vacant(x,z,4.1)) continue;
     const woods=Math.hypot(x+56,z+97)<84 || (x>195 && z< -128);
     if (woods || rng()<0.63) tree(x,z,0.66+rng()*0.88);
-    else if (rng()<0.44) site.crown(x,0.73,z,3.4,2,3.4,'#9db94e');
+    else if (rng()<0.44&&!clearEntry(x,z)) site.crown(x,0.73,z,3.4,2,3.4,'#9db94e');
   }
   // Independent seed keeps planting outside the hill stable.
   const plants=randomSource(979565),grove=[];
