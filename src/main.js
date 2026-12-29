@@ -576,28 +576,138 @@ function canvasPointerEvents(controls, onDown, onUp) {
 
 
 const projected=new THREE.Vector3();
+const labelChromeSelectors=['header','.rail','.dock','#map','#info-card','#panel','.mode-switch','#walk-actions','#joystick','#vertical-keys','.aerial'];
+function visibleChromeRects() {
+  const rects=[];
+  for(const selector of labelChromeSelectors){
+    const el=document.querySelector(selector);
+    if(!el||el.hidden)continue;
+    const style=getComputedStyle(el);
+    if(style.display==='none'||style.visibility==='hidden'||Number(style.opacity)===0)continue;
+    const r=el.getBoundingClientRect();
+    if(r.width>0&&r.height>0)rects.push({left:r.left,top:r.top,right:r.right,bottom:r.bottom});
+  }
+  return rects;
+}
 function updateLabels(camera,controls) {
   if(!labelsVisible)return;
-  const placed=[];
-  const narrow=innerWidth<=850||innerHeight<=570;
-  const top=narrow?(controls.mode==='walk'?165:118):135;
+  const vw=innerWidth, vh=innerHeight;
+  const narrow=vw<=850||vh<=570;
   // Keep overview labels visible for the whole transition; they follow the
   // moving camera and only re-filter once the new mode settles.
   const overview=controls.mode==='overview' || controls.transitioning;
-  const far=overview && controls.orbit.getDistance()>465;
-  for (const {item,el,rank} of labelEntries){
+  const maxDistance=overview?Infinity:controls.mode==='fly'?480:130;
+  const chrome=visibleChromeRects();
+  const items=[];
+  // Batch layout writes before measuring labels.
+  for(const {el} of labelEntries) el.hidden=false;
+  const clippedLabels=[];
+  for (const entry of labelEntries){
+    const {item,el,rank}=entry;
     const d=item.anchor.distanceTo(camera.position);
     const p=projected.copy(item.anchor).project(camera);
-    const x=(p.x+1)*innerWidth/2, y=(1-p.y)*innerHeight/2;
-    const w=48+item.name.length*13;
-    const clipped=p.z>1||p.z< -1||x<w/2||x>innerWidth-w/2-4||y<top||y>innerHeight-(narrow?92:overview?116:85);
-    const outside=far ? rank>=(narrow?4:8) : d>(overview?375:controls.mode==='fly'?480:130);
-    const covered=placed.some(r=>Math.abs(y-r.y)<59&&Math.abs(x-r.x)<(w+r.w)/2+15);
-    const hide=clipped||outside||covered||d<14||(selectedItem && item.id!==selectedItem.id);
-    el.hidden=!!hide;
-    if(hide)continue;
-    placed.push({x,y,w});
-    el.style.transform='translate3d('+x+'px,'+y+'px,0) translate(-50%,calc(-100% - 21px))';
+    const x=(p.x+1)*vw/2, y=(1-p.y)*vh/2;
+    const w=el.offsetWidth||(44+item.name.length*12);
+    const h=el.offsetHeight||(narrow?27:28);
+    const behind=p.z>1||p.z< -1;
+    const offscreen=x<-120||x>vw+120||y<-120||y>vh+120;
+    const clipped=behind||offscreen||d<14||d>maxDistance;
+    if(clipped){clippedLabels.push(el);continue}
+    items.push({item,el,rank,x,y,w,h,selected:item===selectedItem});
+  }
+  for(const el of clippedLabels) el.hidden=true;
+  // Selected first, then buildings before landscape points, then authored rank.
+  items.sort((a,b)=>{
+    if(a.selected!==b.selected)return a.selected?-1:1;
+    const ab=a.item.type==='scene'?1:0, bb=b.item.type==='scene'?1:0;
+    if(ab!==bb)return ab-bb;
+    if(a.rank!==b.rank)return a.rank-b.rank;
+    return a.item.anchor.distanceToSquared(camera.position)-b.item.anchor.distanceToSquared(camera.position);
+  });
+  const placed=[];
+  const gap=17;
+  const margin=6;
+  const hit=(r,s)=>r.left<s.right&&r.right>s.left&&r.top<s.bottom&&r.bottom>s.top;
+  // Does a leader segment pass through a rectangle? (Liang-Barsky clip)
+  const crosses=(x1,y1,x2,y2,r,pad=2)=>{
+    const left=r.left-pad,right=r.right+pad,top=r.top-pad,bottom=r.bottom+pad;
+    let t0=0,t1=1;
+    const dx=x2-x1,dy=y2-y1;
+    for(const [p,q] of [[-dx,x1-left],[dx,right-x1],[-dy,y1-top],[dy,bottom-y1]]){
+      if(p===0){if(q<0)return false;continue}
+      const k=q/p;
+      if(p<0){if(k>t1)return false;if(k>t0)t0=k}
+      else{if(k<t0)return false;if(k<t1)t1=k}
+    }
+    return t0<=t1;
+  };
+  const leaderFor=(dx,dy,w,h)=>{
+    const ax=-dx, ay=-dy;
+    const cx=w/2, cy=h/2, ux=ax-cx, uy=ay-cy;
+    let t=1;
+    if(ux>0)t=Math.min(t,(w-cx)/ux);else if(ux<0)t=Math.min(t,-cx/ux);
+    if(uy>0)t=Math.min(t,(h-cy)/uy);else if(uy<0)t=Math.min(t,-cy/uy);
+    return {sx:cx+ux*t,sy:cy+uy*t,ax,ay};
+  };
+  const fits=(left,top,w,h,x,y,avoidLeaders)=>{
+    const rect={left,top,right:left+w,bottom:top+h};
+    if(left<margin||top<margin||left+w>vw-margin||top+h>vh-margin)return false;
+    for(const c of chrome)if(hit(c,{left:left-4,top:top-4,right:left+w+4,bottom:top+h+4}))return false;
+    for(const p of placed)if(hit(p,{left:left-3,top:top-3,right:left+w+3,bottom:top+h+3}))return false;
+    if(avoidLeaders){
+      const {sx,sy,ax,ay}=leaderFor(left-x,top-y,w,h);
+      const gx=x+sx, gy=y+sy, px=x+ax, py=y+ay;
+      for(const c of chrome)if(crosses(gx,gy,px,py,c))return false;
+      for(const p of placed)if(crosses(gx,gy,px,py,p))return false;
+    }
+    return true;
+  };
+  for(const {item,el,rank,x,y,w,h,selected} of items){
+    const candidates=[];
+    const add=(dx,dy)=>candidates.push([dx,dy]);
+    // Prefer the compact pill above the pin, then alternate sides/rows.
+    add(-w/2,-h-gap); add(-w/2,gap);
+    add(-w+12,-h-gap); add(-12,-h-gap);
+    add(-w+12,gap); add(-12,gap);
+    add(-w-gap,-h/2); add(gap,-h/2);
+    for(const k of [0.55,1.05]){
+      add(-w/2-w*k,-h-gap); add(-w/2+w*k,-h-gap);
+      add(-w/2-w*k,gap); add(-w/2+w*k,gap);
+    }
+    add(-w/2,-h-gap-h-4); add(-w/2,gap+h+4);
+    add(-w-gap,-h-gap); add(gap,-h-gap);
+    add(-w-gap,gap); add(gap,gap);
+    let chosen=null;
+    for(const [dx,dy] of candidates){
+      if(fits(x+dx,y+dy,w,h,x,y,true)){chosen=[dx,dy];break}
+    }
+    // A selected anchor can sit under fixed chrome; keep it visible nearby.
+    if(!chosen&&selected){
+      let best=null, bestScore=Infinity;
+      for(const [dx,dy] of candidates){
+        const left=x+dx, top=y+dy;
+        let score=0;
+        for(const c of chrome)score+=Math.max(0,Math.min(left+w,c.right)-Math.max(left,c.left))*Math.max(0,Math.min(top+h,c.bottom)-Math.max(top,c.top));
+        for(const p of placed)score+=Math.max(0,Math.min(left+w,p.left+p.w)-Math.max(left,p.left))*Math.max(0,Math.min(top+h,p.top+p.h)-Math.max(top,p.top));
+        if(left<margin||top<margin||left+w>vw-margin||top+h>vh-margin)score+=1e6;
+        if(score<bestScore){bestScore=score;best=[dx,dy]}
+      }
+      chosen=best;
+    }
+    if(!chosen){el.hidden=true;continue}
+    const [dx,dy]=chosen;
+    placed.push({left:x+dx,top:y+dy,right:x+dx+w,bottom:y+dy+h,w,h});
+    const {sx,sy,ax,ay}=leaderFor(dx,dy,w,h);
+    const lx=ax-sx, ly=ay-sy;
+    el.hidden=false;
+    el.style.zIndex=selected?'3':'1';
+    el.style.setProperty('--sx',sx.toFixed(1)+'px');
+    el.style.setProperty('--sy',sy.toFixed(1)+'px');
+    el.style.setProperty('--ax',ax.toFixed(1)+'px');
+    el.style.setProperty('--ay',ay.toFixed(1)+'px');
+    el.style.setProperty('--ll',Math.hypot(lx,ly).toFixed(1)+'px');
+    el.style.setProperty('--la',Math.atan2(ly,lx).toFixed(3)+'rad');
+    el.style.transform='translate3d('+(x+dx).toFixed(1)+'px,'+(y+dy).toFixed(1)+'px,0)';
   }
 }
 
