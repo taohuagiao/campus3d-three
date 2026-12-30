@@ -1,3 +1,4 @@
+import {courtyardTwelve} from './dorm-twelve.js';
 import * as T from 'three';
 import {sign} from './indoor-kit.js';
 
@@ -15,7 +16,8 @@ export function dormLinks(id){
 }
 
 // [stair x, stair z, [wing start, wing end, door line][]].
-export function standardWing(id){
+export function standardWing(id,main){
+  if(id===22)return courtyardTwelve(main);
   // Keep the original room counts, but leave the upper bridge mouths clear.
   const [x,z,rows]={
     15:[130,-131,[[135,179,-131]]],
@@ -25,7 +27,6 @@ export function standardWing(id){
     19:[73,-37,[[78,117,-37,7],[121.5,130,-37,2]]],
     20:[73,-10,[[78,130,-10]]],
     21:[-339,85,[[-334,-296,85],[-347,-281.4,114,13]]],
-    22:[-264,142,[[-259,-188,142],[-242,-188,171]]],
     23:[-234,209,[[-229,-191,209],[-244.2,-195.4,251,10]]],
     24:[-228,293,[[-238,-231,293],[-224,-190,293]]]
   }[id];

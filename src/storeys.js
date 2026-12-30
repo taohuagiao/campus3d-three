@@ -1,3 +1,4 @@
+import {partitions} from './dorm-twelve.js';
 import {trainingFacade,trainingCourt,approach} from './training-eight.js';
 import {facade} from './facade.js';
 import {dormRows,standardWing,wire} from './dorm-access.js';
@@ -258,7 +259,7 @@ export function createStoreys(item,hall){
   const outline=food||p.indirect?[main]:clip.difference(main,...reserve);
   const lab=item.category==='lab'?labPlan(p,bounds):null;
   const cluster=p.links?.length?dormRows(id):null;
-  const housing=cluster??(residence?standardWing(id):null);
+  const housing=cluster??(residence?standardWing(id,main):null);
   const rooms=housing?.rooms??dining?.rooms??(lab?lab.rooms.filter(r=>r.side!=='entry'):bays(outline,dorm?5.05:6.85));
   if(id===31){
     for(const offset of [-6,0,6])rooms.push({x:x+offset,z:bounds.minZ+1.7,w:5.7,d:5.4});
@@ -288,10 +289,25 @@ export function createStoreys(item,hall){
     }
     return fits.get(key);
   }
-  const oldSkin=cluster?builder():null,furniture=residence?builder():null;
+  const roomsAt=housing?.roomsAt;
+  const partitionsByLevel=[];
+  if(roomsAt){
+    const shared=new Map();
+    for(let l=1;l<levels;l++){
+      const list=roomsAt(l);
+      if(!shared.has(list))shared.set(list,partitions(list,H));
+      const {model,blocks}=shared.get(list);
+      const floor=model.clone();
+      floor.name='12号宿舍 · '+(l+1)+'层隔墙';
+      floor.position.y=l*H;
+      root.add(floor);
+      partitionsByLevel[l]=blocks;
+    }
+  }
+  const oldSkin=cluster?builder():null,furniture=residence&&!roomsAt?builder():null;
   const dormFloors=[],oldBalconies=[];
   if(lab)for(let l=0;l<levels;l++)labFloor(l);
-  else if(!food)rooms.forEach((r,i)=>furnish(kit.box,residence?bedrooms:blocks,r,H,kind(i),i,oldSkin,furniture));
+  else if(!food&&!roomsAt)rooms.forEach((r,i)=>furnish(kit.box,residence?bedrooms:blocks,r,H,kind(i),i,oldSkin,furniture));
   const repeated=kit.finish();
   const beds=furniture?.finish();
   const balcony=cluster?oldSkin.finish():null;
@@ -308,7 +324,7 @@ export function createStoreys(item,hall){
   if(food)item.diningContents=[repeated];
   if(residence)repeated.visible=false;
   // The dining hall is visible through its entrances even from outside.
-  if(food||residence)for(let l=1;l<levels;l++){
+  if(food||residence&&!roomsAt)for(let l=1;l<levels;l++){
     const floor=repeated.clone();
     floor.visible=true;
     floor.position.y=l*H;
@@ -438,7 +454,7 @@ export function createStoreys(item,hall){
       if(start<H*levels)box(u,(H*levels+start)/2,v,w,H*levels-start,depth,wall);
     }
   }
-  if(residence){
+  if(residence&&!roomsAt){
     box=frame.box;
     for(const r of rooms){
       box(r.x,H-.28,r.z+(r.dir??1)*r.d/2,2.4,.08,.21,white,lit);
@@ -595,7 +611,7 @@ export function createStoreys(item,hall){
     if(inside(a,b)&&((!atrium&&index(y)!==entry)||!reserved(a,b)))return stairs(a,b,y)??ground+index(y)*H;
   }
   const hits=(list,a,b,r)=>list.some(([u,v,w,d])=>Math.abs(a-u)<w+r&&Math.abs(b-v)<d+r);
-  return {dormId:residence?id:null,rooms,stair,flights,levels,ground,H,floor,
+  return {dormId:residence?id:null,rooms,roomsAt,stair,flights,levels,ground,H,floor,
     blocked(a,b,r,y){
       if(!near(a,b))return false;
       const first=index(y)===entry;
@@ -616,7 +632,7 @@ export function createStoreys(item,hall){
       if(!first&&(atrium?reserved(a,b):hits(upperBlocks,a,b,r)))return true;
       const step=stairs(a,b,y);
       if(step!=null&&Number.isFinite(y)&&Math.abs(step-y)>.38)return true;
-      return hits(blocks,a,b,r)||(residence&&index(y)>0&&hits(bedrooms,a,b,r))||!!lab&&hits(labFloor(index(y)).walls,a,b,r);
+      return hits(blocks,a,b,r)||(residence&&index(y)>0&&hits(partitionsByLevel[index(y)]??bedrooms,a,b,r))||!!lab&&hits(labFloor(index(y)).walls,a,b,r);
     },
     ceiling(a,b,y){
       if(!near(a,b))return Infinity;
@@ -657,6 +673,11 @@ export function createStoreys(item,hall){
       if(lab){
         const room=labFloor(l).list.find(r=>Math.abs(pos.x-r.x)<r.w/2&&(pos.z-r.z)*r.dir>=0&&(pos.z-r.z)*r.dir<r.d);
         return item.name+' · '+(l+1)+' 层 · '+(room?.kind??(stairs(pos.x,pos.z,y)!=null?'楼梯间':'走廊'));
+      }
+      if(roomsAt){
+        const i=roomsAt(l).findIndex(r=>Math.abs(pos.x-r.x)<r.w/2&&(pos.z-r.z)*r.dir>=0&&(pos.z-r.z)*r.dir<r.d);
+        const zone=i>=0?'寝室 '+(i+1):stairs(pos.x,pos.z,y)!=null?'楼梯间':'公共走廊';
+        return item.name+' · '+(l+1)+' 层 · '+zone;
       }
       const i=(l!==entry&&reserved(pos.x,pos.z)?extra:rooms).findIndex(r=>Math.abs(pos.x-r.x)<r.w/2&&(pos.z-r.z)*(r.dir??1)>=0&&(pos.z-r.z)*(r.dir??1)<r.d);
       if(residence&&i>=0)return `${item.name} · ${l+1}${String(i+1).padStart(2,'0')} 室 · 四人间`;

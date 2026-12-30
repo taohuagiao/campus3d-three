@@ -1428,3 +1428,37 @@ test('八号实训楼正门、坡道和一层天井相通，楼上保留护栏',
   assert.ok(collides(campus.obstacles,x,edge,.44,deck+4.5));
   assert.ok(collides(campus.obstacles,x+5.5,z-5,.44,deck));
 });
+
+test('12号宿舍白模各层门洞从公共走廊独立可达，两侧连廊贯通',()=>{
+  const a=campus.interiors.find(area=>area.dormId===22);
+  assert.deepEqual(a.roomsAt(0),[]);
+  assert.equal(a.rooms.length,20);
+  const inside=(x,z,r)=>Math.abs(x-r.x)<r.w/2&&(z-r.z)*r.dir>0&&(z-r.z)*r.dir<r.d;
+  for(let l=1;l<a.levels;l++){
+    const y=a.ground+l*a.H,rooms=a.roomsAt(l);
+    const clear=(x,z)=>a.floor(x,z,y)===y&&!a.blocked(x,z,.44,y);
+    // Flood only the public space. A route through another bedroom cannot pass.
+    const queue=[[a.stair.x-1,a.stair.z-1]],seen=new Set(),reachable=new Set();
+    for(let i=0;i<queue.length;i++){
+      const [x,z]=queue[i],key=x+','+z;
+      if(seen.has(key))continue;
+      seen.add(key);
+      if(!clear(x,z)||rooms.some(r=>inside(x,z,r)))continue;
+      reachable.add(key);
+      queue.push([x-.5,z],[x+.5,z],[x,z-.5],[x,z+.5]);
+    }
+    for(const x of [-242,-190])for(let z=151;z<=170;z+=.5)assert.ok(reachable.has(x+','+z));
+    for(const r of rooms){
+      const {x,z,dir,w,d}=r;
+      assert.equal(dir,z<160?-1:1);
+      assert.ok(reachable.has(Math.round(x*2)/2+','+Math.round((z-dir)*2)/2));
+      for(let step=-4;step<(d-1.5)*4;step++){
+        for(const dx of [-1,0,1])if(step>5||!dx)assert.ok(clear(x+dx,z+dir*step/4));
+      }
+      assert.ok(a.blocked(x+w/2,z+dir*2,.44,y));
+      assert.ok(a.blocked(x-1.4,z,.44,y));
+      assert.ok(a.floor(x,z+dir*2,a.ground)===a.ground);
+      assert.ok(!a.blocked(x-1.4,z,.44,a.ground));
+    }
+  }
+});
