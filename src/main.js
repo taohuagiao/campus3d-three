@@ -1,3 +1,4 @@
+import {daylight} from './render/daylight.js';
 import { createFpvFilm } from './fpv-tour.js';
 import { createWalker, bindWalker } from './walker.js';
 import { tour, panorama } from './visits.js';
@@ -10,7 +11,7 @@ import { loadBuildings } from './building-loader.js';
 import { buildCampus, getBaseRing } from './campus.js';
 import { TourControls } from './controls.js';
 import { polygonRings, ringToLocal } from './geo.js';
-import { buildTerrainMesh, createSkyDome, loadTerrain } from './terrain.js';
+import { buildTerrainMesh, loadTerrain } from './terrain.js';
 import { createNet } from './net.js';
 import { createVoice } from './voice.js';
 import { createCampusLabels } from './labels.js';
@@ -42,19 +43,8 @@ async function setupScene(geojson, terrain) {
     powerPreference: 'high-performance',
     logarithmicDepthBuffer: true,
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
-  renderer.setSize(window.innerWidth, window.innerHeight);
-  renderer.shadowMap.enabled = true;
-  renderer.shadowMap.autoUpdate = false;
-  renderer.shadowMap.needsUpdate = true;
-  canvas.addEventListener('webglcontextrestored',()=>{renderer.shadowMap.needsUpdate=true});
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  renderer.toneMapping = THREE.NoToneMapping;
-
-
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color('#bdd3dd');
-  scene.fog = new THREE.Fog('#deeff6', 850, 1580);
+  const light = daylight(renderer,scene);
 
   const camera = new THREE.PerspectiveCamera(
     40,
@@ -62,32 +52,6 @@ async function setupScene(geojson, terrain) {
     0.12,
     14000,
   );
-
-  const sky = createSkyDome();
-  sky.frustumCulled = false;
-  scene.add(sky);
-
-  const hemi = new THREE.HemisphereLight('#edf6ff', '#59664e', 1.95);
-  scene.add(hemi);
-
-  const sun = new THREE.DirectionalLight('#fff1d6', 2.15);
-  sun.position.set(-440, 560, 340);
-  sun.target.position.set(0, 0, 0);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.left = -700;
-  sun.shadow.camera.right = 700;
-  sun.shadow.camera.top = 700;
-  sun.shadow.camera.bottom = -700;
-  sun.shadow.camera.near = 160;
-  sun.shadow.camera.far = 2200;
-  sun.shadow.bias = -0.00035;
-  sun.shadow.normalBias = 0.45;
-  scene.add(sun, sun.target);
-
-  const fill = new THREE.DirectionalLight('#cfe0ea', 0.36);
-  fill.position.set(420, 260, 520);
-  scene.add(fill);
 
   const baseRing = getBaseRing(geojson);
   const baseRingLocal = ringToLocal(baseRing);
@@ -135,8 +99,6 @@ async function setupScene(geojson, terrain) {
     camera.fov = controls.mode==='overview' ? overviewFov : Math.max(62,overviewFov);
     camera.updateProjectionMatrix();
     controls.resizeOverview();
-    scene.fog.near = Math.max(850, controls.orbit.maxDistance - 250);
-    scene.fog.far = controls.orbit.maxDistance + 650;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
     renderer.setSize(window.innerWidth, window.innerHeight);
   };
@@ -206,6 +168,7 @@ async function setupScene(geojson, terrain) {
     if(!document.body.classList.contains('filming'))updateLabels(lens, controls);
     updateCompass(controls);
     for (const item of campus.items) item.asset?.userData.updateRange?.(lens.position);
+    light.update(lens);
     renderer.render(scene, lens);
     if(firstFrame){
       firstFrame=false;

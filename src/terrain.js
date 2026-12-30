@@ -291,9 +291,9 @@ export function createSkyDome() {
     side: THREE.BackSide,
     depthWrite: false,
     uniforms: {
-      topColor: { value: new THREE.Color('#5d8fba') },
-      midColor: { value: new THREE.Color('#a7c9df') },
-      bottomColor: { value: new THREE.Color('#dbe7e5') },
+      topColor: { value: new THREE.Color('#568ac3') },
+      midColor: { value: new THREE.Color('#a2cbed') },
+      bottomColor: { value: new THREE.Color('#dce9ee') },
     },
     vertexShader: `
       varying vec3 vWorldPosition;
@@ -309,10 +309,10 @@ export function createSkyDome() {
       uniform vec3 bottomColor;
       varying vec3 vWorldPosition;
       void main() {
-        float h = normalize(vWorldPosition).y;
+        float h = normalize(vWorldPosition - cameraPosition).y;
         vec3 color = h > 0.18
           ? mix(midColor, topColor, smoothstep(0.18, 0.75, h))
-          : mix(bottomColor, midColor, smoothstep(-0.08, 0.18, h));
+          : mix(bottomColor, midColor, smoothstep(-0.02, 0.18, h));
         gl_FragColor = vec4(color, 1.0);
         #include <colorspace_fragment>
       }
