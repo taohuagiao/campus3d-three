@@ -71,7 +71,12 @@ test('卫星坐标往返、实景锚点与地标模型共用位置',()=>{
   }
   const source=JSON.parse(readFileSync('public/data/campus.geojson'));
   assert.deepEqual(geo,registerCampus(source));
-  assert.equal(geo.features.filter(f=>f.properties.kind==='ground').length,181);
+  const ground=geo.features.filter(f=>f.properties.kind==='ground').map(f=>f.properties.id);
+  assert.equal(ground.length,184);
+  assert.deepEqual(ground.filter(id=>id.startsWith('survey-gate-yard')).sort(),
+    ['survey-gate-yard-1','survey-gate-yard1']);
+  assert.deepEqual(ground.filter(id=>id.startsWith('survey-gate-bed')).sort(),
+    ['survey-gate-bed-1-195','survey-gate-bed1-193','survey-gate-bed1-240.5']);
   assert.equal(new Set(geo.features.map(f=>f.properties.id)).size,geo.features.length);
 });
 

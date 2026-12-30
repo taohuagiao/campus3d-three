@@ -122,8 +122,9 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
     const sidewalk=['survey-entry-walk','survey-lab-walk'].includes(props.id);
     const rear={'survey-rear-yard':'clay','ground-70':'concrete','survey-rear-top':'concrete'}[props.id];
     const trail=props.id==='ground-65'?'gateConcrete':props.id==='survey-gate-cross'?'gateStone':props.trailFinish;
-    const finish=props.groundType==='sidewalk' && trail!=='gateStone'?'pavers':trail;
-    const map = surface(geometry, finish || rear || (square?'square':sidewalk?'sidewalk':sportType(props.id,props.groundType)), bounds);
+    const paving=props.paving??props.groundType;
+    const finish=trail||rear||(['sidewalk','path','apron'].includes(paving)&&!square&&!sidewalk?'pavers':null);
+    const map = surface(geometry, finish || (square?'square':sidewalk?'sidewalk':sportType(props.id,paving)), bounds);
     if(trail==='steppingStone'){
       const r=ringToLocal(rings[0]),n=(r.length-1)/2;
       const line=r.slice(0,n).map(([x,z],i)=>new THREE.Vector2((x+r[2*n-1-i][0])/2,(z+r[2*n-1-i][1])/2));
@@ -148,7 +149,25 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
     const roadPaving=style===GROUND_STYLES.road;
     const plazaMaterial=['courtBlue','courtGreen','sports','track','field'].includes(props.groundType)||square||props.id==='ground-60'||trail==='gateConcrete'||trail==='gateStone';
     const lawn=props.groundType==='base'||props.groundType==='green';
-    const material = lawn?turf(geometry):plazaMaterial ? new THREE.MeshStandardMaterial({map,roughness:.81}) : roadPaving && !trail ? roadMaterial : new THREE.MeshLambertMaterial(map ? {map} : {color:style.color});
+    const roadKey=finish||(roadPaving?'road':null);
+    const street=['road','concrete','pavers','clay','trailBrick'].includes(roadKey);
+    if(street&&!roadMaterial.has(roadKey)){
+      roadMaterial.set(roadKey,new THREE.MeshStandardMaterial({
+        map,bumpMap:map,bumpScale:roadKey==='road'?.028:.012,
+        roughness:roadKey==='road'?.91:.83,vertexColors:true
+      }));
+    }
+    if(street){
+      const pos=geometry.attributes.position,tones=[];
+      for(let j=0;j<pos.count;j++){
+        const t=.95+.034*Math.sin(pos.getX(j)*.43)+.025*Math.sin(pos.getZ(j)*.57);
+        tones.push(t,t,t);
+      }
+      geometry.setAttribute('color',new THREE.Float32BufferAttribute(tones,3));
+    }
+    const material=lawn?turf(geometry):street?roadMaterial.get(roadKey):
+      plazaMaterial?new THREE.MeshStandardMaterial({map,roughness:.81}):
+      new THREE.MeshLambertMaterial(map?{map}:{color:style.color});
     if(props.id==='ground-60'){
       const {position,uv}=geometry.attributes;
       for(let i=0;i<position.count;i++)uv.setXY(i,position.getX(i)/6,position.getZ(i)/6);
@@ -453,7 +472,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   const batch = createBatch(group);
   batch.garden=garden();
   const surface = surfaces();
-  const roadMaterial = new THREE.MeshLambertMaterial({color:GROUND_STYLES.road.color});
+  const roadMaterial = new Map();
   const oldStair=new THREE.Group();
   const stairBatch=createBatch(oldStair,'第二食堂 · 西梯回退');
   const steps = [createStaircase(null,true),createStaircase(stairBatch,false)];

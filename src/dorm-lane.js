@@ -71,6 +71,11 @@ export function buildDormLane(group,obstacles){
     for(let j=0;j<2;j++)plants.bush(p.x-j*.77,h+.38+j*.31,p.z,1.83,1.42,1.92,0x547036,i);
     if(i%6===0)plants.tree(p.x,h-.2,p.z,.73,false,.62);
   }
+  // Cast cover follows the local road grade.
+  const cover=local(1265,520),{x:cx,z:cz}=cover;
+  const tilt=-Math.atan(terraceHeight(cx,cz+.5)-terraceHeight(cx,cz-.5));
+  for(const [d,h,c] of [[.66,.012,steel],[.57,.018,0x626566],[.51,.022,0x494b49]])
+    box(cx,ground(cover)+h,cz,d,.016,d,c,paint,0,0,tilt,round);
   for(const v of [456,503,548,578])lamp(1271,v);
   const mesh=finish();
   mesh.name='热血运动场 · 宿舍门廊与停车带';

@@ -1,3 +1,4 @@
+import {streetFinish} from './paving.js';
 import {equipment,stand,sportType} from './sports.js';
 import { oldPlazaLayer } from './wisdom-plaza.js';
 import { buildRear } from './library-rear.js';
@@ -144,19 +145,9 @@ export function surfaces() {
           }
         }
       }],
-      concrete: [128,128,ctx=>{
-        ctx.fillStyle='#bab7ae';
-        ctx.fillRect(0,0,128,128);
-        ctx.fillStyle='#99978f';
-        ctx.fillRect(0,0,1,128);
-      }],
-      pavers: [128,128,ctx=>{
-        ctx.fillStyle='#d6cdbb';
-        ctx.fillRect(0,0,128,128);
-        ctx.strokeStyle='#b7ab96';
-        ctx.lineWidth=1;
-        for(let i=0;i<4;i++)for(let j=0;j<4;j++)ctx.strokeRect(i*32,j*32,32,32);
-      }],
+      road:streetFinish('road'),
+      concrete:streetFinish('concrete'),
+      pavers:streetFinish('pavers'),
       sidewalk: [256,256,ctx=>{
         ctx.fillStyle='#ae8171';
         ctx.fillRect(0,0,256,256);
@@ -204,13 +195,15 @@ export function surfaces() {
     const repeat = type==='tennis' ? 4 : 1;
     for (let i=0; i<uv.count; i++) {
       const x = position.getX(i), z = position.getZ(i);
-      if(type==='sports')uv.setXY(i,x/8,z/8);
+      if(type==='road')uv.setXY(i,x/4,z/4);
+      else if(type==='concrete')uv.setXY(i,x/7.2,z/7.2);
+      else if(type==='sports')uv.setXY(i,x/8,z/8);
       else if(type==='gateConcrete')uv.setXY(i,x/14,z/14);
       else if(type==='gateStone')uv.setXY(i,x/4,z/4);
-      else if(type==='pavers') uv.setXY(i,x/2,z/2);
+      else if(type==='pavers') uv.setXY(i,x/3.6,z/3.6);
       else if(type==='trailBrick') uv.setXY(i,x/2.4,z/2.4);
       else if(type==='steppingStone') uv.setXY(i,x/2,z/3.3);
-      else if(type==='clay'||type==='concrete')uv.setXY(i,x/3.4,z/3.4);
+      else if(type==='clay')uv.setXY(i,x/3.4,z/3.4);
       else if(type==='sidewalk') uv.setXY(i,x/5,(z-minZ)/(maxZ-minZ));
       else if(type==='square') uv.setXY(i,(x-bounds.cx)/2.75+.5,(z-bounds.cz)/2.75+.5);
       else if (type==='plaza') uv.setXY(i,(x+z)/8,(x-z)/8);
@@ -323,7 +316,13 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
     let start=0;
     for(let i=0;i<=n;i++){
       if(i<n && !junction(...at(i+.5),road))continue;
-      if(i>start)line(at(start),at(i),.42,.20,.24,'#e4dcc6');
+      if(i>start){
+        line(at(start),at(i),.38,.18,.26,'#c7beb0');
+        for(let j=start+3;j<i;j+=3){
+          const [u,v]=at(j);
+          box(u,terraceHeight(u,v)+.352,v,.018,.008,.376,'#897e71',Math.atan2(-dz,dx));
+        }
+      }
       start=i+1;
     }
   }

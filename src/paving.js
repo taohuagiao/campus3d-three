@@ -53,3 +53,34 @@ export function preparePaving(geo,toPixel,toLonLat,strip){
     geometry:{type:'MultiPolygon',coordinates:world(walks.filter(p=>area(p[0])>5))}
   });
 }
+
+// Metre-based UVs keep aggregate and joints continuous across clipped junctions.
+export function streetFinish(type){
+  const concrete=type==='concrete',asphalt=type==='road';
+  const size=asphalt?512:768;
+  return [size,size,c=>{
+    let seed=131;
+    const rand=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
+    c.fillStyle=asphalt?'#747779':concrete?'#928d86':'#9a9182';
+    c.fillRect(0,0,size,size);
+    if(!asphalt){
+      const cols=concrete?2:6,rows=concrete?2:12;
+      const w=size/cols,h=size/rows;
+      for(let j=0;j<rows;j++)for(let i=-1;i<cols;i++){
+        const x=(i+(concrete?0:j%2*.5))*w,y=j*h;
+        const value=Math.floor((concrete?182:197)+rand()*11);
+        c.fillStyle='rgb('+value+','+(value-4)+','+(value-(concrete?11:18))+')';
+        c.fillRect(x+1,y+1,w-2,h-2);
+        c.fillStyle='#ffffff44';
+        c.fillRect(x+2,y+1,w-3,1);
+      }
+    }
+    for(let i=0;i<85000;i++){
+      c.fillStyle=asphalt?['#11172246','#efe9d951','#423c393a'][i%3]:['#52423128','#ffffff48'][i%2];
+      c.fillRect(rand()*size,rand()*size,.65+rand()*2,.8+rand()*1.6);
+    }
+    if(concrete)for(let j=0;j<1100;j++){
+      c.fillStyle='#79736e12';c.fillRect(rand()*size,rand()*size,rand()*44,.76);
+    }
+  }];
+}
