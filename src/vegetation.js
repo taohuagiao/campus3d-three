@@ -66,7 +66,8 @@ function plant(kind,variant,far){
     const j=pos.length/3;
     for(const p of [a,b,c,d]){
       pos.push(p.x,p.y,p.z);
-      colors.push(light,light,light);
+      const ao=light*(.67+.33*Math.min(1,Math.max(0,p.y)*1.5));
+      colors.push(ao,ao,ao);
     }
     for(const [x,y] of [[0,v],[1,v],[1,w],[0,w]])
       uv.push((tile%3+.005+.99*x)/3,1-(Math.floor(tile/3)+.995-.99*y)/2);
@@ -164,7 +165,7 @@ export function garden(){
   }
   function finish(group){
     if(!cells.size)return;
-    material??=new T.MeshBasicMaterial({map:atlas(),side:T.DoubleSide,alphaTest:.37,vertexColors:true});
+    material??=new T.MeshLambertMaterial({emissive:0x101605,map:atlas(),side:T.DoubleSide,alphaTest:.37,vertexColors:true});
     for(const {u,v,size,rows} of cells.values()){
       const lod=new T.LOD();lod.position.set(u,0,v);lod.name='绿化分区';
       for(const far of size>200?[true]:[false,true]){
@@ -177,6 +178,8 @@ export function garden(){
         }
         for(const [geo,list] of sets){
           const m=new T.InstancedMesh(geo,material,list.length);
+          m.castShadow=!far&&['tree','palm','bush'].includes(list[0].kind);
+          m.receiveShadow=m.castShadow;
           m.name='植被 · '+list[0].kind;
           list.forEach(({mat,color},i)=>{m.setMatrixAt(i,mat);m.setColorAt(i,color)});
           bucket.add(m);

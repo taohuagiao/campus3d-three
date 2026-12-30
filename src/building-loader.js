@@ -1,3 +1,4 @@
+import {buildingFinish,shadowReceiver,sharedReflection} from './render/finishes.js';
 import { dormRange, dormImages } from './dorm-render.js';
 import { LoadingManager } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -42,7 +43,7 @@ function release(root) {
         finishes.delete(material.name);
       }
       resources.add(material);
-      for (const value of Object.values(material)) if (value?.isTexture) resources.add(value);
+      for (const value of Object.values(material)) if (value?.isTexture && !sharedReflection(value)) resources.add(value);
     }
   });
   for (const resource of resources) {
@@ -96,6 +97,10 @@ async function mount(item, config, campus, renderer, images) {
       disposeRange=()=>{for(const floor of contents)floor.visible=true};
     }
     if (config.legacy || config.dorm) for (const mesh of meshes) shareFinish(mesh,config.dorm);
+    for(const mesh of meshes)for(const mat of [mesh.material].flat()){
+      buildingFinish(mat);
+      shadowReceiver(mat);
+    }
     if (config.dorm) disposeRange=dormRange(item,model,meshes);
     model.name = config.name + ' · GLB';
     model.position.set(config.x, config.elevation, config.z);

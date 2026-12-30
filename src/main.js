@@ -1,3 +1,4 @@
+import {shadowReceiver} from './render/finishes.js';
 import {daylight} from './render/daylight.js';
 import { createFpvFilm } from './fpv-tour.js';
 import { createWalker, bindWalker } from './walker.js';
@@ -66,6 +67,9 @@ async function setupScene(geojson, terrain) {
 
   const campus = buildCampus(geojson, terrain);
   scene.add(campus.group);
+  scene.traverse(node=>{
+    if(node.receiveShadow && node.isMesh)for(const m of [node.material].flat())shadowReceiver(m);
+  });
   campus.buildingsReady = loadBuildings(campus, renderer);
   const touch=matchMedia('(pointer: coarse)').matches;
 
