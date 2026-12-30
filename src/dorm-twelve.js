@@ -4,8 +4,8 @@ import {ringBounds} from './geo.js';
 // Intervals are zero-based exterior bays [first, end). The west bridge
 // excludes 4.51 m on each side of its axis in build_all_dorms.py.
 const wings=[
-  {dir:-1, depth:9.6, spans:[[4,6],[9,18]]},
-  {dir: 1, depth:10.2, spans:[[4,13]]}
+  {dir:-1, depth:9.6, spans:[[0,2],[3,23]]},
+  {dir: 1, depth:10.2, spans:[[0,18]]}
 ];
 const pitch=4.3,door=1.6;
 const overrides=new Map(); // one-based floor -> replacement wing definitions
@@ -27,9 +27,13 @@ export function courtyardTwelve(main){
     }
     return rooms;
   }
+  // The third north bay is the existing stair screen. The two adjacent
+  // party walls enclose the stair, with a recessed landing facing the court.
+  const bay=(maxX-northStart)/Math.round((maxX-northStart)/pitch);
+  const stair={x:northStart+2.5*bay,z:minZ+5.5,dir:-1,half:bay/2,sharedSides:true};
   const rooms=rows(wings);
   const custom=new Map([...overrides].map(([f,defs])=>[f,rows(defs)]));
-  return {rooms,stair:{x:-264,z:142},roomsAt:l=>l===0?[]:custom.get(l+1)??rooms};
+  return {rooms,stair,roomsAt:l=>l===0?[]:custom.get(l+1)??rooms};
 }
 
 // One wall per shared boundary. The GLB (or fallback shell) owns the

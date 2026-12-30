@@ -1247,11 +1247,11 @@ test('新增楼层的双跑楼梯可逐级上下，房门中线畅通',()=>{
       y=next;
     }
     for(const s of [1,-1])for(let l=1;l<levels;l++){
-      for(let j=-9;j<=46;j++)walk(stair.x-s,stair.z+j*.1);
-      for(let j=-10;j<=10;j++)walk(stair.x+j*s*.1,stair.z+4.6);
-      for(let j=46;j>=-9;j--)walk(stair.x+s,stair.z+j*.1);
+      for(let j=-9;j<=46;j++)walk(stair.x-s,stair.z+(stair.dir??1)*j*.1);
+      for(let j=-10;j<=10;j++)walk(stair.x+j*s*.1,stair.z+(stair.dir??1)*4.6);
+      for(let j=46;j>=-9;j--)walk(stair.x+s,stair.z+(stair.dir??1)*j*.1);
       assert.ok(Math.abs(y-ground-H*(s===1?l:levels-l-1))<.001);
-      for(let j=10;j>=-10;j--)walk(stair.x+j*s*.1,stair.z-.9);
+      for(let j=10;j>=-10;j--)walk(stair.x+j*s*.1,stair.z-(stair.dir??1)*.9);
       for(const r of rooms)for(const dz of [0,1.4])walk(r.x,r.z+dz);
     }
   }
@@ -1346,7 +1346,7 @@ test('宿舍入口至楼梯、住宅层楼梯至各寝室均连续可达',()=>{
     const area=campus.interiors.find(a=>a.dormId===p.id);
     const {ground,H,stair,rooms}=area;
     for(const l of [p.id===14?1:0,2]){
-      const y=ground+l*H,queue=[[Math.round((stair.x-1)*2),Math.round((stair.z-1)*2)]],seen=new Set();
+      const y=ground+l*H,queue=[[Math.round((stair.x-1)*2),Math.round((stair.z-(stair.dir??1))*2)]],seen=new Set();
       const goals=l===2?rooms.map(r=>[r.x,r.z+(r.dir??1)*2]):[item.interior.position];
       for(let i=0;i<queue.length&&goals.length;i++){
         const [x,z]=queue[i],key=x*10000+z;
@@ -1432,13 +1432,23 @@ test('八号实训楼正门、坡道和一层天井相通，楼上保留护栏',
 test('12号宿舍白模各层门洞从公共走廊独立可达，两侧连廊贯通',()=>{
   const a=campus.interiors.find(area=>area.dormId===22);
   assert.deepEqual(a.roomsAt(0),[]);
-  assert.equal(a.rooms.length,20);
+  assert.equal(a.rooms.length,40);
+  const north=a.rooms.filter(r=>r.dir===-1),south=a.rooms.filter(r=>r.dir===1);
+  assert.equal(north.length,22);
+  assert.equal(south.length,18);
+  const {main}=campus.itemMap.get('building-22').layout;
+  const edge=Math.min(...main[0].map(([,z])=>z));
+  assert.ok(Math.abs(a.stair.z-5.5-edge)<.001);
+  for(const row of [[...north.slice(0,2),{x:a.stair.x,w:a.stair.half*2},...north.slice(2)],south]){
+    for(let i=1;i<row.length;i++)
+      assert.ok(Math.abs(row[i].x-row[i-1].x-(row[i].w+row[i-1].w)/2)<.001);
+  }
   const inside=(x,z,r)=>Math.abs(x-r.x)<r.w/2&&(z-r.z)*r.dir>0&&(z-r.z)*r.dir<r.d;
   for(let l=1;l<a.levels;l++){
     const y=a.ground+l*a.H,rooms=a.roomsAt(l);
     const clear=(x,z)=>a.floor(x,z,y)===y&&!a.blocked(x,z,.44,y);
     // Flood only the public space. A route through another bedroom cannot pass.
-    const queue=[[a.stair.x-1,a.stair.z-1]],seen=new Set(),reachable=new Set();
+    const queue=[[Math.round((a.stair.x-1)*2)/2,Math.round((a.stair.z+1)*2)/2]],seen=new Set(),reachable=new Set();
     for(let i=0;i<queue.length;i++){
       const [x,z]=queue[i],key=x+','+z;
       if(seen.has(key))continue;

@@ -269,7 +269,7 @@ export function createStoreys(item,hall){
   const stair=housing?housing.stair:food?dining.flights[0]:lab?lab.stairs[0]:levels>1?rooms.shift():null;
   const flights=dining?.flights??lab?.stairs??(stair?[stair]:[]);
   const run=3.75,end=5.5,N=13;
-  const slots=flights.map(s=>rect(s.x-2,s.z,s.x+2,s.z+end));
+  const slots=flights.map(({x,z,half=2,dir=1})=>rect(x-half,z,x+half,z+dir*end));
   const kind=i=>residence?'上床下桌':dorm?'八人间':lib?(i%2?'书库':'阅览室'):
     gym?'器材室':id===31?'设备间':id===27?'用餐区':id===29?(i%3?'办公室':'会议室'):'实训室';
   const root=new T.Group();
@@ -365,25 +365,26 @@ export function createStoreys(item,hall){
     }
   }
   for(const stair of flights){
-    const {x:a,z:b}=stair;
+    const {x:a,z:b,dir=1,half=2,sharedSides=false}=stair;
+    const sideHeight=sharedSides?H:H*levels;
     for(const s of [-1,1]){
-      box(a+2*s,H*levels/2,b+end/2,.11,H*levels,end,wall);
-      blocks.push([a+2*s,b+end/2,.06,end/2]);
+      box(a+half*s,sideHeight/2,b+dir*end/2,.11,sideHeight,end,wall);
+      blocks.push([a+half*s,b+dir*end/2,.06,end/2]);
     }
-    box(a,H*levels/2,b+end,4,H*levels,.12,wall);
-    blocks.push([a,b+end,2,.06],[a,b+run/2,.06,run/2]);
+    box(a,H*levels/2,b+dir*end,2*half,H*levels,.12,wall);
+    blocks.push([a,b+dir*end,half,.06],[a,b+dir*run/2,.06,run/2]);
     for(let l=0;l<levels-1;l++){
       const y=l*H;
-      box(a,y+H/2-.09,b+(run+end)/2,4,.18,end-run,0xc7c6bf);
+      box(a,y+H/2-.09,b+dir*(run+end)/2,2*half,.18,end-run,0xc7c6bf);
       for(let i=0;i<N;i++)for(const s of [-1,1]){
-        const top=y+(s<0?i+1:2*N-i)*H/(2*N),v=b+(i+.5)*run/N;
-        box(a+s,top-.15,v,2,.3,run/N,0xd2cabc);
-        box(a+s,top+.004,v,1.98,.01,.04,steel);
+        const top=y+(s<0?i+1:2*N-i)*H/(2*N),v=b+dir*(i+.5)*run/N;
+        box(a+s*half/2,top-.15,v,half,.3,run/N,0xd2cabc);
+        box(a+s*half/2,top+.004,v,half-.02,.01,.04,steel);
         box(a+s*.055,top+.47,v,.05,.94,.04,steel);
         box(a+s*.055,top+.94,v,.08,.07,run/N+.01,wood);
       }
     }
-    for(const [l,s] of [[0,1],[levels-1,-1]])box(a+s,l*H+.52,b,2,1.04,.1,steel);
+    for(const [l,s] of [[0,1],[levels-1,-1]])box(a+s*half/2,l*H+.52,b,half,1.04,.1,steel);
   }
   const edges=[];
   for(const ring of main)for(let i=1;i<ring.length;i++){
@@ -588,10 +589,12 @@ export function createStoreys(item,hall){
   const inside=(a,b)=>pointInPolygon(a,b,main);
   const reserved=(a,b)=>reserve.some(r=>pointInPolygon(a,b,r));
   function stairs(a,b,y){
-    const stair=flights.find(s=>Math.abs(a-s.x)<=2&&b>=s.z&&b<=s.z+end);
+    const stair=flights.find(s=>{
+      const t=(b-s.z)*(s.dir??1);
+      return Math.abs(a-s.x)<=(s.half??2)&&t>=0&&t<=end;
+    });
     if(!stair)return;
-    const t=b-stair.z;
-    if(t<0||t>end)return;
+    const t=(b-stair.z)*(stair.dir??1);
     const n=Math.min(N,Math.ceil(t*N/run));
     const rise=(a<stair.x?n:2*N-n)*H/(2*N);
     return ground+rise+H*clamp(Math.round(((Number.isFinite(y)?y:deck)-ground-rise)/H),levels-2);
