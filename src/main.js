@@ -176,9 +176,6 @@ async function setupScene(geojson, terrain) {
       const text=locationText ? locationText+' · '+(touch?'拖动转向':'V 切换视角') : touch?'左侧摇杆移动 · 拖动转向':MODE_HINTS.walk;
       if($('#hud').textContent!==text)$('#hud').textContent=text;
     }
-    net.update(dt);
-    voice.update();
-    if(net.count) redraw = true;
     if(lastMode!==controls.mode && !controls.transitioning) {
       const overviewFov=camera.userData.overviewFov;
       camera.fov=controls.mode==='overview'?overviewFov:Math.max(62,overviewFov);
@@ -187,6 +184,9 @@ async function setupScene(geojson, terrain) {
     camera.updateMatrixWorld();
     const previousLens=lens;
     lens=updateWalker(dt);
+    net.update(dt);
+    voice.update();
+    if(net.count) redraw = true;
     if (!controls.transitioning && lens===previousLens && !walker.root.visible && lastView.equals(camera.matrixWorld) && lastProjection.equals(camera.projectionMatrix)
       && lastMode === controls.mode && lastItem === selectedItem
       && lastLayer === labelLayer && lastNarrow === (innerWidth <= 850 || innerHeight <= 570)

@@ -1,3 +1,4 @@
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
@@ -28,7 +29,7 @@ export function preloadCharacters(urls){
   return Promise.all([...new Set(urls)].map(loadCharacterBytes));
 }
 
-export async function characterScene(url,bytes){
+async function parseScene(url,bytes){
   const loader=new GLTFLoader();
   // Node geometry checks have no DOM or image decoder.
   if(bytes && !globalThis.document?.createElementNS && !globalThis.createImageBitmap){
@@ -37,4 +38,29 @@ export async function characterScene(url,bytes){
   const data=bytes ?? await loadCharacterBytes(url);
   const gltf=await loader.parseAsync(data,'');
   return gltf.scene;
+}
+
+// Share parsing, not mutable arm vertices or the pink palette. Explicit bytes
+// (offline exports and geometry tests) may differ even for the same URL.
+const templates = new Map();
+export async function characterScene(url, bytes) {
+  if (bytes) return parseScene(url, bytes);
+  if (!templates.has(url)) {
+    templates.set(url, parseScene(url).catch(error => {
+      templates.delete(url);
+      throw error;
+    }));
+  }
+  const instance = clone(await templates.get(url));
+  const copies = new Map();
+  function own(resource) {
+    if (!copies.has(resource)) copies.set(resource, resource.clone());
+    return copies.get(resource);
+  }
+  instance.traverse(node => {
+    if (node.geometry) node.geometry = own(node.geometry);
+    if (node.material) node.material = Array.isArray(node.material)
+      ? node.material.map(own) : own(node.material);
+  });
+  return instance;
 }
