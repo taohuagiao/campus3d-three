@@ -1,3 +1,4 @@
+import {westLakeId} from './west-lake.js';
 import {builder} from './indoor-kit.js';
 import {streetLamp,shelter,scooter} from './street-kit.js';
 import {streetFinish} from './paving.js';
@@ -291,7 +292,7 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
         for(const ring of rings)for(let i=1;i<ring.length;i++)
           line(ring[i-1],ring[i],.16,.9,top-.45,t==='slope'?'#ba9b7e':'#b8ac98');
       }
-      if (t === 'water' || t === 'plazaSteps') {
+      if ((t === 'water' && id!==westLakeId) || t === 'plazaSteps') {
         for (let i=1;i<r.length;i++) line(r[i-1],r[i],t==='water'?1.4:0.56,0.62,t==='water'?0.39:0.15,cream);
       }
       if(t==='courtGreen'||t==='courtBlue')gear.court(sportType(id,t),bounds);

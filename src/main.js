@@ -153,6 +153,7 @@ async function setupScene(geojson, terrain) {
     camera.updateMatrixWorld();
     const previousLens=lens;
     lens=updateWalker(dt);
+    if(campus.westLake?.animate(dt,lens))redraw=true;
     net.update(dt);
     voice.update();
     if(net.count) redraw = true;

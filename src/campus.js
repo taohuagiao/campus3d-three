@@ -1,3 +1,4 @@
+import {dressWestLake,westLakeId} from './west-lake.js';
 import {garden,turf} from './vegetation.js';
 import {sportType} from './sports.js';
 import { dormSpan, dormFootprint } from './dorm-access.js';
@@ -183,6 +184,7 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
     mesh.position.y = square?squareTop:style.offset + (flush?0:(index % 11)*0.0008);
     mesh.receiveShadow = true;
     group.add(mesh);
+    if(props.id===westLakeId)return mesh;
   }
 }
 
@@ -483,7 +485,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   const obstacles = [];
   const groundFeatures = [];
   const buildingFeatures = [];
-  let teachingBridge,dormBridge;
+  let teachingBridge,dormBridge,westLake;
 
   for (const feature of geojson.features) {
     const kind = feature.properties.kind;
@@ -505,7 +507,8 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   // Break depth ties at same-material road junctions and path crossings.
   for (const [index, feature] of groundFeatures.entries()) {
     if(wisdom && oldPlazaLayer(feature.properties.id))continue;
-    buildGroundLayer(feature, group, surface, terrain, index, roadMaterial, granite);
+    const layer=buildGroundLayer(feature, group, surface, terrain, index, roadMaterial, granite);
+    if(layer)westLake=dressWestLake(group,layer,batch.garden,obstacles);
     if (feature.properties.groundType === 'water') {
       for (const rings of polygonRings(feature.geometry)) {
         obstacles.push(rings.map(ringToLocal));
@@ -636,10 +639,10 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     const layer=ground.find(g=>x>=g.minX && x<=g.maxX && z>=g.minZ && z<=g.maxZ && pointInPolygon(x,z,g.rings));
     const terrace=terraceHeight(x,z);
     const y=Math.max(Math.min(0,terrace),terrain.heightAtLocal(x,z));
-    return Math.max(y, terrace + Math.max(layer?.y || 0, steps[0](x,z,feet), oldStair.visible?steps[1](x,z):0));
+    return Math.max(y, westLake?.height(x,z) || -Infinity, terrace + Math.max(layer?.y || 0, steps[0](x,z,feet), oldStair.visible?steps[1](x,z):0));
   }
   return {
-    group, items, floorAt, teaching, teachingBridge, dining, interiors,
+    group, items, floorAt, westLake, teaching, teachingBridge, dining, interiors,
     itemMap: new Map(items.map((item) => [item.id, item])),
     obstacles,
     interactiveMeshes,
