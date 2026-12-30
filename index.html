@@ -57,11 +57,18 @@
       </div>
       <div class="glass vertical">
         <button data-icon="home" id="home-button" aria-label="回到校园总览" title="回到校园总览"></button>
-        <button data-icon="layers" id="layer-toggle" class="on" title="图层：智能标注" aria-label="地图图层" aria-haspopup="true" aria-expanded="false"></button>
+        <button data-icon="layers" id="layer-toggle" class="on" title="图层与画质" aria-label="图层与画质" aria-haspopup="true" aria-expanded="false"></button>
         <div id="layer-menu" hidden role="menu" aria-label="地图图层">
           <button type="button" role="menuitemradio" data-layer="smart" aria-checked="true" class="active"><i></i>智能标注</button>
           <button type="button" role="menuitemradio" data-layer="all" aria-checked="false"><i></i>全部建筑</button>
           <button type="button" role="menuitemradio" data-layer="none" aria-checked="false"><i></i>纯净地图</button>
+          <label class="render-choice">画质
+            <select id="quality" aria-label="画质">
+              <option value="fast">流畅</option>
+              <option value="balanced" selected>均衡</option>
+              <option value="high">高清</option>
+            </select>
+          </label>
         </div>
         <button data-icon="camera" id="photo" title="保存当前画面" aria-label="保存当前画面"></button>
       </div>

@@ -282,3 +282,5 @@ header{padding:9px 12px;z-index:2;pointer-events:auto;border-radius:20px}
 }
 body.filming :is(#labels,header,#utilities,.mode-switch,.credit,#info-card){visibility:hidden;pointer-events:none}
 body.filming>#autoplay{width:max-content;position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;flex-direction:row;align-items:center;gap:8px;background:#102b3bd9;color:white;padding:6px 16px 6px 6px;border-radius:28px;z-index:100}
+.render-choice{display:flex;align-items:center;justify-content:space-between;border-top:1px solid #d8e6eb;padding:7px 8px 2px;font-size:13px;gap:8px}
+#quality{color:#14516b;background:#eff8ff;border:1px solid #c7dce6;border-radius:7px;height:31px;padding:0 5px;font:inherit}

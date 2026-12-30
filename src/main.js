@@ -1,3 +1,5 @@
+import {qualityControl} from './render/quality.js';
+import {terrainTiles,splitOutdoor} from './render/batches.js';
 import {shadowReceiver} from './render/finishes.js';
 import {daylight} from './render/daylight.js';
 import { createFpvFilm } from './fpv-tour.js';
@@ -63,9 +65,10 @@ async function setupScene(geojson, terrain) {
       .flatMap((feature) => polygonRings(feature.geometry).map((rings) => rings.map(ringToLocal))),
   );
   const terrainMesh = buildTerrainMesh(terrain, baseRing);
-  scene.add(terrainMesh);
+  scene.add(terrainTiles(terrainMesh));
 
   const campus = buildCampus(geojson, terrain);
+  splitOutdoor(campus.group);
   scene.add(campus.group);
   scene.traverse(node=>{
     if(node.receiveShadow && node.isMesh)for(const m of [node.material].flat())shadowReceiver(m);
@@ -95,6 +98,7 @@ async function setupScene(geojson, terrain) {
   window.campus3d = { scene, camera, renderer, controls, campus, terrain, walker, net, voice };
 
   let redraw = true;
+  const resizeRenderer=qualityControl(renderer,light,campus,$('#quality'));
   const resize = () => {
     redraw=true;
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -103,8 +107,7 @@ async function setupScene(geojson, terrain) {
     camera.fov = controls.mode==='overview' ? overviewFov : Math.max(62,overviewFov);
     camera.updateProjectionMatrix();
     controls.resizeOverview();
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.65));
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    resizeRenderer();
   };
   window.addEventListener('resize', resize);
   resize();
@@ -643,8 +646,8 @@ function setupLayerMenu(){
       button.setAttribute('aria-checked',String(on));
     }
     toggle.classList.toggle('on',layer!=='none');
-    toggle.title=titles[layer];
-    toggle.setAttribute('aria-label',titles[layer]);
+    toggle.title=titles[layer]+' · 画质设置';
+    toggle.setAttribute('aria-label',toggle.title);
     closeLayerMenu();
   }
   toggle.onclick=event=>{
