@@ -1,3 +1,4 @@
+import {sportType} from './sports.js';
 import { dormSpan, dormFootprint } from './dorm-access.js';
 import {createStoreys} from './storeys.js';
 import {entryPlan,openHall,trimEntry,buildHall,hallAccess} from './entry-halls.js';
@@ -121,7 +122,7 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
     const rear={'survey-rear-yard':'clay','ground-70':'concrete','survey-rear-top':'concrete'}[props.id];
     const trail=props.id==='ground-65'?'gateConcrete':props.id==='survey-gate-cross'?'gateStone':props.trailFinish;
     const finish=props.groundType==='sidewalk' && trail!=='gateStone'?'pavers':trail;
-    const map = surface(geometry, finish || rear || (square?'square':sidewalk?'sidewalk':props.groundType), bounds);
+    const map = surface(geometry, finish || rear || (square?'square':sidewalk?'sidewalk':sportType(props.id,props.groundType)), bounds);
     if(trail==='steppingStone'){
       const r=ringToLocal(rings[0]),n=(r.length-1)/2;
       const line=r.slice(0,n).map(([x,z],i)=>new THREE.Vector2((x+r[2*n-1-i][0])/2,(z+r[2*n-1-i][1])/2));
@@ -144,7 +145,7 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
     }
     // Keep the original width while matching pavement and height at road junctions.
     const roadPaving=style===GROUND_STYLES.road;
-    const plazaMaterial=square||props.id==='ground-60'||trail==='gateConcrete'||trail==='gateStone';
+    const plazaMaterial=['courtBlue','courtGreen','sports','track','field'].includes(props.groundType)||square||props.id==='ground-60'||trail==='gateConcrete'||trail==='gateStone';
     const material = plazaMaterial ? new THREE.MeshStandardMaterial({map,roughness:.81}) : roadPaving && !trail ? roadMaterial : new THREE.MeshLambertMaterial(map ? {map} : {color:style.color});
     if(props.id==='ground-60'){
       const {position,uv}=geometry.attributes;
@@ -589,7 +590,12 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   }
   if(eight?.layout.branch)interiors.push(dormSpan(eight,ringBounds(eight.layout.branch[0]),()=>eight.asset));
   obstacles.interiors=interiors;
+  const gym=items.find(i=>i.id==='building-28')?.layout;
   function floorAt(x,z,feet) {
+    if(gym&&z>gym.z&&z<=gym.z+10&&Math.abs(x-gym.x)<=14){
+      const i=Math.max(0,Math.ceil((z-gym.z-3.36)/.34));
+      return i<=2&&Math.abs(x-gym.x)<=9+i*.34?gym.deck+.22-i*.073:.282;
+    }
     for(const area of interiors){
       const indoorY=area.floor(x,z,feet);
       if(indoorY!=null)return indoorY;

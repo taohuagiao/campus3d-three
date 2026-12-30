@@ -1,3 +1,4 @@
+import {meshWire,standFloor} from './sports.js';
 import {buildDormLane} from './dorm-lane.js';
 import { buildPowerSteps, powerFloor } from './power-steps.js';
 import { buildBend } from './court-bend.js';
@@ -10,6 +11,8 @@ const tread=(b.z-a.z)/steps;
 const level=i=>lower+.34+(upper-lower)*i/steps;
 
 export function courtFloor(x,z){
+  const seat=standFloor(x,z);
+  if(seat!=null)return seat;
   const stair=powerFloor(x,z);
   if(stair!=null)return stair;
   if(x<a.x || x>b.x || z<a.z || z>b.z)return null;
@@ -60,9 +63,16 @@ export function buildCourts(group,batch,obstacles){
     box(post.x,low+.18,post.z,.27,.36,.27,'#a8a597');
   }
 
-  // Each diagonal is clipped to the fence panel. A single mesh keeps the
-  // wire diamonds open in both the WebGL and exported Blender scenes.
-  const vertices=[],indices=[],height=3.6,green='#166549';
+  for(const [u,v] of gates){
+    const p=local(u,v),y=level(0);
+    box(p.x,y+3.64,p.z,.14,.14,halfGate*1.12, '#204d3b');
+    for(const sign of [-1,1]){
+      const edge=local(u,v+sign*halfGate);
+      for(const h of [.38,2.14])box(p.x,y+h,edge.z,.18,.18,.21,'#818c85');
+      box(p.x+.09,y+1.17,edge.z,.08,.25,.05,'#c5cac0');
+    }
+  }
+  const vertices=[],indices=[],uv=[],height=3.6,green='#166549';
   function panel(p,q,y0,y1){
     const dx=q.x-p.x,dz=q.z-p.z,len=Math.hypot(dx,dz);
     const alongX=!!dx;
@@ -77,17 +87,13 @@ export function buildCourts(group,batch,obstacles){
       box((p.x+q.x)/2,(y0+y1)/2+h,(p.z+q.z)/2,Math.hypot(len,y1-y0),.07,.07,
         green,Math.atan2(-dz,dx),0,angle);
     }
-    for(const sign of [-1,1])for(let i=-height;i<len;i+=.26){
-      const lo=Math.max(0,i), hi=Math.min(len,i+height);
-      if(hi-lo<.001)continue;
-      const k=vertices.length/3;
-      for(const d of [lo,hi]){
-        const [x,y,z]=at(d);
-        const h=y+(sign>0?d-i:height-d+i);
-        vertices.push(x,h-.009,z,x,h+.009,z);
-      }
-      indices.push(k,k+1,k+2,k+1,k+3,k+2);
+    const k=vertices.length/3;
+    for(const d of [0,len]){
+      const [x,y,z]=at(d);
+      vertices.push(x,y,z,x,y+height,z);
+      uv.push(d/.155,0,d/.155,height/.155);
     }
+    indices.push(k,k+1,k+2,k+1,k+3,k+2);
     const w=alongX?.01:.19, d=alongX?.19:.01;
     const x=p.x-w,z=p.z-d,u=q.x+w,v=q.z+d;
     obstacles.push([[[x,z],[u,z],[u,v],[x,v],[x,z]]]);
@@ -105,9 +111,11 @@ export function buildCourts(group,batch,obstacles){
   }
   const geometry=new THREE.BufferGeometry();
   geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   geometry.setIndex(indices);
   geometry.computeVertexNormals();
-  const fence=new THREE.Mesh(geometry,new THREE.MeshLambertMaterial({color:'#238358',side:THREE.DoubleSide}));
+  const fence=new THREE.Mesh(geometry,meshWire());
+  fence.material.color.set(green);
   fence.name='3号运动场绿色菱形围网';
   group.add(fence);
 }

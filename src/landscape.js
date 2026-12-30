@@ -1,3 +1,4 @@
+import {equipment,stand,sportType} from './sports.js';
 import { oldPlazaLayer } from './wisdom-plaza.js';
 import { buildRear } from './library-rear.js';
 import { buildSquare } from './entry-square.js';
@@ -25,76 +26,79 @@ function paintSurface(width, height, paint) {
   return map;
 }
 
-function stadium(ctx) {
-  ctx.fillStyle = '#c75b4d';
-  ctx.fillRect(0,0,1024,1792);
-  ctx.strokeStyle = cream;
-  ctx.lineWidth = 2.6;
-  for (let i = 0; i < 9; i++) {
-    const r = 505-i*18;
-    ctx.beginPath();
-    ctx.arc(512,510,r,Math.PI,Math.PI*2);
-    ctx.arc(512,1282,r,0,Math.PI);
-    ctx.closePath();
-    ctx.stroke();
-  }
-  for (let i = 0; i < 8; i++) ctx.strokeRect(868+i*18, 540+i*25,18,2);
-}
-
-function field(ctx) {
-  for (let i = 0; i < 20; i++) {
-    ctx.fillStyle = i%2 ? '#67aa58' : '#73b75c';
-    ctx.fillRect(0, i*52,512,52);
-  }
-  ctx.strokeStyle = cream;
-  ctx.lineWidth = 3.6;
-  ctx.strokeRect(36,150,440,724);
-  ctx.strokeRect(36,512,440,0);
-  ctx.beginPath();
-  ctx.arc(256,512,62,0,2*Math.PI);
-  ctx.stroke();
-  for (const s of [1,-1]) {
-    const y = s === 1 ? 150 : 874;
-    ctx.strokeRect(120,y,272,s*108);
-    ctx.strokeRect(196,y,120,s*37);
-    ctx.beginPath();
-    ctx.arc(256,y+s*76,60,(s>0?0.18:1.18)*Math.PI,(s>0?0.82:1.82)*Math.PI);
-    ctx.stroke();
+function grain(ctx,w,h,n){
+  const rand=randomSource(37);
+  for(let j=0;j<n;j++){
+    ctx.fillStyle=rand()<.5?'#ffffff20':'#301d1928';
+    ctx.fillRect(rand()*w,rand()*h,1+rand()*2,1+rand()*2);
   }
 }
-
-function court(ctx, blue) {
-  ctx.fillStyle = blue ? '#3689ba' : '#499a76';
-  ctx.fillRect(0,0,320,520);
-  ctx.strokeStyle = cream;
-  ctx.lineWidth = 3;
-  ctx.strokeRect(15,18,290,484);
-  ctx.strokeRect(15,260,290,0);
-  ctx.beginPath();
-  ctx.arc(160,260,32,0,2*Math.PI);
-  ctx.stroke();
-  for (const y of [18,502]) {
-    const s = y===18 ? 1 : -1;
-    ctx.fillStyle = blue ? '#74bad2' : '#ce6558';
-    ctx.fillRect(113,y,94,s*105);
-    ctx.strokeRect(113,y,94,s*105);
-    ctx.beginPath();
-    ctx.arc(160,y+s*105,32,0,2*Math.PI);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(160,y,128,s>0 ? 0 : Math.PI,s>0 ? Math.PI : 2*Math.PI);
-    ctx.stroke();
+function stadium(c){
+  c.fillStyle='#ad4840';c.fillRect(0,0,2048,4096);
+  grain(c,2048,4096,320000);
+  c.translate(1024,2048);c.scale(2048/93.41,4096/179.86);
+  c.strokeStyle=cream;c.fillStyle=cream;c.lineWidth=.063;
+  for(let i=0;i<=8;i++){
+    const r=33.65+i*1.22;
+    c.beginPath();c.arc(0,-39.4,r,Math.PI,2*Math.PI);c.arc(0,39.4,r,0,Math.PI);
+    c.closePath();c.stroke();
+    if(i===8)break;
+    c.fillRect(r,37.8,1.22,.09);
+    c.fillRect(r,36-i*7.66,1.22,.07);
+    c.font='bold 1px sans-serif';c.fillText(String(i+1),r+.27,39);
   }
+}
+function field(c){
+  for(let i=0;i<24;i++){
+    c.fillStyle=i%2?'#759d4c':'#80a754';c.fillRect(0,i*86,1024,86);
+  }
+  grain(c,1024,2048,135000);
+  c.translate(512,1024);c.scale(1024/65.55,2048/144.36);
+  c.strokeStyle=cream;c.fillStyle=cream;c.lineWidth=.13;
+  c.strokeRect(-30,-52,60,104);c.fillRect(-30,0,60,.13);
+  c.beginPath();c.arc(0,0,9.15,0,2*Math.PI);c.stroke();
+  for(const s of [-1,1]){
+    c.save();c.scale(1,s);
+    c.strokeRect(-20.16,-52,40.32,16.5);c.strokeRect(-9.16,-52,18.32,5.5);
+    c.beginPath();c.arc(0,-41,.17,0,2*Math.PI);c.fill();
+    c.beginPath();c.arc(0,-41,9.15,.645,Math.PI-.645);c.stroke();c.restore();
+  }
+}
+function court(c,type){
+  const tennis=type==='tennis',volley=type==='volley';
+  c.fillStyle=tennis?'#488972':volley?'#bd564e':type==='courtBlue'?'#477ea1':'#32835f';
+  c.fillRect(0,0,768,1280);
+  grain(c,768,1280,50000);
+  c.translate(384,640);c.scale(768/(tennis?20.965:15.9),1280/(tennis?38:25));
+  c.strokeStyle=cream;c.lineWidth=.066;
+  const w=tennis?5.485:volley?4.5:7.15,d=tennis?11.885:volley?9:11.625;
+  if(tennis||volley){
+    c.fillStyle=tennis?'#5289ad':'#568866';c.fillRect(-w,-d,w*2,d*2);
+    if(tennis){
+      c.strokeRect(-4.115,-d,8.23,2*d);c.strokeRect(-4.115,-6.4,8.23,12.8);
+      c.strokeRect(0,-6.4,0,12.8);
+    }else c.strokeRect(-w,-3,w*2,6);
+  }else{
+    c.beginPath();c.arc(0,0,1.8,0,2*Math.PI);c.stroke();
+    for(let i=0;i<2;i++){
+      c.scale(1,-1);c.fillStyle='#be544b';c.fillRect(-2.45,-d,4.9,5.8);
+      c.strokeRect(-2.45,-d,4.9,5.8);
+      c.beginPath();c.arc(0,5.8-d,1.8,0,2*Math.PI);c.stroke();
+      c.beginPath();c.moveTo(6.6,-d);c.arc(0,1.575-d,6.75,.211,Math.PI-.211);
+      c.lineTo(-6.6,-d);c.stroke();
+    }
+  }
+  c.strokeRect(-w,-d,2*w,2*d);c.strokeRect(-w,0,2*w,0);
 }
 
 export function surfaces() {
   const maps = new Map();
   return (geometry, type, bounds) => {
     const recipes = {
-      courtGreen: [320,520,ctx=>court(ctx,false)],
-      courtBlue: [320,520,ctx=>court(ctx,true)],
-      field: [512,1024,field],
-      track: [1024,1792,stadium],
+      ...Object.fromEntries(['courtGreen','courtBlue','tennis','volley'].map(t=>[t,[768,1280,c=>court(c,t)]])),
+      field: [1024,2048,field],
+      track: [2048,4096,stadium],
+      sports: [512,512,c=>{c.fillStyle='#bb534c';c.fillRect(0,0,512,512);grain(c,512,512,24000)}],
       trailBrick: [256,256,ctx=>{
         ctx.fillStyle='#916253';ctx.fillRect(0,0,256,256);
         for(let j=0;j<16;j++)for(let i=-1;i<8;i++){
@@ -198,10 +202,11 @@ export function surfaces() {
     }
     const { minX,minZ,maxX,maxZ } = bounds;
     const { uv,position } = geometry.attributes;
-    const repeat = type==='courtBlue' ? Math.max(1,Math.round((maxX-minX)/19)) : 1;
+    const repeat = type==='tennis' ? 4 : 1;
     for (let i=0; i<uv.count; i++) {
       const x = position.getX(i), z = position.getZ(i);
-      if(type==='gateConcrete')uv.setXY(i,x/14,z/14);
+      if(type==='sports')uv.setXY(i,x/8,z/8);
+      else if(type==='gateConcrete')uv.setXY(i,x/14,z/14);
       else if(type==='gateStone')uv.setXY(i,x/4,z/4);
       else if(type==='pavers') uv.setXY(i,x/2,z/2);
       else if(type==='trailBrick') uv.setXY(i,x/2.4,z/2.4);
@@ -269,6 +274,13 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
     box(x,y+5.8,z,0.74,0.25,0.74,'#ffefbd');
   }
 
+  const gym=items.find(i=>i.id==='building-28')?.layout;
+  if(gym){
+    box(gym.x,.174,gym.z+5,28,.2,10,'#dfd4bd');
+    for(let i=-14;i<=14;i++)box(gym.x+i,.276,gym.z+5,i%4?.015:.23,.004,10,'#ba9681');
+    for(let i=1;i<=10;i++)box(gym.x,.28,gym.z+i,28,.004,i%4?.015:.23,'#ba9681');
+  }
+  const gear=equipment(group,addBarrier);
   for (const f of geo.features) {
     const { groundType:t, kind, id } = f.properties;
     if (!['building','ground','corridor','stairs'].includes(kind)) continue;
@@ -295,29 +307,11 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
       if (t === 'water' || t === 'plazaSteps') {
         for (let i=1;i<r.length;i++) line(r[i-1],r[i],t==='water'?1.4:0.56,0.62,t==='water'?0.39:0.15,cream);
       }
-      if (t==='courtGreen'||t==='courtBlue') {
-        const {minX,maxX,minZ,maxZ} = bounds;
-        const count=Math.max(1,Math.round((maxX-minX)/19));
-        for (let i=0;i<count;i++) {
-          const x = minX+(i+0.5)*(maxX-minX)/count;
-          for (const s of [-1,1]) {
-            const z = s===1?minZ:maxZ;
-            site.post(x,2.02,z,0.17,3.4,0.17,'#285b69');
-            site.box(x,3.73,z+s*0.53,0.15,0.14,1.1,'#285b69');
-            site.box(x,3.96,z+s,1.85,1.16,0.1,cream);
-            site.post(x,3.52,z+s*1.36,0.51,0.09,0.51,'#d35f32');
-          }
-        }
-      }
-      if (id==='ground-32') {
-        for (const dz of [-52,52]) {
-          const z = track.z+dz;
-          for(const s of [-1,1]) box(track.x+3.66*s,1.65,z,0.18,2.5,0.18,cream);
-          box(track.x,2.9,z,7.5,0.19,0.19,cream);
-        }
-      }
+      if(t==='courtGreen'||t==='courtBlue')gear.court(sportType(id,t),bounds);
+      if(id==='ground-32')gear.goals(bounds);
     }
   }
+  gear.finish();
   const vacant = (x,z,gap) => {
     if ((Math.abs(x-eastGate.x)<32 && Math.abs(z-eastGate.z)<11) ||
         (Math.abs(x-296)<6 && Math.abs(z-track.z)<36)) return false;
@@ -442,18 +436,31 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
   }
 
   // Grandstand along the west straight and floodlights.
-  const stand=local(1612,354);
-  for (let i=0;i<7;i++) {
-    const h=0.48*(i+1);
-    box(stand.x+3-i,h/2,stand.z,1.01,h,56,i%2?'#d8c5aa':'#ede6d8');
+  for(let i=0;i<7;i++){
+    const h=.48*(i+1),x=stand.x+3-i;
+    for(const s of [-1,1]){
+      box(x,h/2,stand.z+s*14.6,1,h,26.8,i%2?'#d8c5aa':'#ede6d8');
+      box(x+.48,h-.03,stand.z+s*14.6,.04,.06,26.8,'#aa8872');
+    }
+    for(let j=0;j<3;j++){
+      const y=h-.32+j*.16;
+      box(x+(1-j)/3,y/2,stand.z,1/3,y,2.4,'#cbc7bc');
+    }
   }
-  addBarrier(stand.x,stand.z,7,56);
+  for(const s of [-1,1])addBarrier(stand.x,stand.z+s*14.6,7,26.8);
+  box(stand.x-4.2,1.68,stand.z,1.4,3.36,56,'#bebbb2');
+  addBarrier(stand.x-4.85,stand.z,.12,56);
+  for(const s of [-1,1])addBarrier(stand.x-4.2,stand.z+s*28,1.4,.12);
+  for(let i=-28;i<=28;i+=2)post(stand.x-4.85,3.86,stand.z+i,.06,1,.06,'#69737b');
+  for(const y of [3.86,4.36])box(stand.x-4.85,y,stand.z,.065,.065,56,'#69737b');
   for(const s of [-1,1]){
     for(const side of [-1,1]){
       const x=track.x+s*49, z=track.z+side*47;
       post(x,9,z,0.44,18,0.44,'#71818b');
       box(x,18,z,0.52,2.4,5,'#617688');
-      box(x-s*0.31,18,z,0.14,2,4.7,cream);
+      for(let i=-2;i<=2;i++)for(const j of [-.5,.5])
+        box(x-s*.31,18+j,z+i*.96,.14,.82,.86,cream,0,0,-s*.26);
+      addBarrier(x,z,.46,.46);
     }
   }
   const plaza=lakePlaza;

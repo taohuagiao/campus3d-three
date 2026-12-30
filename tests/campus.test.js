@@ -1369,3 +1369,30 @@ test('教学楼高层连廊贯通一至四教并在四教南端收口',()=>{
     assert.ok(campus.teaching.blocked(x,last.s,.39,y));
   }
 });
+
+test('体育馆正门进入中间门厅，左转篮球馆、右转羽毛球馆',()=>{
+  const gym=campus.itemMap.get('building-28');
+  const {x,z,deck}=gym.layout;
+  const clear=(u,v)=>{
+    assert.equal(collides(campus.obstacles,x+u,z+v,.75,deck),false,[u,v].join(','));
+    assert.equal(campus.floorAt(x+u,z+v,deck),deck);
+  };
+  for(let i=0;i<=20;i++)clear(0,-i*.2);
+  for(const side of [-1,1]){
+    const room=gym.rooms.find(r=>r.label===(side<0?'篮球馆':'羽毛球馆'));
+    assert.ok((room.position[0]-x)*side>2.5);
+    for(let i=1;i<=50;i++)clear(side*i*.2,-4);
+  }
+  assert.ok(collides(campus.obstacles,x,z-7.8,.44,deck));
+});
+
+test('看台中央通道连续上升，座区与球架底座有碰撞',()=>{
+  const {x,z}=local(1612,354);
+  for(let i=0;i<21;i++){
+    const u=x+3.5-(i+.5)/3;
+    assert.equal(collides(campus.obstacles,u,z,.44),false);
+    assert.ok(Math.abs(campus.floorAt(u,z)-.16*(i+1))<1e-5);
+  }
+  assert.ok(collides(campus.obstacles,x,z+4,.44));
+  assert.ok(collides(campus.obstacles,64.13,-137.64,.44));
+});
