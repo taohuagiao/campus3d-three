@@ -1489,3 +1489,29 @@ test('12号宿舍白模各层门洞从公共走廊独立可达，两侧连廊贯
     }
   }
 });
+
+test('西湖水面与护岸使用校园对数深度，近景动画可更新，湖心禁止通行',()=>{
+  const water=campus.group.children.find(m=>m.material?.uniforms?.mask&&m.name==='西湖');
+  assert.ok(water?.material.isShaderMaterial);
+  const {vertexShader,fragmentShader,uniforms}=water.material;
+  assert.match(vertexShader,/#include <common>/);
+  for(const [stage,source] of [['vertex',vertexShader],['fragment',fragmentShader]]){
+    assert.ok(source.includes(`#include <logdepthbuf_pars_${stage}>`));
+    assert.ok(source.includes(`#include <logdepthbuf_${stage}>`));
+  }
+  const cam=new THREE.PerspectiveCamera(55,1,.12,14000);
+  cam.position.set(-107,2,75);cam.lookAt(-200,0,75);cam.updateMatrixWorld();
+  assert.ok(campus.westLake.animate(.05,cam));
+  assert.ok(uniforms.time.value>0);
+  cam.position.set(400,20,75);cam.updateMatrixWorld();
+  assert.equal(campus.westLake.animate(.05,cam),false);
+  const ray=new THREE.Raycaster(new THREE.Vector3(-168,10,85),new THREE.Vector3(0,-1,0));
+  assert.ok(ray.intersectObject(water).length);
+  assert.ok(collides(campus.obstacles,-168,85));
+  const bank=campus.group.getObjectByName('西湖 · 混凝土压顶与水线');
+  const p=bank.geometry.attributes.position;
+  for(let i=18;i<p.count;i+=24*13){
+    const x=(p.getX(i)+p.getX(i+1)+p.getX(i+2))/3,z=(p.getZ(i)+p.getZ(i+1)+p.getZ(i+2))/3;
+    assert.ok(Math.abs(campus.westLake.height(x,z)-.62)<.001);
+  }
+});

@@ -323,11 +323,25 @@ export function registerCampus(source) {
 
   // Trace the two inner banks separately. Leave room for the promenade
   // between the west lake and the fourth teaching block.
-  shape(28,[[553,684],[569,679],[594,682],[611,694],[622,716],[633,766],
+  // Round only the last few pixels at each bend. The water, collision and
+  // Blender bank generator must all consume this same closed contour.
+  function roundShore(points){
+    return points.flatMap(([x,y],i)=>{
+      const toward=([a,b])=>{
+        const t=Math.min(.32,7/Math.hypot(a-x,b-y));
+        return [x+(a-x)*t,y+(b-y)*t];
+      };
+      const [ax,ay]=toward(points.at(i-1)),[bx,by]=toward(points[(i+1)%points.length]);
+      return [0,.25,.5,.75,1].map(t=>[
+        x+(ax-x)*(1-t)**2+(bx-x)*t*t,y+(ay-y)*(1-t)**2+(by-y)*t*t
+      ]);
+    });
+  }
+  shape(28,roundShore([[553,684],[569,679],[594,682],[611,694],[622,716],[633,766],
     [641,792],[661,797],[674,814],[696,832],[718,842],[746,846],[773,842],
     [788,836],[810,840],[838,849],[868,853],[882,861],[883,928],[877,944],
     [863,951],[815,951],[770,946],[730,935],[691,919],[658,897],[626,870],
-    [602,840],[580,803],[565,768],[553,731],[550,705]]);
+    [602,840],[580,803],[565,768],[553,731],[550,705]]));
   shape(29,[[1097,872],[1116,863],[1128,847],[1133,824],[1143,814],[1161,817],
     [1177,833],[1191,856],[1194,877],[1186,890],[1149,912],[1110,936],[1097,935]]);
   shape(30,[[646,354],[651,331],[660,320],[679,318],[709,321],[722,328],

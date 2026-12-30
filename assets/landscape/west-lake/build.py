@@ -4,6 +4,7 @@ from pathlib import Path
 root=Path(__file__).resolve().parent
 rows=json.loads((root/'sections.json').read_text())
 bpy.ops.wm.read_factory_settings(use_empty=True)
+bpy.context.preferences.filepaths.save_version=0
 materials=[]
 for name,color in [('湿水线',(0.16,.105,.052)),('砂岩色混凝土',(.55,.32,.15)),('压顶',(.68,.43,.22)),('岸坡',(.21,.36,.065))]:
     mat=bpy.data.materials.new(name)
