@@ -68,9 +68,7 @@ export function sign(group, caption, x, y, z, w, h, yaw = 0, color = '#173041') 
 
 const white = palette.ivory;
 const stone = '#e5dbca';
-const red = '#be6e4e';
 const metal = '#475971';
-const glass = '#5789a2';
 
 function facade(category) {
   const dorm = category === 'dorm';
@@ -164,7 +162,6 @@ export function detailBuilding(props, rings, batch, group, base, first) {
       box(cx+dx,base+3.22,minZ-.39,3.65,.21,1.12,white);
     }
   }
-  let longest = 0, entrance;
   for (const ring of rings) {
     for (let i = 1; i < ring.length; i++) {
       const [a, b] = ring[i - 1], [c, d] = ring[i];
@@ -216,21 +213,12 @@ export function detailBuilding(props, rings, batch, group, base, first) {
       for (let j = 0; j < bays; j += step) {
         box(a + (c-a)*j/bays, base+h/2, b + (d-b)*j/bays, dorm ? 0.5 : 0.86, h, dorm ? 1.9 : 1.2, white, angle);
       }
-      if (ring === rings[0] && z > cz && Math.abs(b-d) < 1 && len > longest) {
-        longest = len;
-        entrance = [x, z];
-      }
     }
   }
   if (lab || !first || maxX - minX < 18) return;
-  if (entrance && id !== 'building-27') {
-    const [x,z] = entrance;
-    box(x, base+2.1, z+0.3, 6, 4.2, 0.7, metal);
-    for (const dx of [-2,-0.67,0.67,2]) box(x+dx, base+2, z+0.72, 1.21, 3.6, 0.2, glass);
-    box(x, base+4.1, z+1.6, 9, 0.5, 3.6, white);
-    box(x, base+4.65, z+0.5, 8, 1, 1.3, red);
-    sign(group, props.name, x, base+4.65, z+1.18, 5.3, 0.82, 0, '#fffdf7');
-  } else if (id === 'building-27') {
+  // Entry halls already own the doors. The longest footprint edge can
+  // face a different street, and cannot establish a second entrance.
+  if (id === 'building-27') {
     const {x,z}=canteenDoor;
     for(const s of [-1,1]){
       box(x-.4,base+6.4,z+s*2.14,1,4.2,.88,white);
