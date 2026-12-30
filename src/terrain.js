@@ -1,3 +1,4 @@
+import {turf} from './vegetation.js';
 import { terraceHeight } from './terraces.js';
 import { gate, streetBeds, local } from './survey.js';
 import * as THREE from 'three';
@@ -277,11 +278,7 @@ export function buildTerrainMesh(terrain, baseRing) {
   geometry.setIndex(new THREE.BufferAttribute(indices, 1));
   geometry.computeVertexNormals();
 
-  const material = new THREE.MeshStandardMaterial({
-    vertexColors: true,
-    roughness: 0.96,
-    metalness: 0,
-  });
+  const material=turf(geometry);
   const mesh = new THREE.Mesh(geometry, material);
   mesh.name = 'terrain';
   mesh.receiveShadow = true;

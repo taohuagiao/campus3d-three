@@ -1,11 +1,12 @@
-import {DodecahedronGeometry,MeshBasicMaterial} from 'three';
+import {garden} from './vegetation.js';
+import {MeshBasicMaterial} from 'three';
 import {builder,paint,round,texture} from './indoor-kit.js';
 import {parkedCar} from './parked-car.js';
 import {local,courts} from './survey.js';
 import {terraceHeight} from './terraces.js';
 
 export function buildDormLane(group,obstacles){
-  const {box,finish}=builder(),leaf=new DodecahedronGeometry(.5);
+  const {box,finish}=builder(),plants=garden();
   const steel=0x334657,white=0xeae9df;
   const ground=p=>terraceHeight(p.x,p.z)+.3;
   function block(x,z,w,d){
@@ -67,15 +68,12 @@ export function buildDormLane(group,obstacles){
     const h=ground(p),base=ground(q)-.32;
     box(q.x-.2,base+.31,q.z,.42,.98,1.22,0xaaa899);
     box(q.x-.2,base+.82,q.z,.49,.09,1.22,0xd5cdbd);
-    for(let j=0;j<2;j++)box(p.x-j*.77,h+.38+j*.31,p.z,1.83,1.42,1.92,
-      [0x547036,0x75983d,0x496a34][(i+j)%3],paint,i,0,j,leaf);
-    if(i%6===0){
-      box(p.x,h+2,p.z,.22,4,.22,0x785944,paint,0,0,0,round);
-      box(p.x,h+4,p.z,4.1,3.32,4.3,0x517a41,paint,i,0,i,leaf);
-    }
+    for(let j=0;j<2;j++)plants.bush(p.x-j*.77,h+.38+j*.31,p.z,1.83,1.42,1.92,0x547036,i);
+    if(i%6===0)plants.tree(p.x,h-.2,p.z,.73,false,.62);
   }
   for(const v of [456,503,548,578])lamp(1271,v);
   const mesh=finish();
   mesh.name='热血运动场 · 宿舍门廊与停车带';
   group.add(mesh);
+  plants.finish(group);
 }

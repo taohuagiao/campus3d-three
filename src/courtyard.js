@@ -1,9 +1,10 @@
-import {DodecahedronGeometry,MeshBasicMaterial} from 'three';
+import {garden} from './vegetation.js';
+import {MeshBasicMaterial} from 'three';
 import {builder,paint,round,texture} from './indoor-kit.js';
-const canopy=new DodecahedronGeometry(.5);
+
 
 export function courtyard([north,south,third],group){
-  const {box,finish}=builder();
+  const {box,finish}=builder(),plants=garden();
   const x=north.west+.15,a=north.s,b=south.n,end=b-4.7;
   const iron=0x252631,brick=0xb96951,cap=0xe8e1cf;
   const pole=(x,y,z,w,h,c,rx=0,rz=0)=>box(x,y,z,w,h,w,c,paint,rz,0,rx,round);
@@ -48,27 +49,23 @@ export function courtyard([north,south,third],group){
   for(const side of [-1,1])box(path+side*1.22,.032,b-6.43,.085,.08,4.46,cap);
   for(const [u,v,w] of [[x-4,b-12.7,.17],[x-17,b-6,.45],[x-25,b-6,.19],[x+4,a+4,.16],[x+13,b-6,.17]]){
     solids.push([u-w,v-w,u+w,v+w]);
-    pole(u,2.7,v,w,5.4,0x715442);
+    plants.tree(u,0,v,1,false,.78);
     pole(u,.65,v,w+.025,1.35,0xe4dfce);
     for(const s of [-1,1]){
       pole(u+s*.55,1.18,v,.069,2.68,0x806348,0,s*.43);
       pole(u,1.18,v+s*.55,.069,2.68,0x806348,-s*.43);
     }
     pole(u,2.29,v,w+.19,.12,0x574634);
-    for(let j=0;j<11;j++){
-      const t=j*2.4,r=j%3*.78;
-      box(u+Math.cos(t)*r,5.15+j%4*.42,v+Math.sin(t)*r,2.9,2.34,2.8,
-        [0x608434,0x769840,0x476f36][j%3],paint,t,0,t,canopy);
-    }
   }
-  wisdomSquare(south,third,{box,pole,fence,solids});
+  wisdomSquare(south,third,{box,pole,fence,solids,plants});
   const court=finish();
   court.name='教学楼庭院 · 西门与智慧广场';
   group.add(court);
+  plants.finish(group);
   return {blocked:(u,v,r)=>solids.some(([l,n,h,s])=>u>l-r&&u<h+r&&v>n-r&&v<s+r)};
 }
 
-function wisdomSquare(north,south,{box,pole,fence,solids}){
+function wisdomSquare(north,south,{box,pole,fence,solids,plants}){
   const west=north.west+.4,east=south.left,a=north.s,b=south.n;
   const gate=-85.06,stone=0xd4c8b2;
   const pave=(l,r,u,v,c=stone,h=.07)=>box((l+r)/2,h/2-.01,(u+v)/2,r-l,h,v-u,c);
@@ -91,31 +88,16 @@ function wisdomSquare(north,south,{box,pole,fence,solids}){
     pave(west+2.92,west+3.08,start,end,0x99988b,.17);
     for(let v=start+.9;v<end;v+=2.55){
       tree(west+1.3,v,5.8+.8*Math.sin(v),true);
-      box(west+1.7,.69,v+.86,1.23,1.18,1.25,0x597e24,paint,0,v,0,canopy);
+      plants.bush(west+1.7,.69,v+.86,1.23,1.18,1.25,0x597e24,v);
     }
   }
   function tree(u,v,h,palm){
     solids.push([u-.24,v-.24,u+.24,v+.24]);
-    pole(u,h/2,v,palm?.39:.18,h,0x83705b);
+    plants.tree(u,0,v,h/(palm?7.4:5.8),palm,palm?.75:.49);
     pole(u,.61,v,palm?.49:.2,1.23,palm?0xa39983:0xe4e0cd);
     for(const side of [-1,1]){
       pole(u+side*.53,1.1,v,.062,2.5,0x66513c,0,side*.45);
       pole(u,1.1,v+side*.53,.062,2.5,0x66513c,-side*.45);
-    }
-    if(palm){
-      for(let i=0;i<12;i++){
-        const t=i*2.4,up=.6+i%3*.34;
-        for(let k=0;k<6;k++){
-          const d=(k+.5)/6,y=up*4*d*(1-d)-d;
-          box(u+Math.sin(t)*d*2.9,h+y,v+Math.cos(t)*d*2.9,
-            .11+.63*Math.sin(d*Math.PI),.085,.76,i%2?0x527625:0x385f2e,
-            paint,0,t,Math.atan((1-4*up*(1-2*d))/2.9));
-        }
-      }
-    }else for(let k=0;k<7;k++){
-      const t=k*2.4;
-      box(u+Math.cos(t)*.8,h+.55*Math.sin(k),v+Math.sin(t)*.8,1.98,2.14,1.96,
-        [0x597635,0x66843b,0x456933][k%3],paint,t,0,t,canopy);
     }
   }
   for(let i=0;i<5;i++){

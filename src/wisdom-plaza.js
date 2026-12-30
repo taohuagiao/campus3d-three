@@ -65,7 +65,8 @@ export function plazaStone(){
 }
 
 export function buildWisdomPlaza(group,batch,obstacles,map){
-  const {box,post,crown}=batch;
+  const {box,post,garden}=batch;
+  const crown=garden.bush;
   const pos=[],uv=[],colors=[],index=[];
   const steps=192;
   function band(r0,y0,r1,y1,color,rows,tiles,from=start,to=end){
@@ -147,12 +148,7 @@ export function buildWisdomPlaza(group,batch,obstacles,map){
     const [x,z]=plazaPoint(59.65,start+.012+i*.0227);
     crown(x,base+.85,z,2.6,2.3+.4*Math.sin(i),2.4,i%3?'#54703b':'#648048',i);
     if(i%9!==4)continue;
-    post(x,base+3.22,z,.41,7.6,.41,'#96816b');
-    for(let j=0;j<13;j++){
-      const yaw=j*2.4+i;
-      crown(x+Math.sin(yaw)*1.38,base+6.88+.42*(j%3),z+Math.cos(yaw)*1.38,
-        .96,.44,3.9,j%2?'#708d42':'#49814b',yaw,.46-.28*(j%3));
-    }
+    garden.tree(x,base-.2,z,.94,true);
   }
   for(const a of [.23,.5,.78,1.0]){
     const [x,z]=plazaPoint(101,a);
@@ -166,9 +162,7 @@ export function buildWisdomPlaza(group,batch,obstacles,map){
     box(x,.29,z,6.4,.32,2.1,'#b7ac99',a);
     box(x,.46,z,6,.04,1.76,'#70583f',a);
     }
-    post(x,2.88,z,.39,5,.39,'#765c40');
-    crown(x,6,z,6.2,5.5,6.3,'#477545',a);
-    crown(x+1.8,5.5,z-.6,4.6,4.4,5.4,'#608244',a+.5);
+    garden.tree(x,.43,z,1);
     const planter=[[-3.2,-1],[3.2,-1],[3.2,1],[-3.2,1]].map(([u,v])=>
       [x+u*Math.cos(a)+v*Math.sin(a),z-u*Math.sin(a)+v*Math.cos(a)]);
     if(a!==.23)obstacles.push([planter]);

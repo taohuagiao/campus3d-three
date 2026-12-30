@@ -46,7 +46,7 @@ export function stoneMaterial(){
   return new THREE.MeshLambertMaterial({map});
 }
 
-export function buildRear(group,{box,post,crown},obstacles,tree){
+export function buildRear(group,{box,post,garden:{bush:crown}},obstacles,tree){
   const metal='#a2afb2', limestone='#dbd5c8', granite='#ada89b';
   const block=(x1,z1,x2,z2)=>obstacles.push([[[x1,z1],[x2,z1],[x2,z2],[x1,z2],[x1,z1]]]);
   const stone=stoneMaterial();

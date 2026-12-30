@@ -1,3 +1,4 @@
+import {garden,turf} from './vegetation.js';
 import {sportType} from './sports.js';
 import { dormSpan, dormFootprint } from './dorm-access.js';
 import {createStoreys} from './storeys.js';
@@ -146,7 +147,8 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
     // Keep the original width while matching pavement and height at road junctions.
     const roadPaving=style===GROUND_STYLES.road;
     const plazaMaterial=['courtBlue','courtGreen','sports','track','field'].includes(props.groundType)||square||props.id==='ground-60'||trail==='gateConcrete'||trail==='gateStone';
-    const material = plazaMaterial ? new THREE.MeshStandardMaterial({map,roughness:.81}) : roadPaving && !trail ? roadMaterial : new THREE.MeshLambertMaterial(map ? {map} : {color:style.color});
+    const lawn=props.groundType==='base'||props.groundType==='green';
+    const material = lawn?turf(geometry):plazaMaterial ? new THREE.MeshStandardMaterial({map,roughness:.81}) : roadPaving && !trail ? roadMaterial : new THREE.MeshLambertMaterial(map ? {map} : {color:style.color});
     if(props.id==='ground-60'){
       const {position,uv}=geometry.attributes;
       for(let i=0;i<position.count;i++)uv.setXY(i,position.getX(i)/6,position.getZ(i)/6);
@@ -449,6 +451,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   group.name = 'campus';
   const materials = buildingMaterials(Object.keys(CATEGORY_COLORS));
   const batch = createBatch(group);
+  batch.garden=garden();
   const surface = surfaces();
   const roadMaterial = new THREE.MeshLambertMaterial({color:GROUND_STYLES.road.color});
   const oldStair=new THREE.Group();
@@ -549,6 +552,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   }
   landscape(geojson, terrain, group, batch, obstacles, items);
   batch.finish();
+  batch.garden.finish(group);
   const ground = groundFeatures.flatMap(f => {
     if(wisdom && oldPlazaLayer(f.properties.id))return [];
     const style=GROUND_STYLES[f.properties.paving ?? f.properties.groundType];

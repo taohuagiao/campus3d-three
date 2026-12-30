@@ -1,3 +1,4 @@
+import {garden} from './vegetation.js';
 import {parkedCar} from './parked-car.js';
 import * as T from 'three';
 import {builder,texture,timber,shade,sign,paint,lit,round} from './indoor-kit.js';
@@ -542,14 +543,15 @@ function street(){
   }
   parkedCar(box,-344.15,74.2,.13,0x454659);
   box(-344.15,.055,74.2,6.1,.115,3.6,0x9c9994);
-  const foliage=new T.IcosahedronGeometry(.5,1);
+  const plants=garden();
   for(const u of [-352,-338,-327]){
     box(u,.17,62,5.45,.34,1.01,0xddc6ac);
-    for(let k=-5;k<=5;k++)box(u+k*.45,.52,62,.86,.62+.08*Math.sin(k*4),.91,k%2?0x77a044:0x63954a,paint,0,k,0,foliage);
-    box(u,2,62,.17,4,.17,0x88604b,paint,0,0,0,round);
-    for(let k=0;k<6;k++)box(u+Math.cos(k)*.85,3.9+.44*Math.sin(2*k),62+Math.sin(k)*.78,2,2.63,2.2,k%2?0x699953:0x83ae59,paint,0,k,0,foliage);
+    for(let k=-5;k<=5;k++)plants.bush(u+k*.45,.52,62,.86,.62+.08*Math.sin(k*4),.91,0x77a044,k);
+    plants.tree(u,.27,62,.69,false,.54);
   }
-  return finish();
+  const group=finish();
+  plants.finish(group);
+  return group;
 }
 
 // The low shop wing is on the viewer's left when looking at the north entrance.
@@ -609,18 +611,13 @@ function forecourt(legacy){
     parkedCar(box,x,z,.153,color);
     for(const side of [-1,1])box(x,.154,z+side*1.49,5.17,.008,.075,cream);
   }
-  const crown=new T.IcosahedronGeometry(.5,1);
+  const plants=garden();
   for(const [x,z] of saplings){
-    box(x,2.23,z,.17,4.45,.17,0x79604c,paint,0,0,0,round);
+    plants.tree(x,.13,z,.76,false,.52);
     box(x,.73,z,.188,1.46,.188,cream,paint,0,0,0,round);
     for(let k=0;k<3;k++){
       const a=k*Math.PI*2/3;
       box(x+.44*Math.cos(a),1.09,z-.44*Math.sin(a),.069,2.09,.069,0x765639,paint,.44,a);
-    }
-    for(let k=0;k<9;k++){
-      const a=2.4*k;
-      box(x+Math.cos(a)*.84,4.24+.57*Math.sin(2*a),z+Math.sin(a)*.84,2.11,2.37,2.14,
-        [0x466e32,0x729449,0x587b36][k%3],paint,0,a,0,crown);
     }
   }
   for(const z of [35.7,36.3]){
@@ -629,6 +626,7 @@ function forecourt(legacy){
     box(-302.3,1.35,z,.59,.08,.61,0x35404a);
   }
   const group=finish();
+  plants.finish(group);
   const skin=old.finish();legacy.push(skin);group.add(skin);
   group.name='第一食堂 · 北门及商铺入口';
   return group;

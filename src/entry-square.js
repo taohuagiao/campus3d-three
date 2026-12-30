@@ -21,7 +21,7 @@ export function squareFloor(x,z,rings){
 }
 
 export function buildSquare(r,batch,group,obstacles){
-  const {box,crown}=batch;
+  const {box,garden:{bush:crown}}=batch;
   const {x,z}=garden;
   // The only gap at the south end faces the canteen, west of the display.
   const fieldstone=stoneMaterial();
@@ -97,7 +97,7 @@ export function buildSquare(r,batch,group,obstacles){
 }
 
 // The front faces north. Positive horizontal offsets point towards the canteen.
-function buildSquareEnd({box,crown,post},group,obstacles){
+function buildSquareEnd({box,garden:{bush:crown,tree}},group,obstacles){
   const {x}=garden, end=local(1117,415.5).z;
   const screen=new THREE.Group();
   screen.name='广场社会主义核心价值观宣传牌';
@@ -165,7 +165,6 @@ function buildSquareEnd({box,crown,post},group,obstacles){
   for(const u of [-4.7,-2.8,2.3,4.9]){
     const z=end+3.2+Math.abs(u)*.45;
     const h=terraceHeight(x-u,z);
-    post(x-u,h+2.2,z,.26,5.1,.26,'#74543b');
-    crown(x-u,h+5.15,z,5.2,4.6,4.8,u>0?'#527c3c':'#446b39');
+    tree(x-u,h,z,.87);
   }
 }

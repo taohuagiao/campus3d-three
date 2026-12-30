@@ -4,7 +4,7 @@ import { stoneMaterial } from './library-rear.js';
 
 const {low,high}=courtBend;
 
-export function buildBend(group,{post,crown},obstacles){
+export function buildBend(group,{post,garden},obstacles){
   // The bank has a grass shoulder above the exposed stone lower face.
   const stone=stoneMaterial();
   function facing(p,q,r,s,offset=0){
@@ -47,8 +47,7 @@ export function buildBend(group,{post,crown},obstacles){
   })]);
   for(const u of [1180,1193,1206,1219,1231]){
     const p=local(u,639);
-    post(p.x,high+1.8,p.z,.28,4,.28,'#80604d');
-    crown(p.x,high+4.4,p.z,5.8,3.8,5.4,'#588049');
+    garden.tree(p.x,high,p.z,.76);
   }
   for(const [u,v,y] of [[1236,637,high],[1258,640,low]]){
     const p=local(u,v);

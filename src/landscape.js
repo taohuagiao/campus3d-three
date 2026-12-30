@@ -10,7 +10,6 @@ import { distanceToRing, pointInPolygon, polygonRings, ringBounds, ringToLocal }
 import { sign } from './architecture.js';
 
 const cream = '#fffaec';
-const palette = ['#599350','#648f47','#82ad51','#337a55','#4b935c','#8eb953','#407954'];
 function randomSource(seed) {
   return () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
 }
@@ -228,7 +227,8 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
     (courtyard&&x>courtyard.min.x&&x<courtyard.max.x&&z>courtyard.min.z&&z<courtyard.max.z);
   const { box, post, crown } = batch;
   const raised=draw=>(x,y,z,...args)=>draw(x,y+terraceHeight(x,z),z,...args);
-  const site={box:raised(box),post:raised(post),crown:raised(crown)};
+  const plantsKit=batch.garden;
+  const site={box:raised(box),post:raised(post),crown:raised(plantsKit.bush)};
   const rng = randomSource(690);
   const blocks = [];
   const roads = [], crossings = [];
@@ -247,25 +247,18 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
     }
   };
   function tree(x,z,size,outer=false) {
-    const y = Math.max(outer ? -10 : 0, terrain.heightAtLocal(x,z));
-    const tone = palette[Math.floor(rng()*palette.length)];
-    const rotation=rng()*6;
+    const y=outer?terrain.heightAtLocal(x,z):Math.max(terraceHeight(x,z),terrain.heightAtLocal(x,z));
+    // Keep the existing layout RNG sequence independent of model complexity.
+    rng();rng();
     if(!outer&&clearEntry(x,z))return;
-    post(x,y+size*2,z,size*0.52,size*4.3,size*0.52,'#946949');
-    crown(x,y+size*5.2,z,size*6.7,size*7.1,size*6.9,tone,rotation,0.27);
-    if (!outer) {
-      crown(x+size*1.7,y+size*4.6,z+size,4.4*size,size*5.2,size*4.8,tone,1.7);
-      crown(x-size,y+size*6.6,z-size,4.8*size,size*5.7,size*4.9,tone,2.2);
+    plantsKit.tree(x,y,z,size);
+    if(!outer)for(let i=0;i<4;i++){
+      const u=x+.51*Math.sin(1.57*i),v=z+.51*Math.cos(1.57*i);
+      plantsKit.grass(u,Math.max(terraceHeight(u,v),terrain.heightAtLocal(u,v)),v);
     }
   }
   function palm(x,z) {
-    const y = Math.max(0,terrain.heightAtLocal(x,z));
-    post(x,y+3.85,z,0.44,7.7,0.44,'#987454');
-    for (let i=0; i<10; i++) {
-      const a=i*2.4, up=i%2;
-      crown(x+Math.sin(a)*1.65,y+7.3+up,z+Math.cos(a)*1.65,1.3,0.55,4.8,
-        up?'#83aa3f':'#468541',a,up?-0.29:0.35);
-    }
+    plantsKit.tree(x,Math.max(terraceHeight(x,z),terrain.heightAtLocal(x,z)),z,1,true);
   }
   function lamp(x,z) {
     const y = Math.max(0,terrain.heightAtLocal(x,z));
@@ -389,9 +382,8 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
     if(grove.some(([a,b])=>Math.hypot(x-a,z-b)<5))continue;
     grove.push([x,z]);
     const y=terrain.heightAtLocal(x,z),h=3.2+plants()*3.1;
-    post(x,y+h/2,z,.32,h,.32,'#785742');
-    crown(x,y+h,z,5.9,h,6.1,palette[Math.floor(plants()*palette.length)],plants()*6);
-    crown(x+1.1,y+.87*h,z-.9,4.3,3.9,4.5,'#548041');
+    plants();plants();
+    plantsKit.tree(x,y,z,h/5.8);
   }
   for(let i=0; i<5200;i++) {
     const x=rng()*1600-800, z=rng()*1340-670;
@@ -399,10 +391,7 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
     tree(x,z,1.05+rng()*1.65,true);
   }
 
-  // Low-poly distant groves: one instanced canopy batch, no shadow pass.
   const forest=randomSource(2319);
-  const crowns=[];
-  const tint=new THREE.Color();
   for(let i=0;i<42000;i++){
     const x=(forest()-.5)*4200,z=(forest()-.5)*4200;
     const radius=Math.hypot(x,z);
@@ -412,21 +401,9 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
     if(terrain.rawElevationLocal(x,z)+terrain.referenceElevation<=0)continue;
     const size=6+forest()*6;
     const y=terrain.surfaceAtLocal(x,z);
-    crowns.push([x,y+size*.32,z,size,forest(),forest()]);
+    plantsKit.tree(x,y,z,size*.18,false,size*.28);
+    forest();forest();
   }
-  const distant=new THREE.InstancedMesh(new THREE.OctahedronGeometry(1),
-    new THREE.MeshLambertMaterial({flatShading:true}),crowns.length);
-  distant.name='远景林带';
-  const treePose=new THREE.Object3D();
-  crowns.forEach(([x,y,z,size,angle,tone],i)=>{
-    treePose.position.set(x,y,z);
-    treePose.scale.set(size,size*(.86+tone*.55),size*.94);
-    treePose.rotation.y=angle*Math.PI;
-    treePose.updateMatrix();
-    distant.setMatrixAt(i,treePose.matrix);
-    distant.setColorAt(i,tint.set(palette[Math.floor(tone*palette.length)]).multiplyScalar(.86+angle*.22));
-  });
-  group.add(distant);
 
   // Trees in the narrow verge between the lane and fence, clear of the gate.
   for(const v of [451,464,477,506,519,532,545,558,571,584]){
