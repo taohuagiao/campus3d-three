@@ -138,7 +138,7 @@ def edge(k,p,L,style,openings,sign):
                         b('Gallery.Header','tile',u,.12,z+H-.48,w,.3,.48)
                         b('Gallery.Pier','tile',start+j*w+.13,.13,z,min(.26,w),.3,H-.48)
                         if f:railing(k,u,.1,z,w,dict(railHeight=1.12,railWall=.86))
-                        elif w>.55:grille(k,u+.12,.14,z,w-.26,H-.48)
+                        elif style!='open-court' and w>.55:grille(k,u+.12,.14,z,w-.26,H-.48)
                 b('Base.Trim','stone',x,.11,-.16,length,.26,.46)
             if end>stop:b('Link.Header','tile',(stop+end)/2,.12,z+H-.31,end-stop,.3,.31)
             start=max(start,end)
@@ -195,6 +195,7 @@ def shell(k,p,rings,rng):
                     pos=h
             else:
                 style='gable' if not index and v and L>10 and (abs(a-p['x'])>p['width']/2-.1 or sign is not None) else 'gallery'
+                if index and p['n']==12:style='open-court'
                 edge(k,p,L,style,holes,sign)
             k.rotate(mark,a,-b,math.atan2(-v,u))
 

@@ -365,8 +365,8 @@ export function createStoreys(item,hall){
     }
   }
   for(const stair of flights){
-    const {x:a,z:b,dir=1,half=2,sharedSides=false}=stair;
-    const sideHeight=sharedSides?H:H*levels;
+    const {x:a,z:b,dir=1,half=2}=stair;
+    const sideHeight=H*levels;
     for(const s of [-1,1]){
       box(a+half*s,sideHeight/2,b+dir*end/2,.11,sideHeight,end,wall);
       blocks.push([a+half*s,b+dir*end/2,.06,end/2]);

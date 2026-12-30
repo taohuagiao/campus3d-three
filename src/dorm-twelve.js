@@ -4,7 +4,7 @@ import {ringBounds} from './geo.js';
 // Intervals are zero-based exterior bays [first, end). The west bridge
 // excludes 4.51 m on each side of its axis in build_all_dorms.py.
 const wings=[
-  {dir:-1, depth:9.6, spans:[[0,2],[3,23]]},
+  {dir:-1, depth:9.6, spans:[[0,23]]},
   {dir: 1, depth:10.2, spans:[[0,18]]}
 ];
 const pitch=4.3,door=1.6;
@@ -27,10 +27,11 @@ export function courtyardTwelve(main){
     }
     return rooms;
   }
-  // The third north bay is the existing stair screen. The two adjacent
-  // party walls enclose the stair, with a recessed landing facing the court.
-  const bay=(maxX-northStart)/Math.round((maxX-northStart)/pitch);
-  const stair={x:northStart+2.5*bay,z:minZ+5.5,dir:-1,half:bay/2,sharedSides:true};
+  // West connector: leave the through lane on the outside and open
+  // both flights onto the same landing at the south end of the stair.
+  const court=ringBounds(main[1]);
+  const half=1.6;
+  const stair={x:court.minX-.4-half,z:court.cz+2.75,dir:-1,half};
   const rooms=rows(wings);
   const custom=new Map([...overrides].map(([f,defs])=>[f,rows(defs)]));
   return {rooms,stair,roomsAt:l=>l===0?[]:custom.get(l+1)??rooms};

@@ -1432,14 +1432,17 @@ test('八号实训楼正门、坡道和一层天井相通，楼上保留护栏',
 test('12号宿舍白模各层门洞从公共走廊独立可达，两侧连廊贯通',()=>{
   const a=campus.interiors.find(area=>area.dormId===22);
   assert.deepEqual(a.roomsAt(0),[]);
-  assert.equal(a.rooms.length,40);
+  assert.equal(a.rooms.length,41);
   const north=a.rooms.filter(r=>r.dir===-1),south=a.rooms.filter(r=>r.dir===1);
-  assert.equal(north.length,22);
+  assert.equal(north.length,23);
   assert.equal(south.length,18);
   const {main}=campus.itemMap.get('building-22').layout;
-  const edge=Math.min(...main[0].map(([,z])=>z));
-  assert.ok(Math.abs(a.stair.z-5.5-edge)<.001);
-  for(const row of [[...north.slice(0,2),{x:a.stair.x,w:a.stair.half*2},...north.slice(2)],south]){
+  const west=Math.min(...main[1].map(([x])=>x));
+  const {x:sx,z:sz,half,dir}=a.stair;
+  assert.equal(dir,-1);
+  assert.ok(sx+half<west&&sx+half>west-.5);
+  assert.ok(sz-5.5>153.1&&sz<165.68);
+  for(const row of [north,south]){
     for(let i=1;i<row.length;i++)
       assert.ok(Math.abs(row[i].x-row[i-1].x-(row[i].w+row[i-1].w)/2)<.001);
   }
@@ -1447,6 +1450,8 @@ test('12号宿舍白模各层门洞从公共走廊独立可达，两侧连廊贯
   for(let l=1;l<a.levels;l++){
     const y=a.ground+l*a.H,rooms=a.roomsAt(l);
     const clear=(x,z)=>a.floor(x,z,y)===y&&!a.blocked(x,z,.44,y);
+    // Both flights discharge directly onto the west connector.
+    for(const dx of [-1,1])for(let x=sx+dx;x>=-242;x-=.1)assert.ok(clear(x,sz+1));
     // Flood only the public space. A route through another bedroom cannot pass.
     const queue=[[Math.round((a.stair.x-1)*2)/2,Math.round((a.stair.z+1)*2)/2]],seen=new Set(),reachable=new Set();
     for(let i=0;i<queue.length;i++){
