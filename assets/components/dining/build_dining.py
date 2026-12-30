@@ -90,6 +90,38 @@ def ac(x,y,h):
     for i in range(10):B('Plant.Fin','steel',x-.13,y-.27,h+.12+i*.054,.57,.036,.019)
     for s in [-1,1]:B('Plant.Support','steel',x+s*.37,y,h-.05,.051,.68,.05)
 
+def plaza_stair():
+    # The outer flight starts at the plaza, returns against the dining wall.
+    x,z=-358,45.45
+    run,width,depth=3.3,1.65,4.95
+    B('Plaza.West','tile',-363,-z,0,.2,4.3,T)
+    B('Plaza.South','tile',-359.5,-47.6,0,7,.2,H)
+    B('Plaza.Roof','roof',-359.5,-z,T-.15,7,47.6-S,.16)
+    B('Plaza.SharedWall','tile',-359.5,-S,0,7,.21,H)
+    B('Plaza.Entry','floor',-355.5,-z,F-.14,1,4.28,.14)
+    for f in range(3):
+        h=F+f*H
+        B('Plaza.Landing','floor',-357,-z,h-.18,2,4.28,.18)
+        if f:
+            B('Plaza.SharedWall','tile',-360.5,-S,h,5,.21,H)
+            B('Plaza.Header','tile',-357,-S,h+3,2,.21,H-3)
+            B('Plaza.Guard','steel',-359.5,-47.54,h,7,.1,1.12)
+            B('Plaza.Guard','steel',-356.05,-z,h,.1,4.28,1.12)
+        for side in (-1,1):
+            B('Plaza.Stringer','tile',x-depth/2,-z-side*width,h,depth,.14,H)
+        if f!=1:B('Plaza.EndGuard','steel',x,-z+(-1 if f else 1)*width/2,h,.12,width,1.1)
+        if f==2:continue
+        B('Plaza.Turn','floor',x-(depth+run)/2,-z,h+H/2-.22,depth-run,2*width,.22)
+        for side in (-1,1):
+            for j in range(12):
+                u=x-(j+.5)*run/12
+                top=h+(j+1 if side>0 else 23-j)*H/24
+                B('Plaza.Step','stone',u,-z-side*width/2,top-.32,run/12,width,.32)
+                B('Plaza.Post','steel',u,-z-side*.08,top,.045,.045,.95)
+            y=-z-side*.08
+            k.rod('Plaza.Handrail','steel',(x,y,h+.99+(0 if side>0 else H)),
+                  (x-run,y,h+.99+H/2),.085)
+
 def first():
     for f in range(3):
         h=F+f*H
@@ -110,7 +142,8 @@ def first():
         if f:
             for j in range(11):
                 B('Window.Curtain','taupe',R-.23,-42.55+j*.96,h+.87,.048,.65,2.85)
-    for x,z,d in [(-331.5,16.5,N-16.5),(-359.5,47.6,47.6-S)]:
+    plaza_stair()
+    for x,z,d in [(-331.5,16.5,N-16.5)]:
         v=(z+(N if z<N else S))/2
         B('Core.End','tile',x,-z,0,7.2,.22,T)
         for side in [-1,1]:B('Core.Return','tile',x+side*3.5,-v,0,.21,d,T)

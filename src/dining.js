@@ -10,7 +10,8 @@ const inMain=(x,z)=>pointInRing(x,z,mainPlan);
 const inside=(x,z)=>inMain(x,z)||pointInRing(x,z,shops)||pointInRing(x,z,passage)||
   (x>=shopEnd-.1&&x<=mainEnd+.1&&Math.abs(z-link)<2);
 const run=3.3,width=1.65,depth=4.95;
-const onSteps=(x,z)=>stairs.find(s=>Math.abs(z-s.z)<width&&x>s.x&&x<s.x+depth);
+const along=(s,x)=>s.outdoor?s.x-x:x-s.x;
+const onSteps=(x,z)=>stairs.find(s=>Math.abs(z-s.z)<width&&along(s,x)>0&&along(s,x)<depth);
 const level=y=>Number.isFinite(y)?T.MathUtils.clamp(Math.round((y-base)/H),0,2):0;
 const dark=0x292329, oak=0xc88655, pale=0xffdc9c, cream=0xf9efe4, aluminium=0xbcb3a6;
 const glass=new T.MeshBasicMaterial({color:0xc4edff,transparent:true,opacity:.115,depthWrite:false});
@@ -87,8 +88,13 @@ shopWalls.at(-1)[2]=mainEnd;
 const linkWalls=[-2,2].map(d=>[shopEnd,link+d,mainEnd,link+d]);
 const walls=[...mainWalls,...shopWalls,...linkWalls];
 for(const s of stairs){
-  for(const dz of [-width,0,width])barriers.push([s.x,s.z+dz,s.x+(dz?depth:run),s.z+dz]);
-  barriers.push([s.x+depth,s.z-width,s.x+depth,s.z+width]);
+  const dir=s.outdoor?-1:1;
+  for(const dz of [-width,0,width]){
+    const end=s.x+dir*(dz?depth:run);
+    barriers.push([Math.min(s.x,end),s.z+dz,Math.max(s.x,end),s.z+dz]);
+  }
+  const far=s.x+dir*depth;
+  barriers.push([far,s.z-width,far,s.z+width]);
 }
 const overLanding=(x,z)=>Math.abs(x-escalator)<=6&&z>glazing&&z<=landingEnd;
 function floor(x,z,feet){
@@ -97,8 +103,9 @@ function floor(x,z,feet){
   if(conveyor({x,z},feet))return base+H*(high-x)/(high-low);
   const s=onSteps(x,z);
   if(!s)return base+(inMain(x,z)?level(feet)*H:0);
-  const i=Math.min(12,Math.ceil((x-s.x)*12/run));
-  const rise=(z<s.z?i:24-i)*H/24;
+  const i=Math.min(12,Math.ceil(along(s,x)*12/run));
+  const up=s.outdoor?z>s.z:z<s.z;
+  const rise=(up?i:24-i)*H/24;
   const flight=Number.isFinite(feet)?T.MathUtils.clamp(Math.round((feet-base-rise)/H),0,1):0;
   return base+flight*H+rise;
 }
@@ -114,7 +121,13 @@ function blocked(x,z,r,feet){
   if(level(feet)!==2&&!belowBelt(x,feet)&&beltRails.some(hit))return true;
   if(hit(level(feet)===2?returns:drinks))return true;
   if(barriers.some(hit)||(level(feet)?upstairs:groundOnly).some(hit))return true;
+  // The plaza entry is open only at grade; the dining doors are upstairs.
+  const f=level(feet);
+  if(hit([-363,glazing,f?-358:-356,glazing]))return true;
+  if(!f&&hit([-356,47.6,annex,47.6]))return true;
+  if(!f&&hit([-358,43.8,-358,45.45])||f===2&&hit([-358,45.45,-358,47.1]))return true;
   for(const [a,b,c,d] of walls){
+    if(!f&&a===c&&(a===-356||a===annex)&&z>glazing+r&&z<47.6-r)continue;
     if(!level(feet)){
       if(landingEdge(a,b,c,d))continue;
       if(b===glazing&&d===glazing&&Math.abs(x-plazaDoor)<doorHalf-r)continue;
@@ -189,6 +202,7 @@ function structure(f,legacy){
   function slab(plan,y,holes=false){
     const shape=new T.Shape(plan.map(([x,z])=>new T.Vector2(x,-z)));
     if(holes)for(const s of stairs){
+      if(s.outdoor)continue;
       const far=s.x+depth;
       shape.holes.push(new T.Path([[s.x,s.z-width],[far,s.z-width],[far,s.z+width],[s.x,s.z+width]]
         .map(([x,z])=>new T.Vector2(x,-z))));
@@ -202,7 +216,9 @@ function structure(f,legacy){
     group.add(mesh);
   }
   const plan=f===2?mainPlan.filter(([,z])=>z!==landingEnd):mainPlan;
-  slab(plan,0,f>0);
+  // Cut the GLB landing out of the procedural floor, including at grade.
+  const deck=plan.filter(([x,z])=>!f||z!==47.6).map(([x,z])=>[!f&&x===-356?-358:x,z]);
+  slab(deck,0,f>0);
   if(f===2)slab(plan,H);
   if(!f)for(const plan of [shops,passage]){slab(plan,0);slab(plan,H)}
   function wall([x,z,u,v],color=cream){
@@ -211,6 +227,7 @@ function structure(f,legacy){
   for(const line of mainWalls){
     const [x,z,u,v]=line;
     if(!f&&x===E&&u===E)continue;
+    if(!f&&x===-356&&u===-356)continue;
 
     if(z===glazing&&v===glazing&&x>escalator)continue;
     if(z===glazing&&v===glazing&&x===escalator-6)continue;
@@ -341,7 +358,15 @@ function structure(f,legacy){
       for(const dz of [-.7,0,.7])box(-372+i*3.03,H+.17,26.4+j*2.93+dz,2.91,.02,.028,aluminium);
     }
   }
-  for(const s of stairs)buildSteps(baseKit.box,s,f);
+  // The GLB owns the plaza stair. Keep only its fallback in the legacy skin.
+  for(const s of stairs){
+    if(!s.outdoor){buildSteps(baseKit.box,s,f);continue}
+    const mirror=(x,y,z,w,h,d,c,m,rz=0)=>old.box(2*s.x-x,y,2*s.z-z,w,h,d,c,m,-rz);
+    buildSteps(mirror,s,f);
+    old.box(f?-360.5:-359.5,2.08,glazing,f?5:7,4.16,.18,cream);
+    old.box(-357,-.09,45.45,2,.18,4.28,cream);
+    if(!f)old.box(-355.5,-.07,45.45,1,.14,4.28,cream);
+  }
   const skin=old.finish();legacy.push(skin);
   group.add(finish(),skin);
   group.position.y=base+f*H;return group;
@@ -566,10 +591,11 @@ function forecourt(legacy){
   const tile=0xe9e9e5,frame=0x414143;
   const front=(x,z,y,w,h,d,c,m=paint)=>box(x,y,z,w,h,d,c,m,0,Math.PI/2);
   const label=(x,z,y,w,h,text,bg)=>front(x,z,y,w,h,.065,0xffffff,panel(text,false,bg));
-  for(const [a,b] of [[glazing,sideDoor-1.85],[sideDoor+1.85,S]]){
+  for(const [a,b] of [[47.6,sideDoor-1.85],[sideDoor+1.85,S]]){
     front(annex,(a+b)/2,2.2,b-a,4.35,.24,tile);
     for(let i=1;i<8;i++)front(annex+.125,(a+b)/2,i*.55,b-a,.012,.01,0xc6c8c3);
   }
+  box(annex-.5,2.18,47.6,1,4.36,.16,tile);
   front(annex,sideDoor,3.93,4.05,1.15,.26,tile);
   front(annex+.57,sideDoor,3.36,5.03,.18,1.56,tile);
   front(annex+.65,sideDoor,3.23,4.45,.08,1.26,frame);

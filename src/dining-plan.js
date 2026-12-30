@@ -8,5 +8,5 @@ export const mainPlan=[[mainEnd,N],[-335,N],[-335,16.5],[-328,16.5],[-328,N],[E,
 export const shops=[[-363,glazing],[-363,47.6],[-356,47.6],[-356,glazing],[annex,glazing],[annex,S],[W,S],[W,37.5],[-391.5,23.2],[shopEnd,23.2],[shopEnd,glazing]];
 export const passage=[[shopEnd,link-2],[mainEnd,link-2],[mainEnd,link+2],[shopEnd,link+2]];
 export const outline=[...mainPlan.slice(0,11),...shops.slice(4,-1),...passage.slice(0,2)];
-// Start at the west landing; both runs follow the east-west handrail.
-export const stairs=[{x:-333.25,z:18.45},{x:-361.25,z:45.45}];
+// Plaza stair starts from the east, opposite the indoor stair.
+export const stairs=[{x:-333.25,z:18.45},{x:-358,z:45.45,outdoor:true}];
