@@ -1,5 +1,5 @@
 import { libraryExterior } from './library-entry.js';
-import { libraryDoor } from './survey.js';
+import { gate, libraryDoor } from './survey.js';
 
 // All placements are in campus metres. Elevation is relative to the surveyed terrace.
 export const buildings = [{
@@ -95,4 +95,12 @@ export function diningAssets(campus){
       legacy:item.diningLegacy,url:'./models/buildings/dining-0'+(index+1)+'.glb',
       collision:index?westSteps(plan):undefined}];
   });
+}
+
+export function gateAssets(campus){
+  const fallback=campus.group.getObjectByName('正门 · 回退');
+  if(!fallback)return [];
+  const item={id:'main-gate',name:'校园正门'};
+  return [{item,id:item.id,name:item.name,legacy:[fallback],pickable:false,
+    url:'./models/buildings/main-gate.glb',x:gate.x,z:gate.z,elevation:0,yaw:0,scale:1}];
 }

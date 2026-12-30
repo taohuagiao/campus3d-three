@@ -119,7 +119,7 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
     }
     const sidewalk=['survey-entry-walk','survey-lab-walk'].includes(props.id);
     const rear={'survey-rear-yard':'clay','ground-70':'concrete','survey-rear-top':'concrete'}[props.id];
-    const trail=props.trailFinish;
+    const trail=props.id==='ground-65'?'gateConcrete':props.id==='survey-gate-cross'?'gateStone':props.trailFinish;
     const finish=props.groundType==='sidewalk' && trail!=='gateStone'?'pavers':trail;
     const map = surface(geometry, finish || rear || (square?'square':sidewalk?'sidewalk':props.groundType), bounds);
     if(trail==='steppingStone'){
@@ -144,11 +144,16 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
     }
     // Keep the original width while matching pavement and height at road junctions.
     const roadPaving=style===GROUND_STYLES.road;
-    const material = roadPaving && !trail ? roadMaterial : new THREE.MeshLambertMaterial(map ? {map} : {color:style.color});
+    const plazaMaterial=square||props.id==='ground-60'||trail==='gateConcrete'||trail==='gateStone';
+    const material = plazaMaterial ? new THREE.MeshStandardMaterial({map,roughness:.81}) : roadPaving && !trail ? roadMaterial : new THREE.MeshLambertMaterial(map ? {map} : {color:style.color});
     if(props.id==='ground-60'){
       const {position,uv}=geometry.attributes;
       for(let i=0;i<position.count;i++)uv.setXY(i,position.getX(i)/6,position.getZ(i)/6);
       material.map=granite;material.color.set('#c9ae90');
+    }
+    if(plazaMaterial&&material.map){
+      material.bumpMap=material.map;
+      material.bumpScale=.018;
     }
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = props.name || props.id;

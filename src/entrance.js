@@ -1,17 +1,24 @@
 import { terraceHeight } from './terraces.js';
 import { gate, local } from './survey.js';
-import { sign } from './architecture.js';
+import { Group } from 'three';
+import { sign,createBatch } from './architecture.js';
 
 // Looking south from the avenue, the guard room and long inscription are
 // on the viewer's right (west). Dimensions inferred from the front elevation.
-export function buildMainGate(group,{box,post,crown},{tree,palm,addBarrier}) {
+export function buildMainGate(parent,{box:siteBox,post,crown},{tree,palm,addBarrier}) {
   const {x,z}=gate;
+  const group=new Group();
+  group.name='正门 · 回退';
+  parent.add(group);
+  const legacy=createBatch(group);
+  let box=legacy.box;
   const cream='#f3eddd', red='#994f42', steel='#59636b', glass='#4b6877';
   const title='茂名职业技术学院';
   box(x,.28,z,10.3,.35,1.16,'#827972');
   box(x,1.13,z,10,1.48,.92,'#e1dfd7');
-  sign(group,title,x,1.16,z-.47,8.6,.99,Math.PI,'#22282d');
+  sign(group,title,x,1.16,z-.47,8.6,.99,Math.PI,'#941f1b');
   addBarrier(x,z,10.3,1.16);
+  box=siteBox;
   // The planted crescent is on the outer lawn, across the light paving.
   for(let i=-20;i<=20;i++){
     const u=i/20;
@@ -19,9 +26,7 @@ export function buildMainGate(group,{box,post,crown},{tree,palm,addBarrier}) {
     crown(x+u*5.4,.26,z-.79,.44,.42,.55,i%3?'#994535':'#cc5e47');
   }
   for(const s of [-1,1]){
-    for(const [offset,depth] of [[-13.5,10], [3,5.6]]){
-      box(x+s*11.08,.2,z+offset,.22,.18,depth,cream);
-    }
+
     for(const dz of [-16,-12,-9,1,4]){
       crown(x+s*9.96,.4,z+dz,.88,.67,.89,'#63833a');
       crown(x+s*9.96,.67,z+dz,.7,.44,.76,'#dc564f');
@@ -32,6 +37,7 @@ export function buildMainGate(group,{box,post,crown},{tree,palm,addBarrier}) {
     }
   }
 
+  box=legacy.box;
   const booth=local(1100,188), bx=booth.x, bz=booth.z;
   box(bx,.74,bz,5.3,1.13,4.6,red);
   box(bx,2.37,bz,5.12,2.2,4.42,glass);
@@ -61,10 +67,12 @@ export function buildMainGate(group,{box,post,crown},{tree,palm,addBarrier}) {
   }
   // Short retracted sections at either side leave the centre open.
   for(const s of [-1,1]){
+    box=legacy.box;
     const edge=x+s*5.2;
     box(edge,.93,bz,1.48,1.39,.49,steel);
     for(let i=0;i<6;i++)box(edge-.6+i*.24,1.04,bz,.07,1.61,.56,cream);
     addBarrier(edge,bz,1.48,.56);
+    box=siteBox;
     for(const [v,length] of s<0?[[239,44]]:[[211,16],[261,21]]){
       const p=local(1120+s*16,v);
       for(let j=0;j<length;j++){
@@ -85,6 +93,27 @@ export function buildMainGate(group,{box,post,crown},{tree,palm,addBarrier}) {
       post(p.x,3.2,p.z,.15,6,.15,steel);
       box(p.x-s*.52,6.22,p.z,1.24,.14,.24,cream);
     }
+  }
+  legacy.finish();
+  // Curbs follow the surveyed island. Leave the central crossing open.
+  for(const s of [-1,1]){
+    for(const [a,b] of [[117,134.5],[143.5,157]]){
+      const p=local(1120+20*s,(a+b)/2);
+      for(let j=0;j<9;j++){
+        const len=(local(1120,b).z-local(1120,a).z)/9;
+        box(p.x,.21,p.z+(j-4)*len,.28,.19,len-.012,'#d6b68a');
+      }
+    }
+    for(let i=0;i<20;i++){
+      const p=local(1120+(i-9.5)*1.71,s<0?115:160);
+      box(p.x,.18,p.z,.94,.19,.19,'#e1c28f');
+    }
+    for(let i=0;i<4;i++){
+      const u=x+s*(6+i*.82);
+      post(u,.28,z+1.7,.067,.39,.067,steel);
+      box(u,.48,z+1.7,.13,.075,.12,cream);
+    }
+    for(const u of [6,s<0?8.48:10.7])addBarrier(x+s*u,bz,.32,.46);
   }
   const stop=local(1120,277);
   box(stop.x,.327,stop.z,8,.03,.26,cream);

@@ -100,7 +100,8 @@ export function buildWisdomPlaza(group,batch,obstacles,map){
     const r=inner+i*run,y=base+(i+1)*rise,tiles=Math.round(r*(end-start)/.87);
     closeSides(r,r+run,y);
     band(r,y-rise,r,y,'#79625b',1,tiles);
-    band(r,y,r+.28,y,red,1,tiles);
+    band(r,y,r+.055,y,'#ded4ca',1,tiles);
+    band(r+.055,y,r+.28,y,red,1,tiles);
     band(r+.28,y,r+run,y,i%2?stone:'#c6c9bb',4,tiles);
     for(const a of [.25,.60,.95]){
       // Light radial crossing strips break up the red leading edge.
@@ -115,7 +116,15 @@ export function buildWisdomPlaza(group,batch,obstacles,map){
     const a=start+.005+(end-start-.01)*i/12;
     band(stageFront,base+.004,inner,base+.004,'#d3b99c',6,1,a-.004,a+.004);
   }
-  band(stageBack,base+.18,stageFront-.32,base+.18,'#b9b2a3',17,146);
+  band(stageBack,base+.18,stageFront-.32,base+.18,'#d4c4b4',17,146);
+  for(const a of [.25,.60,.95]){
+    band(stageBack,base+.187,stageFront,base+.187,'#90847b',14,1,a-.005,a+.005);
+  }
+  for(const r of [65.7,69.85])band(r,base+.188,r+.21,base+.188,'#93847a',1,146);
+  for(let i=0;i<2;i++){
+    const r=stageFront+.12+i*.14;
+    band(r,base+.004,r+.083,base+.004,'#584b45',1,148);
+  }
   band(stageFront-.32,base+.18,stageFront,base+.18,edge,1,146);
   band(stageFront,base+.18,stageFront,base,'#8c776b',1,146);
   // Low retaining wall with a coping. Leave the southern end open to the ridge path.
@@ -131,7 +140,7 @@ export function buildWisdomPlaza(group,batch,obstacles,map){
   for(const [name,data,n] of [['position',pos,3],['uv',uv,2],['color',colors,3]])
     g.setAttribute(name,new T.Float32BufferAttribute(data,n));
   g.computeVertexNormals();
-  const m=new T.Mesh(g,new T.MeshStandardMaterial({map,vertexColors:true,roughness:.82,side:T.DoubleSide}));
+  const m=new T.Mesh(g,new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.017,vertexColors:true,roughness:.82,side:T.DoubleSide}));
   m.name='智慧广场 · 弧形阶梯及舞台';m.receiveShadow=m.castShadow=true;group.add(m);
   // Planting behind the stage: low shrubs and palms with splayed fronds.
   for(let i=0;i<46;i++){
@@ -147,14 +156,22 @@ export function buildWisdomPlaza(group,batch,obstacles,map){
   }
   for(const a of [.23,.5,.78,1.0]){
     const [x,z]=plazaPoint(101,a);
+    if(a===.23){
+      wisdomIsland(group,obstacles,x,z,map);
+      for(let i=0;i<22;i++){
+        const t=i*Math.PI/11;
+        crown(x+2.75*Math.cos(t),.65,z+1.27*Math.sin(t)-.61*Math.cos(t),.83,.55,.68,i%3?'#718a44':'#a2a650');
+      }
+    }else{
     box(x,.29,z,6.4,.32,2.1,'#b7ac99',a);
     box(x,.46,z,6,.04,1.76,'#70583f',a);
+    }
     post(x,2.88,z,.39,5,.39,'#765c40');
     crown(x,6,z,6.2,5.5,6.3,'#477545',a);
     crown(x+1.8,5.5,z-.6,4.6,4.4,5.4,'#608244',a+.5);
     const planter=[[-3.2,-1],[3.2,-1],[3.2,1],[-3.2,1]].map(([u,v])=>
       [x+u*Math.cos(a)+v*Math.sin(a),z-u*Math.sin(a)+v*Math.cos(a)]);
-    obstacles.push([planter]);
+    if(a!==.23)obstacles.push([planter]);
   }
   for(const a of [.16,.42,.68,.94]){
     const [x,z]=plazaPoint(97,a);
@@ -163,4 +180,60 @@ export function buildWisdomPlaza(group,batch,obstacles,map){
     box(x+Math.sin(a)*.63,6.42,z+Math.cos(a)*.63,.32,.09,.66,'#ffffde',a);
     obstacles.push([[[x-.13,z-.13],[x+.13,z-.13],[x+.13,z+.13],[x-.13,z+.13]]]);
   }
+}
+
+// The island and inscribed boulder in scenery/03 and official/07.
+// Build the inscription into the stone's longitude UVs so it follows the face.
+function wisdomIsland(group,obstacles,x,z,map){
+  const island=new T.Group();
+  island.name='智慧广场 · 题名石树池';
+  island.position.set(x,.14,z);
+  island.rotation.y=.23;
+  group.add(island);
+  for(const [radius,height,y,color] of [[1,.31,.11,0xc2a993],[1.025,.083,.304,0xe0cbb4],[.94,.04,.34,0x6b593d]]){
+    const geo=new T.CylinderGeometry(radius,radius,height,72);
+    geo.scale(3.65,1,1.94);
+    const uv=geo.attributes.uv;
+    for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*4,uv.getY(j)*.16);
+    const rim=new T.Mesh(geo,new T.MeshStandardMaterial({map,color,roughness:.79}));
+    rim.position.y=y;
+    rim.castShadow=rim.receiveShadow=true;
+    island.add(rim);
+  }
+  const canvas=document.createElement('canvas');
+  canvas.width=2048;canvas.height=768;
+  const ctx=canvas.getContext('2d');
+  ctx.fillStyle='#bc8759';ctx.fillRect(0,0,2048,768);
+  for(let j=0;j<74000;j++){
+    ctx.fillStyle=j%2?'#62331830':'#ffdd9938';
+    ctx.fillRect(j*157.71%2048,Math.sin(j*8.1)*384+384,1+j%8,1+j%5);
+  }
+  ctx.font='bold 140px "KaiTi","Noto Serif CJK SC",serif';
+  ctx.textAlign='center';ctx.fillStyle='#9d2323';
+  [...'智慧广场'].forEach((ch,i)=>ctx.fillText(ch,1024,202+145*i));
+  const skin=new T.CanvasTexture(canvas);skin.colorSpace=T.SRGBColorSpace;
+  const vertices=[],uv=[],index=[];
+  const tiers=[[0,1.05,.04],[.5,1.01,0],[1.53,.74,-.03],[2.02,.52,.03],[2.26,.24,.01],[2.32,0,.11]];
+  tiers.forEach(([y,r,shift],j)=>{
+    for(let i=0;i<=32;i++){
+      const a=(i/16-1)*Math.PI,k=vertices.length/3;
+      const radius=r*(1+.041*Math.cos(5*a+j)+.032*Math.sin(9*a-j));
+      vertices.push(Math.sin(a)*radius+shift,y+.042*r*Math.cos(3*a+j),Math.cos(a)*radius*.72);
+      uv.push(i/32,y/2.32);
+      if(j&&i)index.push(k-34,k-33,k,k-34,k,k-1);
+    }
+  });
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geo.setIndex(index);geo.computeVertexNormals();
+  const rock=new T.Mesh(geo,new T.MeshStandardMaterial({map:skin,bumpMap:skin,bumpScale:.012,roughness:.88}));
+  rock.position.set(1.32,.34,.31);rock.castShadow=rock.receiveShadow=true;
+  island.add(rock);
+  const ring=[];
+  for(let i=0;i<=40;i++){
+    const a=i*Math.PI/20,u=3.68*Math.cos(a),v=1.98*Math.sin(a);
+    ring.push([x+u*Math.cos(.23)+v*Math.sin(.23),z-u*Math.sin(.23)+v*Math.cos(.23)]);
+  }
+  obstacles.push([ring]);
 }

@@ -73,9 +73,12 @@ export function buildSquare(r,batch,group,obstacles){
       for(const edge of [z-f.half,z+f.half])wall([a,edge],[b,edge],y);
     }
   }
+  const granite=fieldstone.map;
   for(const [i,radius] of [4.3,3.78,3.23,2.95,2.6,2.18].entries()){
     const disc=new THREE.Mesh(new THREE.CircleGeometry(radius,64),
-      new THREE.MeshLambertMaterial({color:['#ad5547','#9d7669','#98988b','#b56c55','#b45341','#979889'][i]}));
+      new THREE.MeshStandardMaterial({map:granite,bumpMap:granite,bumpScale:.012,roughness:.76,color:['#ad5547','#9d7669','#98988b','#b56c55','#b45341','#979889'][i]}));
+    const uv=disc.geometry.attributes.uv;
+    for(let j=0;j<uv.count;j++)uv.setXY(j,uv.getX(j)*radius,uv.getY(j)*radius);
     disc.rotation.x=-Math.PI/2;
     disc.position.set(x,squareTop+.012+i*.006,z);
     disc.name='广场同心圆拼花';
@@ -128,8 +131,8 @@ function buildSquareEnd({box,crown,post},group,obstacles){
     [...col].forEach((ch,j)=>label(ch,-3.68+.44*i,2.11-.29*j-.17*i,74,'#fff2cf'));
   const face=new THREE.CylinderGeometry(.605,.605,.19,48);
   const border=new THREE.TorusGeometry(.561,.014,6,48);
-  const lacquer=new THREE.MeshLambertMaterial({color:red});
-  const brass=new THREE.MeshLambertMaterial({color:gold});
+  const lacquer=new THREE.MeshStandardMaterial({color:red,roughness:.47});
+  const brass=new THREE.MeshStandardMaterial({color:gold,metalness:.42,roughness:.35});
   for(const [i,words] of ['富强民主','文明和谐','自由平等','公正法治','爱国敬业','诚信友善'].entries()){
     const u=-2.4+i*1.14, y=[1.60,1.68,1.37,1.18,1.56,1.47][i];
     part(u,(y+.42)/2,-.08,.16,y-.42,.18,dark);

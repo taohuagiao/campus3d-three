@@ -1,7 +1,7 @@
 import { dormRange, dormImages } from './dorm-render.js';
 import { LoadingManager } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildings, teachingAssets, dormAssets, diningAssets } from './building-registry.js';
+import { buildings, teachingAssets, dormAssets, diningAssets, gateAssets } from './building-registry.js';
 
 const pending = Symbol.for('campus.building.pending');
 
@@ -149,7 +149,7 @@ async function mount(item, config, campus, renderer, images) {
 
 export function loadBuildings(campus, renderer) {
   const images=dormImages();
-  return Promise.all([...buildings, ...teachingAssets(campus), ...dormAssets(campus), ...diningAssets(campus)].map(config => {
+  return Promise.all([...buildings, ...teachingAssets(campus), ...dormAssets(campus), ...diningAssets(campus), ...gateAssets(campus)].map(config => {
     const item = config.item ?? campus.itemMap.get(config.id);
     if (!item) return;
     item[pending] ??= mount(item, config, campus, renderer, images);
