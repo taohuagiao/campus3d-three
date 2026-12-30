@@ -205,6 +205,7 @@ async function setupScene(geojson, terrain) {
     updatePlan(controls);
     if(!document.body.classList.contains('filming'))updateLabels(lens, controls);
     updateCompass(controls);
+    for (const item of campus.items) item.asset?.userData.updateRange?.(lens.position);
     renderer.render(scene, lens);
     if(firstFrame){
       firstFrame=false;

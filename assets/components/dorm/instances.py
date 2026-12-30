@@ -3,11 +3,40 @@ import json
 import struct
 from collections import defaultdict
 
-def pack(path):
+def pack(path, shared=None):
     raw=path.read_bytes()
     end=20+struct.unpack_from('<I',raw,12)[0]
     doc=json.loads(raw[20:end])
     data=bytearray(raw[end+8:])
+    if shared:
+        # Extract common PBR images once. Keep each building sign embedded.
+        import hashlib
+        views=doc['bufferViews']
+        removed=set()
+        for image in doc.get('images',[]):
+            if image['name'].startswith('Sign'):continue
+            idx=image.pop('bufferView')
+            view=views[idx]
+            a=view.get('byteOffset',0)
+            blob=data[a:a+view['byteLength']]
+            file=shared/(hashlib.sha256(blob).hexdigest()[:16]+'.png')
+            if not file.exists():file.write_bytes(blob)
+            image['uri']=file.relative_to(path.parent).as_posix()
+            removed.add(idx)
+        compact=bytearray()
+        mapping={}
+        for i,v in enumerate(views):
+            if i in removed:continue
+            mapping[i]=len(mapping)
+            offset=v.get('byteOffset',0)
+            v['byteOffset']=len(compact)
+            compact.extend(data[offset:offset+v['byteLength']])
+            compact.extend(b'\0'*(-len(compact)%4))
+        data=compact
+        doc['bufferViews']=[views[i] for i in mapping]
+        for acc in doc['accessors']:acc['bufferView']=mapping[acc['bufferView']]
+        for im in doc.get('images',[]):
+            if 'bufferView' in im:im['bufferView']=mapping[im['bufferView']]
     groups=defaultdict(list)
     assert len(doc['scenes'])==1 and len(doc['nodes'])==len(doc['scenes'][0]['nodes'])
     for node in doc['nodes']:

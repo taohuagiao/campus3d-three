@@ -67,7 +67,7 @@ def unit(k,x,z,w,h,p,rng,label,ac=False):
     d=p['balcony']['depth']
     hall=p['wingDepth']-p['corridor']
     start=x-w/2
-    b('Rooms.Party','tile',start,(hall+d)/2,z,.16,hall-d-.2,h,r=0)
+    if not p.get('exteriorOnly'):b('Rooms.Party','tile',start,(hall+d)/2,z,.16,hall-d-.2,h,r=0)
     b('Balcony.Return','tile',start,(d+.23)/2,z,.15,d-.43,h,r=0)
     # Open balcony leaf, fixed glazing and a high transom.
     a=start+.47
@@ -89,6 +89,8 @@ def unit(k,x,z,w,h,p,rng,label,ac=False):
     b('Rooms.Bar','frame',mid,d,z+2.19,span,.1,.055)
     if rng.random()<.71:
         b('Rooms.Curtain','curtain',mid+span*.15,d+.1,z+.95,span*.65,.028,1.73)
+    if p.get('exteriorOnly'):
+        return balcony(k,x,z,w,h,p['balcony'],rng,ac)
     # Corridor side, keep threshold and door swing clear of the common path.
     u=start+1.08
     for off,width in [(.25,.5),((w+1.66)/2,w-1.66)]:

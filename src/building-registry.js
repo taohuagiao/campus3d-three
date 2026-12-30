@@ -41,3 +41,17 @@ export function teachingAssets(campus) {
     elevation: 0, yaw: 0, scale: 1,
   }));
 }
+
+import residences from '../assets/buildings/dorms/dorm-registry.json' with {type:'json'};
+
+export function dormAssets(campus) {
+  return residences.flatMap(plan => {
+    const item=campus.itemMap.get(plan.id);
+    if (!item?.layout || item.category!=='dorm') return [];
+    return [{
+      ...plan,item,dorm:true,scale:1,elevation:0,
+      url:'./models/buildings/'+plan.file+'.glb',
+      retain:['楼层与房间','宿舍刷脸闸机',...item.group.children.filter(o=>o.userData.layer==='入口层').map(o=>o.name)],
+    }];
+  });
+}

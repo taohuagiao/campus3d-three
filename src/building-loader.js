@@ -1,21 +1,26 @@
+import { dormRange, dormImages } from './dorm-render.js';
 import { LoadingManager } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildings, teachingAssets } from './building-registry.js';
+import { buildings, teachingAssets, dormAssets } from './building-registry.js';
 
 const pending = Symbol.for('campus.building.pending');
 
 // Only identically authored finishes are shared. Keep signs per wing.
 const finishes = new Map();
 const common = new Set(['floor','tile','brick','stone','sand','roof','steel','lamp','frame','glass','curtain','door','fire','dark']);
-function shareFinish(node) {
+function shareFinish(node, dorm=false) {
   const mat = node.material;
-  if (!common.has(mat.name)) return;
+  if (dorm) {
+    if (mat.name.startsWith('Sign')) return;
+    if (!mat.name.startsWith('Dorm/')) mat.name='Dorm/'+mat.name;
+  } else if (!common.has(mat.name)) return;
   const slot = finishes.get(mat.name);
   if (!slot) {
     finishes.set(mat.name, { mat, count: 1 });
     return;
   }
   slot.count++;
+  if (slot.mat===mat) return;
   for (const value of Object.values(mat)) if (value?.isTexture) {
     value.dispose();
     value.image?.close?.();
@@ -28,6 +33,7 @@ function release(root) {
   const resources = new Set();
   root.traverse(node => {
     if (!node.isMesh) return;
+    if (node.isInstancedMesh) node.dispose();
     resources.add(node.geometry);
     for (const material of [node.material].flat()) {
       const slot = finishes.get(material.name);
@@ -45,7 +51,7 @@ function release(root) {
   }
 }
 
-async function mount(item, config, campus, renderer) {
+async function mount(item, config, campus, renderer, images) {
   const parent = config.legacy ? campus.group : item.group;
   const old = config.legacy ?? parent.children.filter(node => !config.retain?.includes(node.name));
   if (config.fallback?.trim) {
@@ -56,9 +62,10 @@ async function mount(item, config, campus, renderer) {
   const previous = { entrance: item.entrance, entranceYaw: item.entranceYaw };
   const picks = campus.interactiveMeshes;
   const original = picks.filter(node => node.userData.itemId === config.id);
-  let model;
+  let model, disposeRange;
   try {
     const loader = new GLTFLoader(new LoadingManager());
+    if (config.dorm) images(loader.manager);
     let missing = false;
     loader.manager.onError = () => { missing = true; };
     model = (await loader.loadAsync(globalThis.offlineTeaching?.[config.url] ?? config.url)).scene;
@@ -76,7 +83,8 @@ async function mount(item, config, campus, renderer) {
       meshes.push(node);
     });
     if (missing || !meshes.length) throw Error('建筑资源不完整');
-    if (config.legacy) meshes.forEach(shareFinish);
+    if (config.legacy || config.dorm) for (const mesh of meshes) shareFinish(mesh,config.dorm);
+    if (config.dorm) disposeRange=dormRange(item,model,meshes);
     model.name = config.name + ' · GLB';
     model.position.set(config.x, config.elevation, config.z);
     model.rotation.y = config.yaw;
@@ -92,22 +100,35 @@ async function mount(item, config, campus, renderer) {
       item.entranceYaw = config.entranceYaw;
     }
     item.asset = model;
+    if (config.dorm) {
+      item.layout.activeLinks=config.links;
+      const obstacle=campus.obstacles.indexOf(item.layout.branchObstacle);
+      if(obstacle>=0)campus.obstacles.splice(obstacle,1);
+      item.layout.exterior?.(true);
+    }
     renderer.shadowMap.needsUpdate = true;
     return () => {
       if (item.asset !== model) return;
       for (const node of meshes) if (picks.includes(node)) picks.splice(picks.indexOf(node), 1);
       picks.push(...original);
       model.removeFromParent();
+      disposeRange?.();
       release(model);
       for (const [node, visible] of visibility) node.visible = visible;
       const index = campus.interiors.indexOf(config.collision);
       if (index >= 0) campus.interiors.splice(index, 1);
       Object.assign(item, previous);
+      if (config.dorm) {
+        delete item.layout.activeLinks;
+        if(item.layout.branchObstacle)campus.obstacles.push(item.layout.branchObstacle);
+        item.layout.exterior?.(false);
+      }
       delete item.asset;
       delete item[pending];
       renderer.shadowMap.needsUpdate = true;
     };
   } catch (error) {
+    disposeRange?.();
     if (model) release(model);
     delete item[pending];
     console.warn(config.name + '加载失败，保留原建筑', error);
@@ -115,10 +136,11 @@ async function mount(item, config, campus, renderer) {
 }
 
 export function loadBuildings(campus, renderer) {
-  return Promise.all([...buildings, ...teachingAssets(campus)].map(config => {
+  const images=dormImages();
+  return Promise.all([...buildings, ...teachingAssets(campus), ...dormAssets(campus)].map(config => {
     const item = config.item ?? campus.itemMap.get(config.id);
     if (!item) return;
-    item[pending] ??= mount(item, config, campus, renderer);
+    item[pending] ??= mount(item, config, campus, renderer, images);
     return item[pending];
   }));
 }
