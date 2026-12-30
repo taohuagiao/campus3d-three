@@ -417,9 +417,10 @@ export function makeBridge(props,bounds,kit,spans){
   for(const [a,d] of spans){
     const n=teaching?bayCount(d-a):Math.ceil((d-a)/5.2);
     const w=maxX-minX;
-    for(let j=1;j<=floors;j++){
-      const y=j*props.height/floors;
-      b(cx,y-.105,(a+d)/2,w,.31,d-a,ivory);
+    for(let j=teaching?1:0;j<=floors;j++){
+      const y=teaching?j*props.height/floors:.3+j*(props.height-.56)/floors;
+      b(cx,y-(teaching?.105:.155),(a+d)/2,w,.31,d-a,ivory);
+      if(!j)continue;
       for(const x of [minX+.1,maxX-.1]){
         r(x,y+.39,(a+d)/2,.19,.81,d-a,ivory);
         r(x,y+1.06,(a+d)/2,.06,.069,d-a,steel);

@@ -1,0 +1,20 @@
+{
+  "number":13, "units":"m", "seed":13137,
+  "campusXZ":[-217.84,233.628],
+  "origin":"footprint bounding centre at grade, Blender +Y north, GLB +Z south",
+  "width":78.422, "depth":55.822, "levels":6, "height":24.6,
+  "grade":0.18, "groundRise":4.22, "parapet":1.05,
+  "wingDepth":14.923, "corridor":2.32,
+  "wings":[
+    {"name":"South","rotate":false,"bays":18,"stairs":[9],"endCut":[2.211,0]},
+    {"name":"North","rotate":true,"bays":18,"stairs":[8],"endCut":[0.553,2.211]}
+  ],
+  "connections":[[6.112,15.021],[59.464,68.373]],
+  "entry":{"connection":1,"bay":2,"canopy":3.3,"width":6.6},
+  "bridgeBays":5, "railWall":0.88, "railHeight":1.11,
+  "stair":{"flightWidth":1.88,"run":3.72,"landing":2.12,"steps":12},
+  "roof":{"tankCount":5,"housingHeight":2.48},
+  "balcony":{"meshFloors":[],"depth":1.88,"railHeight":1.12,"railWall":0,"bars":20,"laundryChance":0.76},
+  "equipment":{"acBays":[],"drainEvery":3,"fireEvery":6},
+  "palette":{"door":"597071","frame":"817664","curtain":"bbc6b3","mesh":"265643","pipe":"d3d2c6","wash":"e2dfce","shade":"435461","gasket":"2c3c41","cloth0":"33425a","cloth1":"e7e1d6","cloth2":"6b96af","cloth3":"875155","cloth4":"464352","cloth5":"bd9671","cloth6":"62827d"}
+}

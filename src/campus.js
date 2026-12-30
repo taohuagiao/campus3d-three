@@ -1,3 +1,4 @@
+import { dormSpan, dormFootprint } from './dorm-access.js';
 import {createStoreys} from './storeys.js';
 import {entryPlan,openHall,trimEntry,buildHall,hallAccess} from './entry-halls.js';
 import {openLibraryFacade,buildLobby,libraryInterior} from './library-lobby.js';
@@ -173,20 +174,12 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
   const outerRings = [];
   let box = new THREE.Box3();
 
-  // Assign the detached link to the south wing so it has a continuous floor.
-  if(props.id==='building-13'||props.id==='building-14'){
-    feature=structuredClone(feature);
-    if(props.id==='building-13')feature.geometry.coordinates.shift();
-    else {
-      const ring=feature.geometry.coordinates[0];
-      const north=ring[8][1]+(ring[8][1]-ring[7][1]);
-      ring[8][1]=ring[9][1]=north;
-    }
-  }
+  feature=dormFootprint(feature);
   const parts=polygonRings(feature.geometry).map(part=>part.map(ringToLocal));
   const baseBounds=ringBounds(parts[0][0]);
   const baseY=terraceHeight(baseBounds.cx,baseBounds.cz);
   const plan=entryPlan(props,parts,baseY);
+  if(plan?.id===18)plan.branch=parts.find(part=>part!==plan.main);
   for (const [index,rings] of polygonRings(feature.geometry).entries()) {
     const shape = makeShape(rings);
     if (!shape) continue;
@@ -237,7 +230,10 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
       geometry.groups[1].count=0;
     }
     if(props.id==='building-25')openLibraryFacade(geometry,solid);
-    if(parts[index]!==plan?.main&&props.id!=='building-25')obstacles.push(solid);
+    if(parts[index]!==plan?.main&&props.id!=='building-25'){
+      obstacles.push(solid);
+      if(plan?.branch===parts[index])plan.branchObstacle=solid;
+    }
     const bounds = ringBounds(localRing);
     const partBox = new THREE.Box3(
       new THREE.Vector3(bounds.minX, 0, bounds.minZ),
@@ -403,6 +399,7 @@ function corridor(feature, group, editable, features) {
   makeBridge(feature.properties,bounds,kit,spans);
   kit.finish();
   group.add(bridge);
+  return bridge;
 }
 
 export function getBaseRing(geojson) {
@@ -448,17 +445,26 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   const batch = createBatch(group);
   const surface = surfaces();
   const roadMaterial = new THREE.MeshLambertMaterial({color:GROUND_STYLES.road.color});
-  const steps = [createStaircase(null,true),createStaircase(batch,false)];
+  const oldStair=new THREE.Group();
+  const stairBatch=createBatch(oldStair,'第二食堂 · 西梯回退');
+  const steps = [createStaircase(null,true),createStaircase(stairBatch,false)];
+  stairBatch.finish();
+  group.add(oldStair);
   const interactiveMeshes = [];
   const items = [];
   const obstacles = [];
   const groundFeatures = [];
   const buildingFeatures = [];
+  let teachingBridge,dormBridge;
 
   for (const feature of geojson.features) {
     const kind = feature.properties.kind;
     if (kind === 'ground') groundFeatures.push(feature);
-    else if (kind === 'corridor') corridor(feature,group,editable,geojson.features);
+    else if (kind === 'corridor') {
+      const model = corridor(feature,group,editable,geojson.features);
+      if(feature.properties.category==='dorm')dormBridge=ringBounds(ringToLocal(feature.geometry.coordinates[0]));
+      if(feature.properties.category==='school') teachingBridge={...feature.properties,group:model};
+    }
     else if (kind === 'building') {
       buildingFeatures.push(feature);
     }
@@ -490,7 +496,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
       diningHall || (indoor && feature.properties.category==="school") ? [] : obstacles,
       terrain,
       batch,
-      editable || diningHall,
+      editable || diningHall || feature.properties.id==='building-27',
     );
     if (item) items.push(item);
   }
@@ -570,7 +576,13 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     for(const i of [a,b])i.interior.position=i.layout.at(i===a?-.25:.25,-3.6);
   }
   const storeys=items.filter(item=>item.layout).map(item=>createStoreys(item,item.layout.id===25?library:item.hall));
+  items.find(item=>item.id==='building-27')?.diningLegacy?.push(oldStair);
   const interiors=[teaching,dining,...storeys].filter(Boolean);
+  if(dormBridge){
+    const a=items.find(i=>i.layout?.id===21),b=items.find(i=>i.layout?.id===22);
+    if(a&&b)interiors.push(dormSpan(a,{...dormBridge,minZ:a.box.max.z,maxZ:b.box.min.z},()=>a.asset&&b.asset));
+  }
+  if(eight?.layout.branch)interiors.push(dormSpan(eight,ringBounds(eight.layout.branch[0]),()=>eight.asset));
   obstacles.interiors=interiors;
   function floorAt(x,z,feet) {
     for(const area of interiors){
@@ -590,10 +602,10 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     const layer=ground.find(g=>x>=g.minX && x<=g.maxX && z>=g.minZ && z<=g.maxZ && pointInPolygon(x,z,g.rings));
     const terrace=terraceHeight(x,z);
     const y=Math.max(Math.min(0,terrace),terrain.heightAtLocal(x,z));
-    return Math.max(y, terrace + Math.max(layer?.y || 0, steps[0](x,z,feet), steps[1](x,z)));
+    return Math.max(y, terrace + Math.max(layer?.y || 0, steps[0](x,z,feet), oldStair.visible?steps[1](x,z):0));
   }
   return {
-    group, items, floorAt, teaching, dining, interiors,
+    group, items, floorAt, teaching, teachingBridge, dining, interiors,
     itemMap: new Map(items.map((item) => [item.id, item])),
     obstacles,
     interactiveMeshes,

@@ -7,7 +7,7 @@ const H=4.2, base=.05, flight=3.84, half=2.35;
 const level=y=>Number.isFinite(y)?T.MathUtils.clamp(Math.round((y-base)/H),0,4):0;
 
 // One plan drives both the architecture and the walkable surfaces.
-function plan(item,left,right,index){
+export function plan(item,left,right,index){
   const {min,max}=item.box;
   const west=min.x,east=max.x,n=min.z,s=max.z,hall=s-3.6;
   const a=index===3?right:west+(index?5.55:0),b=index===3?east-5.55:left;
@@ -60,10 +60,13 @@ function plan(item,left,right,index){
     wall(west,s,a,s);
     for(const x of galleryPosts({a,b,door}))wall(x,s,x,s);
   }else{
-    wall(west,s,door-1.55,s);wall(door+1.55,s,index===3?east:x1,s);
+    // The north bridge ends between the western stair and the first classroom.
+    if(index===3)wall(west,s,x1,s);
+    wall(index===3?right:west,s,door-1.55,s);
+    wall(door+1.55,s,index===3?east:x1,s);
   }
   if(index===3) {
-    wall(right,n,east,n);
+    wall(x1,n,east,n);
   }
   for(const t of stairs){
     for(const x of [t.x0,t.mid,t.x1])wall(x,x===t.mid?t.turn:t.back,x,t.hall);
@@ -133,6 +136,7 @@ export function createTeaching(items,group){
     group.add(p.shell);
     // Every floor has fixed furniture. Only fine details like chair slats
     // switch with viewing distance. The openings are part of the permanent shell.
+    p.legacy=[];
     const first=p.rooms[0];
     const close=furnish(first),far=distantRoom(first);
     const cx=(first.lo+first.hi)/2,cz=(p.hall+p.n)/2;
@@ -140,6 +144,7 @@ export function createTeaching(items,group){
     far.position.copy(close.position);
     for(let f=0;f<5;f++){
       const storey=makeFloor(p,f);
+      p.legacy.push(...storey.children);
       p.shell.add(storey);
       for(const [i,room] of p.rooms.entries()){
         const furniture=new T.LOD();

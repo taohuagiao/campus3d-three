@@ -16,21 +16,22 @@ export function dormLinks(id){
 
 // [stair x, stair z, [wing start, wing end, door line][]].
 export function standardWing(id){
+  // Keep the original room counts, but leave the upper bridge mouths clear.
   const [x,z,rows]={
     15:[130,-131,[[135,179,-131]]],
     16:[130,-104,[[135,179,-104]]],
     17:[123,-65,[[128,162,-65],[174,181,-65]]],
     18:[157,-37,[[134,152,-37],[161,170,-37]]],
-    19:[73,-37,[[78,130,-37]]],
+    19:[73,-37,[[78,117,-37,7],[121.5,130,-37,2]]],
     20:[73,-10,[[78,130,-10]]],
-    21:[-339,85,[[-334,-296,85],[-347,-278,114]]],
+    21:[-339,85,[[-334,-296,85],[-347,-281.4,114,13]]],
     22:[-264,142,[[-259,-188,142],[-242,-188,171]]],
-    23:[-234,209,[[-229,-191,209],[-248,-191,251]]],
+    23:[-234,209,[[-229,-191,209],[-244.2,-195.4,251,10]]],
     24:[-228,293,[[-238,-231,293],[-224,-190,293]]]
   }[id];
   const rooms=[];
-  for(const [left,right,front] of rows){
-    const n=Math.floor((right-left)/5.3),w=(right-left)/n;
+  for(const [left,right,front,count] of rows){
+    const n=count??Math.floor((right-left)/5.3),w=(right-left)/n;
     for(let i=0;i<n;i++)rooms.push({x:left+(i+.5)*w,z:front,w,d:8});
   }
   return {rooms,stair:{x,z}};
@@ -94,5 +95,39 @@ export function dormGate(p,box,parent){
       for(const leaf of leaves)leaf.visible=!open;
       return near?(open?'刷脸通过':'正在刷脸…'):'';
     }
+  };
+}
+
+export function dormFootprint(feature){
+  const props=feature.properties;
+  // Assign the detached link to the south wing so it has a continuous floor.
+  if(props.id==='building-13'||props.id==='building-14'){
+    feature=structuredClone(feature);
+    if(props.id==='building-13')feature.geometry.coordinates.shift();
+    else {
+      const ring=feature.geometry.coordinates[0];
+      const north=ring[8][1]+(ring[8][1]-ring[7][1]);
+      ring[8][1]=ring[9][1]=north;
+    }
+  }
+  return feature;
+}
+
+// Independent bridge decks share the adjoining storeys' walking datum.
+export function dormSpan(item,{minX,maxX,minZ,maxZ},active){
+  const H=(item.height-.56)/item.levels,ground=item.layout.base+.3;
+  const inside=(x,z)=>x>=minX&&x<=maxX&&z>=minZ-.001&&z<=maxZ+.001;
+  function floor(x,z,y){
+    if(!active()||!inside(x,z))return;
+    const level=Number.isFinite(y)?Math.round((y-ground)/H):0;
+    return ground+Math.min(item.levels-1,Math.max(0,level))*H;
+  }
+  return {floor,
+    ceiling(x,z,y){const h=floor(x,z,y);return h==null?Infinity:h+H-.31},
+    blocked(x,z,r){
+      return !!active()&&z>=minZ&&z<=maxZ&&x>minX-r&&x<maxX+r&&
+        (x<minX+.4+r||x>maxX-.4-r||Math.abs(x-(minX+maxX)/2)>1.62-r&&(z<minZ+r||z>maxZ-r));
+    },
+    update(pos){return active()&&pos&&inside(pos.x,pos.z)?item.name+' · 连廊':''}
   };
 }

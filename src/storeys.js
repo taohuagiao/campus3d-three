@@ -1,6 +1,6 @@
 import {facade} from './facade.js';
 import {dormRows,standardWing,wire} from './dorm-access.js';
-import {secondDining} from './second-dining.js';
+import {secondDining,diningTile} from './second-dining.js';
 import * as T from 'three';
 import clip from 'polygon-clipping';
 import {ringBounds,pointInPolygon} from './geo.js';
@@ -9,6 +9,7 @@ import {builder,lit,sign} from './indoor-kit.js';
 
 const wall=0xf1ede2,steel=0x536473,wood=0xc18c59,white=0xfafafa;
 const glass=new T.MeshBasicMaterial({color:0xc4edff,transparent:true,opacity:.115,depthWrite:false});
+const foodCeiling=new T.MeshStandardMaterial({side:T.DoubleSide,color:0xffffff,emissive:0xbfc0c2});
 const slab=new T.MeshLambertMaterial({color:0xe7dfcf,side:T.DoubleSide});
 const rect=(a,b,c,d)=>[[[a,b],[c,b],[c,d],[a,d],[a,b]]];
 const clamp=(n,m)=>Math.max(0,Math.min(n,m));
@@ -48,7 +49,7 @@ function bays(polys,width){
 
 }
 
-function furnish(box,blocks,r,H,kind,variant){
+function furnish(box,blocks,r,H,kind,variant,legacy,furniture){
   const {x,z,w,d}=r;
   function part(u,y,v,a,b,c,color,solid=false,mat){
     const dir=r.dir??1;
@@ -59,6 +60,8 @@ function furnish(box,blocks,r,H,kind,variant){
   const classroom=kind==='教室';
   if(r.outer!=null){
     const edge=Math.abs(r.outer-z)-.1;
+    const interior=box;
+    box=legacy.box;
     for(const s of [-1,1]){
       part(s*(w+1.7)/4,h/2,d,(w-1.7)/2,h,.1,wall,true);
       part(s*(w/2-.06),h/2,(d+edge)/2,.11,h,edge-d,wall,true);
@@ -74,6 +77,7 @@ function furnish(box,blocks,r,H,kind,variant){
       part(offset,2.24,(d+edge)/2,.49,.8,.055,[0x45627a,0xf4ecdd,0x965f57][variant%3]);
       part(offset,2.45,(d+edge)/2,.76,.2,.057,0xe5e8eb);
     }
+    box=interior;
   }else if(!classroom)part(0,h/2,d,w-.08,h,.09,wall,true);
   part(0,(h+2.32)/2,0,1.72,h-2.32,.1,wall);
   part(0,2.54,-.07,1.42,.32,.05,white,false,sign(kind));
@@ -96,6 +100,8 @@ function furnish(box,blocks,r,H,kind,variant){
     part(s*(w+1.72)/4,.14,-.06,(w-1.72)/2,.28,.05,steel);
     const u=s*(w/2-.72);
     if(kind==='八人间'||kind==='上床下桌'){
+      const frameBox=box;
+      if(furniture)box=furniture.box;
       const loft=kind==='上床下桌';
       for(const v of [1.45,3.68]){
         const cloth=[0x516487,0x86a799,0xd39d91,0x8baccb][(variant+(s>0?1:0)+(v>2?2:0))%4];
@@ -124,6 +130,7 @@ function furnish(box,blocks,r,H,kind,variant){
         part(u,1.24,5.99,.06,.05,.26,steel);
         part(u,.45,5.84,1,.8,.59,0x96aaa9);
       }
+      box=frameBox;
     }else if(kind==='卫生间'){
       part(u,.8,1.25,1,.18,.72,white,true);
       part(u,1.54,1.55,.85,.98,.06,0x99bdc4);
@@ -280,9 +287,13 @@ export function createStoreys(item,hall){
     }
     return fits.get(key);
   }
+  const oldSkin=cluster?builder():null,furniture=residence?builder():null;
+  const dormFloors=[],oldBalconies=[];
   if(lab)for(let l=0;l<levels;l++)labFloor(l);
-  else if(!food)rooms.forEach((r,i)=>furnish(kit.box,residence?bedrooms:blocks,r,H,kind(i),i));
+  else if(!food)rooms.forEach((r,i)=>furnish(kit.box,residence?bedrooms:blocks,r,H,kind(i),i,oldSkin,furniture));
   const repeated=kit.finish();
+  const beds=furniture?.finish();
+  const balcony=cluster?oldSkin.finish():null;
   const atrium=lib||gym;
   const upperBlocks=[],upperKit=builder();
   const extra=residence||food||lab||atrium||levels===1?[]:bays(reserve,dorm?5.05:6.85);
@@ -293,6 +304,7 @@ export function createStoreys(item,hall){
   // Reuse one fitted floor while walking. Stair flights and landings
   // are permanent so looking into the stairwell shows adjacent levels.
   if(!residence)root.add(repeated);
+  if(food)item.diningContents=[repeated];
   if(residence)repeated.visible=false;
   // The dining hall is visible through its entrances even from outside.
   if(food||residence)for(let l=1;l<levels;l++){
@@ -300,13 +312,27 @@ export function createStoreys(item,hall){
     floor.visible=true;
     floor.position.y=l*H;
     root.add(floor);
+    if(food)item.diningContents.push(floor);
+    if(beds){
+      const fitted=beds.clone();
+      fitted.position.y=l*H;
+      dormFloors.push(fitted);
+      root.add(fitted);
+    }
+    if(balcony){
+      const outer=balcony.clone();
+      outer.position.y=l*H;
+      oldBalconies.push(outer);
+      root.add(outer);
+    }
     if(residence&&extra.length&&l!==entry){
       const infill=upper.clone();
       infill.position.y=l*H;
       root.add(infill);
     }
   }
-  const frame=builder(),{box}=frame;
+  const frame=builder(),lining=residence?builder():null;
+  let box=frame.box;
   const court=openCourt?ringBounds(main[1]):null;
   if(court){
     const ring=main[1];
@@ -347,6 +373,11 @@ export function createStoreys(item,hall){
   }
   // Line the shell and atrium walls from inside, leaving the original
   // furnished lobby and its exits open at entrance height.
+  const oldFood=food?builder():null;
+  if(food){
+    box=oldFood.box;
+    box(bounds.cx,H*levels/2,bounds.maxZ-.12,bounds.maxX-bounds.minX,H*levels,.16,white);
+  }
   if(openCourt||food){
     const ring=main[0];
     for(let i=1;i<ring.length;i++){
@@ -380,6 +411,7 @@ export function createStoreys(item,hall){
       }
     }
   }
+  if(residence)box=lining.box;
   if(!cluster&&!food&&!openCourt)for(const polygon of outline)for(const ring of polygon)for(let i=1;i<ring.length;i++){
     const [a,b]=ring[i-1],[c,d]=ring[i];
     const u=(a+c)/2,v=(b+d)/2;
@@ -402,12 +434,14 @@ export function createStoreys(item,hall){
     }
   }
   if(residence){
+    box=frame.box;
     for(const r of rooms){
       box(r.x,H-.28,r.z+(r.dir??1)*r.d/2,2.4,.08,.21,white,lit);
       box(r.x,H-.18,r.z+(r.dir??1)*r.d/2,r.w,.12,.35,wall);
     }
   }
   if(cluster){
+    box=lining.box;
     for(const [u,v,w,d] of edges){
       if(id===11&&(d>5||Math.abs(v-rooms[0].outer)<.02&&!d)){
         const span=2*(w||d);
@@ -458,7 +492,7 @@ export function createStoreys(item,hall){
       }
     }
     for(const [u,v,len] of ({11:[[61.4,-212,7],[122.6,-212,7]],12:[[61.4,-204.7,7],[122.6,-204.7,7]],13:[[167.5,-183,6]],14:[[114.75,-179.7,12],[123,-179.7,12],[167.5,-176,6]]})[id]){
-      wire(box,u,v,len,true);
+      wire(frame.box,u,v,len,true);
       blocks.push([u,v,.03,len/2]);
     }
   }
@@ -472,6 +506,7 @@ export function createStoreys(item,hall){
       box(door.x,y+3,door.z,3.55,.18,.34,steel,undefined,0,door.yaw);
       box(door.x,y+(H+3.09)/2,door.z,3.36,H-3.09,.22,wall,undefined,0,door.yaw);
     }
+    box=frame.box;
     const {minX:a,maxZ:b}=bounds;
     box(a-5,-.08,b-1,10,.16,5,wall);
     box(a-5,3.88,b-1,10,.2,5,wall);
@@ -502,11 +537,25 @@ export function createStoreys(item,hall){
         });
         slabs.set(cacheKey,new T.ShapeGeometry(shapes));
       }
-      const floor=new T.Mesh(slabs.get(cacheKey),slab);
+      const floor=new T.Mesh(slabs.get(cacheKey),food?(ceiling?foodCeiling:diningTile()):slab);
       floor.rotation.x=-Math.PI/2;
       floor.position.y=l*H+(ceiling?H-.16:0);
       root.add(floor);
     }
+  }
+  if(residence){
+    const walls=lining.finish();
+    root.add(walls);
+    p.exterior=active=>{
+      walls.visible=!active;
+      for(const balcony of oldBalconies)balcony.visible=!active;
+      root.visible=true;
+    };
+  }
+  if(food){
+    const skin=oldFood.finish();
+    root.add(skin);
+    item.diningLegacy=[...item.group.children.filter(node=>node!==root),skin];
   }
   root.add(frame.finish());
   root.position.y=ground-base;
@@ -548,7 +597,9 @@ export function createStoreys(item,hall){
         Math.abs(p.across(a,b))<1.62-r&&Math.abs(p.outward(a,b))<1);
       const court=first&&p.court&&Math.abs(p.across(a,b))<1.5-r&&Math.abs(p.outward(a,b)+p.d)<1;
       const lower=food&&index(y)===0&&p.doors.some(d=>Math.abs(d.across(a,b))<1.62-r&&Math.abs(d.outward(a,b))<1);
-      const link=cluster&&p.links.some(d=>Math.abs(d.across(a,b))<1.65-r&&Math.abs(d.outward(a,b))<1);
+      const port=p.activeLinks?.some(([x,z,nx,nz])=>
+        Math.abs((a-x)*nx+(b-z)*nz)<1 && Math.abs((a-x)*nz-(b-z)*nx)<1.64-r);
+      const link=port||cluster&&p.links.some(d=>Math.abs(d.across(a,b))<1.65-r&&Math.abs(d.outward(a,b))<1);
       const sharedPass=p.shared&&first&&Math.abs(b-z)<1&&a>x+.5&&a<x+p.d-.5;
       const passage=first&&p.passage&&Math.abs(a-p.passage.x)<1.68-r&&Math.abs(b-p.passage.z)<1;
       if(!passage&&!sharedPass&&!link&&!lower&&!opening&&!court&&hits(edges,a,b,r))return true;
@@ -568,7 +619,8 @@ export function createStoreys(item,hall){
       const scan=p.gate?.update(pos,y);
       const nearby=residence&&pos&&pos.x>=bounds.minX-18&&pos.x<=bounds.maxX+18&&
         pos.z>=bounds.minZ-18&&pos.z<=bounds.maxZ+18;
-      root.visible=permanent||!!nearby||!!pos&&near(pos.x,pos.z);
+      if(residence)for(const floor of dormFloors)floor.visible=!item.asset||!!nearby;
+      root.visible=!!p.activeLinks||permanent||!!nearby||!!pos&&near(pos.x,pos.z);
       if(!pos||!root.visible)return '';
       const l=index(y);
       if(lab&&!openCourt){

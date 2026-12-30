@@ -36,7 +36,7 @@ def classroom(kit,a,z,h,p,f,index):
         cursor=u+width/2
         if isdoor:
             top=2.67
-            door(kit,a+u,y,z,width,f'1-{f+1}{index+1:02d}')
+            door(kit,a+u,y,z,width,f'{p.get("number",1)}-{f+1}{index+1:02d}')
         else:
             top=p['sill']+p['windowHeight']
             b('Walls.Apron','tile',a+u,y,z,width,.24,p['sill']-.078)
@@ -45,15 +45,15 @@ def classroom(kit,a,z,h,p,f,index):
     b('Walls.Return','tile',a+(cursor+w)/2,y,z,w-cursor,.24,h)
     kit.rod('Equipment.Conduit','frame',(a,y-.16,z+h-.44),(a+w,y-.16,z+h-.44),.065)
 
-def rear(kit,a,y,z,h,w,n):
+def rear(kit,a,y,z,h,w,n,finish='brick'):
     b=kit.box
     span=w/n
     for i in range(n):
         x=a+span*(i+.5)
-        b('Rear.Apron','brick',x,y,z,span,.27,.802)
-        b('Rear.Head','brick',x,y,z+3.2,span,.27,h-3.2)
+        b('Rear.Apron',finish,x,y,z,span,.27,.802)
+        b('Rear.Head',finish,x,y,z+3.2,span,.27,h-3.2)
         for s in (-1,1):
-            b('Rear.Jamb','brick',x+s*(span/2-.18),y,z+.802,.36,.27,2.398)
+            b('Rear.Jamb',finish,x+s*(span/2-.18),y,z+.802,.36,.27,2.398)
         window(kit,x,y,z+.88,span-.72,2.32,4,-1)
         b('Rear.Shade','tile',x,y+.35,z+3.25,span,.43,.11)
 

@@ -145,14 +145,17 @@ export function createDining(item,group){
   const shell=new T.Group();
   shell.name='一饭堂 · 餐厅与临街门廊';
   group.add(shell);
-  shell.add(forecourt(),street());
+  item.diningLegacy=[];
+  item.diningContents=[];
+  shell.add(forecourt(item.diningLegacy),street());
   const animate=movingSteps(shell);
   const upper=restaurant(false);
   for(let f=0;f<3;f++){
     const contents=f===0?restaurant(true):f===1?upper:upper.clone();
     contents.position.y=base+f*H;
     contents.name=(f+1)+'层餐厅';
-    shell.add(structure(f),contents);
+    item.diningContents.push(contents);
+    shell.add(structure(f,item.diningLegacy),contents);
   }
   function update(pos,feet){
     if(!pos||!inside(pos.x,pos.z))return '';
@@ -181,8 +184,9 @@ function panel(text,menu=false,bg='#9c4b28'){
   panels.set(key,m);return m;
 }
 
-function structure(f){
-  const {box,finish}=builder(),wood=timber();
+function structure(f,legacy){
+  const baseKit=builder(),old=builder(),{finish}=baseKit,wood=timber();
+  let box=baseKit.box;
   const group=new T.Group();
   function slab(plan,y,holes=false){
     const shape=new T.Shape(plan.map(([x,z])=>new T.Vector2(x,-z)));
@@ -212,16 +216,21 @@ function structure(f){
     if(z===glazing&&v===glazing&&x>escalator)continue;
     if(z===glazing&&v===glazing&&x===escalator-6)continue;
     if(landingEdge(x,z,u,v))continue;
+    box=old.box;
     wall(line);
+    box=baseKit.box;
   }
   if(f){
+    box=old.box;
     wall([mainEnd,link-1.6,mainEnd,link+1.6]);
 
     wall([E,northDoor-1.9,E,northDoor+1.9]);
+    box=baseKit.box;
   }else{
     for(const line of shopWalls)if(line[0]!==annex||line[2]!==annex)wall(line);
     for(const line of linkWalls)wall(line);
-    for(const x of [mainEnd,shopEnd])connectingDoor(box,x);
+    connectingDoor(old.box,mainEnd);
+    connectingDoor(box,shopEnd);
     box((mainEnd+shopEnd)/2,3.84,link,3.8,.08,.32,0xfff5e1,lit);
   }
   // A local frame lets the same door assembly face the plaza or the dormitory.
@@ -267,6 +276,7 @@ function structure(f){
     part(entry,3.54,.92,5.7,.16,2.15,cream);
     part(entry,3.58,1.99,4.1,.85,.08,0xffffff,panel('第 一 饭 堂'));
   }
+  box=old.box;
   // Window banks flank the two outdoor landings.
   const windows=f===0?[[-356,plazaDoor-doorHalf],[plazaDoor+doorHalf,E]]:
     f===1?[[escalator+6,E],[-356,escalator-6]]:[[-356,E]];
@@ -293,6 +303,7 @@ function structure(f){
       box(u,1.24,glazing+1.37,.045,.73,.047,dark);
     }
   }
+  box=baseKit.box;
   if(f===1){
     for(const side of [-1,1]){
       const x=escalator+side*5.94;
@@ -324,14 +335,16 @@ function structure(f){
     }
   }
   if(f===2){
+    box=old.box;
     // Louvred roof panels above the long dining hall.
     for(let i=0;i<14;i++)for(let j=0;j<5;j++){
       box(-372+i*3.03,H+.084,26.4+j*2.93,2.92,.16,2.82,0x3c4c61);
       for(const dz of [-.7,0,.7])box(-372+i*3.03,H+.17,26.4+j*2.93+dz,2.91,.02,.028,aluminium);
     }
   }
-  for(const s of stairs)buildSteps(box,s,f);
-  group.add(finish());
+  for(const s of stairs)buildSteps(baseKit.box,s,f);
+  const skin=old.finish();legacy.push(skin);
+  group.add(finish(),skin);
   group.position.y=base+f*H;return group;
 }
 
@@ -541,8 +554,9 @@ function street(){
 
 // The low shop wing is on the viewer's left when looking at the north entrance.
 // Build it in world coordinates so the second door opens directly onto the plaza.
-function forecourt(){
-  const {box,finish}=builder();
+function forecourt(legacy){
+  const baseKit=builder(),old=builder(),{finish}=baseKit;
+  let box=baseKit.box;
   const tile=0xe9e9e5,frame=0x414143;
   const front=(x,z,y,w,h,d,c,m=paint)=>box(x,y,z,w,h,d,c,m,0,Math.PI/2);
   const label=(x,z,y,w,h,text,bg)=>front(x,z,y,w,h,.065,0xffffff,panel(text,false,bg));
@@ -564,6 +578,7 @@ function forecourt(){
   front(annex,sideDoor,3.03,3.64,.16,.13,frame);
   box(annex+6,.05,sideDoor,12,.11,4.65,0xbeb8ab);
 
+  box=old.box;
   // Three-storey white tile frontage, dark mullions, AC units and projecting porch.
   for(let f=1;f<=2;f++){
     const y=base+H*f;
@@ -589,6 +604,7 @@ function forecourt(){
   for(const z of [30.18,34.78]){
     label(E+.38,z,2.56,3.8,.87,z<31?'欢迎光临':'一饭 · 餐厅','#9c2639');
   }
+  box=baseKit.box;
   for(const [x,z,color] of parking){
     parkedCar(box,x,z,.153,color);
     for(const side of [-1,1])box(x,.154,z+side*1.49,5.17,.008,.075,cream);
@@ -613,6 +629,7 @@ function forecourt(){
     box(-302.3,1.35,z,.59,.08,.61,0x35404a);
   }
   const group=finish();
+  const skin=old.finish();legacy.push(skin);group.add(skin);
   group.name='第一食堂 · 北门及商铺入口';
   return group;
 }
