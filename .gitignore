@@ -5,7 +5,7 @@ dist/
 .DS_Store
 
 # 本地参考照片（学校官网/招生网，仅本地参考，不再分发）
-reference/
+/reference/
 
 # 手工备份（编辑前自动生成）
 *.bak.*
@@ -18,3 +18,13 @@ __pycache__/
 .env
 .env.*
 !.env.example
+
+# 建模自动备份与本机临时文件
+*.blend[0-9]
+Thumbs.db
+*.swp
+*.swo
+*~
+npm-debug.log*
+/test-results/
+/playwright-report/

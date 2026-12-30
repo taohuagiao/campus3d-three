@@ -19,6 +19,12 @@
 3. 同时修改同一模块时，先约定函数签名、坐标、资源路径和调用方。功能写在各自模块，指定一位集成人员修改共享入口、注册表和公共测试。遇到未预期的并发改动，先重读差异并保留对方工作，冲突无法判定时再协调。
 4. 不同任务分别提交。只暂存自己修改的路径，同文件混有他人工作时按块暂存并核对差异。不要使用全仓暂存、强推、硬重置或清理未跟踪文件。二进制资产由一人生成，冲突时合并源配置后重建。
 
+## 按需定位
+
+- 网页从 index.html 进入 src/main.js。独立查看器从 model-viewer.html 进入 src/model-viewer.js，按需读取 exports/buildings 和 exports/library。
+- npm run model 导出校园，npm run model -- --buildings 导出建筑，npm run offline 生成离线页。先查 docs/EXPORT.md 的画布依赖和覆盖提示，保留手工编辑成果。
+- 先用 git ls-files 和文件大小定位。默认跳过 node_modules、dist、.local-only 和二进制文件。仅在实景核对、导出或视觉验收时按区域打开 reference、exports、预览及对比截图。
+
 ## 修改入口
 
 | 范围 | 优先查看 |
