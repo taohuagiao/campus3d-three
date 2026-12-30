@@ -186,6 +186,8 @@ export function garden(){
         }
         lod.addLevel(bucket,far&&size<200?size*1.17:0,.1);
       }
+      // Pin the lightweight canopy in overview, never the empty culling tier.
+      lod.userData.overviewLevel=lod.levels.length-1;
       lod.addLevel(new T.Group(),size>200?1400:1060);
       group.add(lod);
     }

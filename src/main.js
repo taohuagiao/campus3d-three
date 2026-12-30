@@ -70,7 +70,9 @@ async function setupScene(geojson, terrain) {
   const campus = buildCampus(geojson, terrain);
   splitOutdoor(campus.group);
   scene.add(campus.group);
+  const vegetation=[];
   scene.traverse(node=>{
+    if(node.isLOD && node.userData.overviewLevel!=null)vegetation.push(node);
     if(node.receiveShadow && node.isMesh)for(const m of [node.material].flat())shadowReceiver(m);
   });
   campus.buildingsReady = loadBuildings(campus, renderer);
@@ -90,7 +92,7 @@ async function setupScene(geojson, terrain) {
   scene.add(walker.root);
   const updateWalker = bindWalker(walker, controls, true);
   let lens = camera;
-  let firstFrame=true;
+  let firstFrame=true,overviewTrees;
   const {updatePlan,stepFilm} = setupInterface(renderer, scene, camera, controls, campus, geojson, () => lens, walker);
 
   const net = createNet({ scene, controls, walker, camera });
@@ -153,6 +155,16 @@ async function setupScene(geojson, terrain) {
     camera.updateMatrixWorld();
     const previousLens=lens;
     lens=updateWalker(dt);
+    if(overviewTrees!==(controls.mode==='overview')){
+      overviewTrees=controls.mode==='overview';
+      for(const lod of vegetation){
+        lod.autoUpdate=!overviewTrees;
+        if(overviewTrees){
+          lod.levels.forEach(({object},i)=>{object.visible=i===lod.userData.overviewLevel});
+        }else lod.update(lens);
+      }
+      redraw=true;
+    }
     if(campus.westLake?.animate(dt,lens))redraw=true;
     net.update(dt);
     voice.update();
