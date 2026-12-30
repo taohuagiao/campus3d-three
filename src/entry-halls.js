@@ -1,3 +1,4 @@
+import {trainingLobby} from './training-eight.js';
 import {hoop,netPanel} from './sports.js';
 import {facade} from './facade.js';
 import {dormGate,dormLinks} from './dorm-access.js';
@@ -161,21 +162,23 @@ export function buildHall(p,props,parent){
     box(0,(H+2.7)/2,-d,3,H-2.7,.14,white);
   }else if(props.category!=='dorm')block(0,H/2,-d,w*2,H,.14,white);
   for(const s of [-1,1]){
-    const gap=props.category==='dorm'?d:gym?0:2.65;
+    const gap=props.category==='dorm'?d:gym||id===7?0:2.65;
     const end=p.court?d-3:d;
     if(end>gap)block(s*w,H/2,-(end+gap)/2,.13,H,end-gap,white);
     if(gap)box(s*w,(H+2.45)/2,-gap/2,.13,H-2.45,gap,white);
-    box(s*(w+1.68)/2,H/2,-.37,w-1.68,H,.15,white);
+    if(id!==7)box(s*(w+1.68)/2,H/2,-.37,w-1.68,H,.15,white);
     box(s*1.68,1.5,-.15,.12,3,.67,steel);
-    for(const h of [.06,2.8])box(s*1.75,h,.64,.08,.08,1.39,steel);
-    box(s*1.75,1.44,1.31,.08,2.78,.08,steel);
-    box(s*1.71,1.13,1.13,.075,.64,.046,wood);
-    box(s*1.75,1.45,.66,.04,2.69,1.32,0xffffff,doorGlass);
+    if(id!==7){
+      for(const h of [.06,2.8])box(s*1.75,h,.64,.08,.08,1.39,steel);
+      box(s*1.75,1.44,1.31,.08,2.78,.08,steel);
+      box(s*1.71,1.13,1.13,.075,.64,.046,wood);
+      box(s*1.75,1.45,.66,.04,2.69,1.32,0xffffff,doorGlass);
+    }
     if(end>gap)box(s*(w-.09),.1,-(end+gap)/2,.08,.2,end-gap,steel);
   }
-  box(0,(H+2.9)/2,-.36,3.38,H-2.9,.15,white);
-  box(0,2.94,.03,3.55,.14,.98,steel);
-  if(props.category==='lab'){
+  if(id!==7)box(0,(H+2.9)/2,-.36,3.38,H-2.9,.15,white);
+  if(id!==7)box(0,2.94,.03,3.55,.14,.98,steel);
+  if(props.category==='lab'&&id!==7){
     for(const s of [-1,1]){
       block(s*4.45,1.92,2.4,.72,3.84,.72,facade.ivory);
       box(s*4.45,.31,2.4,.94,.62,.94,steel);
@@ -208,7 +211,7 @@ export function buildHall(p,props,parent){
     box(0,3.79,.52,19.12,1.75,1.01,0xac6349);
     text(0,4,1.06,4.2,.6,props.name);
     for(let i=0;i<3;i++)box(0,.15-i*.073,i?3.19+i*.34:1.68,18+i*.68,.14,i?.34:3.36,0xb89e8d);
-  }else if(id!==14){
+  }else if(id!==14&&id!==7){
     box(0,3.1,1.21,5.4,.18,2.76,white);
     box(0,3.32,2.56,5.4,.66,.18,facade.fascia);
     box(0,3,2.67,5.4,.05,.06,facade.brass);
@@ -221,13 +224,14 @@ export function buildHall(p,props,parent){
       box(s*w*.46,H-.15,-j,1.85,.29,.19,white);
       box(s*w*.46,H-.31,-j,1.77,.04,.13,0xefffff,lit);
     }
-    if(!p.court)text(0,H-.66,-d+.12,3.3,.56,props.name);
+    if(!p.court&&id!==7)text(0,H-.66,-d+.12,3.3,.56,props.name);
   }
   if(props.category==='dorm'){
     dormGate(p,box,parent);
     text(0,2.65,-1.9,2.6,.43,id===14?'宿舍入口':'风雨走廊');
   }
   else if(gym)sportsHall(data);
+  else if(id===7)trainingLobby(p,box,block,doorGlass);
   else if(props.category==='lab'){ /* Unfurnished entrance bay. */ }
   else if(id===31){
     for(const s of [-1,1])for(let j=0;j<6;j++){
@@ -333,7 +337,7 @@ export function hallAccess(p,props){
         if(z<p.court.minZ||Math.abs(u)>10.5)return false;
         if(z<p.court.minZ+1+r||Math.abs(u)>9.95-r)return true;
       }
-      if(Math.abs(u)>1.62-r&&Math.abs(u)<1.86+r&&v>-.44-r)return true;
+      if(p.id!==7&&Math.abs(u)>1.62-r&&Math.abs(u)<1.86+r&&v>-.44-r)return true;
       return solids.some(([a,b,l,h])=>Math.abs(u-a)<l+r&&Math.abs(v-b)<h+r);
     },
     update(pos){if(pos&&inCourt(pos.x,pos.z))return props.name+' · 一楼中庭';return pos&&inside(pos.x,pos.z)?props.name+' · '+(p.id===28?(across(pos.x,pos.z)<-2.5?'篮球馆':across(pos.x,pos.z)>2.5?'羽毛球馆':'入口大厅'):props.category==='dorm'?(p.id===14?'宿舍入口':'风雨走廊'):'入口层'):''}

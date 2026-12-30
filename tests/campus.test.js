@@ -1402,3 +1402,29 @@ test('看台中央通道连续上升，座区与球架底座有碰撞',()=>{
   assert.ok(collides(campus.obstacles,x,z+4,.44));
   assert.ok(collides(campus.obstacles,64.13,-137.64,.44));
 });
+
+test('八号实训楼正门、坡道和一层天井相通，楼上保留护栏',()=>{
+  const {x,z,deck,main}=campus.itemMap.get('building-7').layout;
+  const edge=Math.max(...main[1].map(v=>v[1]));
+  // Cross the landing to the door, keeping the avatar clear of the window wall.
+  for(let i=0;i<=67;i++){
+    assert.equal(campus.floorAt(x+i/10,z+.65,deck),deck);
+    assert.ok(!collides(campus.obstacles,x+i/10,z+.65,.44,deck));
+  }
+  for(const offset of [0,6.7]){
+    let last=deck;
+    for(let i=offset?6:0;i<=46;i++){
+      const y=campus.floorAt(x+offset,z+i/10,last);
+      assert.ok(Math.abs(y-last)<.05);
+      assert.ok(!collides(campus.obstacles,x+offset,z+i/10,.44,y));
+      last=y;
+    }
+    assert.ok(Math.abs(last-deck+.28)<.01);
+  }
+  for(let b=z;b>edge-8;b-=.1){
+    assert.equal(campus.floorAt(x,b,deck),deck);
+    assert.ok(!collides(campus.obstacles,x,b,.44,deck),String(b));
+  }
+  assert.ok(collides(campus.obstacles,x,edge,.44,deck+4.5));
+  assert.ok(collides(campus.obstacles,x+5.5,z-5,.44,deck));
+});

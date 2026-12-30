@@ -1,3 +1,4 @@
+import {trainingFacade,trainingCourt,approach} from './training-eight.js';
 import {facade} from './facade.js';
 import {dormRows,standardWing,wire} from './dorm-access.js';
 import {secondDining,diningTile} from './second-dining.js';
@@ -334,7 +335,9 @@ export function createStoreys(item,hall){
   const frame=builder(),lining=residence?builder():null;
   let box=frame.box;
   const court=openCourt?ringBounds(main[1]):null;
-  if(court){
+  const garden=[];
+  if(id===7)root.add(trainingCourt(p,levels,H,garden));
+  else if(court){
     const ring=main[1];
     for(let i=1;i<ring.length;i++){
       const [a,b]=ring[i-1],[c,d]=ring[i],n=Math.ceil(Math.hypot(c-a,d-b)/1.65);
@@ -371,6 +374,7 @@ export function createStoreys(item,hall){
     const [a,b]=ring[i-1],[c,d]=ring[i];
     edges.push([(a+c)/2,(b+d)/2,Math.abs(c-a)/2,Math.abs(d-b)/2]);
   }
+  const outerEdges=edges.slice(0,main[0].length-1);
   // Line the shell and atrium walls from inside, leaving the original
   // furnished lobby and its exits open at entrance height.
   const oldFood=food?builder():null;
@@ -378,7 +382,8 @@ export function createStoreys(item,hall){
     box=oldFood.box;
     box(bounds.cx,H*levels/2,bounds.maxZ-.12,bounds.maxX-bounds.minX,H*levels,.16,white);
   }
-  if(openCourt||food){
+  if(id===7)root.add(trainingFacade(p,levels,H));
+  else if(openCourt||food){
     const ring=main[0];
     for(let i=1;i<ring.length;i++){
       const [a,b]=ring[i-1],[c,d]=ring[i],vertical=a===c;
@@ -576,7 +581,10 @@ export function createStoreys(item,hall){
     return ground+rise+H*clamp(Math.round(((Number.isFinite(y)?y:deck)-ground-rise)/H),levels-2);
   }
   const annex=(a,b)=>food&&a<bounds.minX&&a>=bounds.minX-10&&b>=bounds.maxZ-3.5&&b<=bounds.maxZ+1.5;
+  const inGarden=(a,b)=>id===7&&a>=court.minX&&a<=court.maxX&&b>=court.minZ&&b<=court.maxZ;
   function floor(a,b,y){
+    if(inGarden(a,b))return ground;
+    if(id===7&&b>=p.z)return approach(p,a,b);
     if(annex(a,b))return ground;
     if(food&&index(y)===0&&p.doors.some(d=>Math.abs(d.across(a,b))<1.65&&Math.abs(d.outward(a,b))<.3))return ground;
     if(!near(a,b))return;
@@ -602,7 +610,8 @@ export function createStoreys(item,hall){
       const link=port||cluster&&p.links.some(d=>Math.abs(d.across(a,b))<1.65-r&&Math.abs(d.outward(a,b))<1);
       const sharedPass=p.shared&&first&&Math.abs(b-z)<1&&a>x+.5&&a<x+p.d-.5;
       const passage=first&&p.passage&&Math.abs(a-p.passage.x)<1.68-r&&Math.abs(b-p.passage.z)<1;
-      if(!passage&&!sharedPass&&!link&&!lower&&!opening&&!court&&hits(edges,a,b,r))return true;
+      if(first&&id===7&&hits(garden,a,b,r))return true;
+      if(!passage&&!sharedPass&&!link&&!lower&&!opening&&!court&&hits(first&&id===7?outerEdges:edges,a,b,r))return true;
       if(!inside(a,b))return false;
       if(!first&&(atrium?reserved(a,b):hits(upperBlocks,a,b,r)))return true;
       const step=stairs(a,b,y);
