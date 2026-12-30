@@ -403,6 +403,7 @@ function corridor(feature, group, editable, features) {
   makeBridge(feature.properties,bounds,kit,spans);
   kit.finish();
   group.add(bridge);
+  return bridge;
 }
 
 export function getBaseRing(geojson) {
@@ -454,11 +455,15 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   const obstacles = [];
   const groundFeatures = [];
   const buildingFeatures = [];
+  let teachingBridge;
 
   for (const feature of geojson.features) {
     const kind = feature.properties.kind;
     if (kind === 'ground') groundFeatures.push(feature);
-    else if (kind === 'corridor') corridor(feature,group,editable,geojson.features);
+    else if (kind === 'corridor') {
+      const model = corridor(feature,group,editable,geojson.features);
+      if(feature.properties.category==='school') teachingBridge={...feature.properties,group:model};
+    }
     else if (kind === 'building') {
       buildingFeatures.push(feature);
     }
@@ -593,7 +598,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     return Math.max(y, terrace + Math.max(layer?.y || 0, steps[0](x,z,feet), steps[1](x,z)));
   }
   return {
-    group, items, floorAt, teaching, dining, interiors,
+    group, items, floorAt, teaching, teachingBridge, dining, interiors,
     itemMap: new Map(items.map((item) => [item.id, item])),
     obstacles,
     interactiveMeshes,

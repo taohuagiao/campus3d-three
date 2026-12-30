@@ -102,19 +102,24 @@ export function makeFloor(p,f){
       box((a+x1)/2,1.14,s,x1-a,.072,.076,steel);
       for(let x=a;x<x1;x+=1.48)box(x,1,s,.041,.29,.041,steel);
     }
-  }else for(const [l,r] of f?[[west,index===3?east:x1]]:[[west,door-1.55],[door+1.55,index===3?east:x1]]){
-    if(court&&!f){
-      for(let x=l;x<r;x+=.16)box(x,1.97,s,.022,3.94,.022,0x85857d);
-      for(let y=.3;y<4;y+=.57)box((l+r)/2,y,s,r-l,.029,.036,0x989b92);
-    }else box((l+r)/2,.46,s,r-l,.92,.19,court?white:0xefdfc5);
-    box((l+r)/2,1,s,r-l,.09,.22,steel);
-    const bays=Math.ceil((r-l)/4.6);
-    if(court){
-      box((l+r)/2,1.22,s,r-l,.06,.07,0x919392);
-      for(let k=0;k<bays;k++)box(l+k*(r-l)/bays,3.7,s-1.72,.33,.6,3.54,white);
-      for(let k=0;k<bays*3;k++)box(l+k*(r-l)/(3*bays),1.09,s,.038,.25,.04,steel);
+  }else {
+    const start=index===3?right:west, end=index===3?east:x1;
+    const spans=f?[[start,end]]:[[start,door-1.55],[door+1.55,end]];
+    if(index===3)spans.push([west,x1]);
+      for(const [l,r] of spans){
+      if(court&&!f){
+        for(let x=l;x<r;x+=.16)box(x,1.97,s,.022,3.94,.022,0x85857d);
+        for(let y=.3;y<4;y+=.57)box((l+r)/2,y,s,r-l,.029,.036,0x989b92);
+      }else box((l+r)/2,.46,s,r-l,.92,.19,court?white:0xefdfc5);
+      box((l+r)/2,1,s,r-l,.09,.22,steel);
+      const bays=Math.ceil((r-l)/4.6);
+      if(court){
+        box((l+r)/2,1.22,s,r-l,.06,.07,0x919392);
+        for(let k=0;k<bays;k++)box(l+k*(r-l)/bays,3.7,s-1.72,.33,.6,3.54,white);
+        for(let k=0;k<bays*3;k++)box(l+k*(r-l)/(3*bays),1.09,s,.038,.25,.04,steel);
+      }
+      for(let k=0;k<=bays;k++)box(l+k*(r-l)/bays,2.1,s,court?.46:.32,4.2,court?.64:.38,white);
     }
-    for(let k=0;k<=bays;k++)box(l+k*(r-l)/bays,2.1,s,court?.46:.32,4.2,court?.64:.38,white);
   }
   box((west+east)/2,3.72,s,east-west,.47,.46,court?white:0xf0d9b2);
   box((west+east)/2,3.93,s+.18,east-west,.14,.34,court?white:facade.brick);

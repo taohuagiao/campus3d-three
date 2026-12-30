@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { strict as assert } from 'node:assert';
 
 const read = file=>readFileSync(file,'utf8');
@@ -16,6 +16,10 @@ for(const path of ['models/frog.glb','models/buildings/library.glb']){
   assert.ok(js.includes('./'+path),path);
   js=js.replaceAll('./'+path,data(path,'model/gltf-binary'));
 }
+const teaching = Object.fromEntries(readdirSync('dist/models/buildings')
+  .filter(name=>name.startsWith('teaching-') && name.endsWith('.glb'))
+  .map(name=>['./models/buildings/'+name,data('models/buildings/'+name,'model/gltf-binary')]));
+js='globalThis.offlineTeaching='+JSON.stringify(teaching)+';'+js;
 assert.ok(js.includes('./audio/dragon-call.mp3'));
 js=js.replaceAll('./audio/dragon-call.mp3',data('audio/dragon-call.mp3','audio/mpeg'));
 assert.ok(js.includes('./audio/laugh.mp3'));

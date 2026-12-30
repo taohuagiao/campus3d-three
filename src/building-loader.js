@@ -1,8 +1,28 @@
 import { LoadingManager } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildings } from './building-registry.js';
+import { buildings, teachingAssets } from './building-registry.js';
 
 const pending = Symbol.for('campus.building.pending');
+
+// Only identically authored finishes are shared. Keep signs per wing.
+const finishes = new Map();
+const common = new Set(['floor','tile','brick','stone','sand','roof','steel','lamp','frame','glass','curtain','door','fire','dark']);
+function shareFinish(node) {
+  const mat = node.material;
+  if (!common.has(mat.name)) return;
+  const slot = finishes.get(mat.name);
+  if (!slot) {
+    finishes.set(mat.name, { mat, count: 1 });
+    return;
+  }
+  slot.count++;
+  for (const value of Object.values(mat)) if (value?.isTexture) {
+    value.dispose();
+    value.image?.close?.();
+  }
+  mat.dispose();
+  node.material = slot.mat;
+}
 
 function release(root) {
   const resources = new Set();
@@ -10,6 +30,11 @@ function release(root) {
     if (!node.isMesh) return;
     resources.add(node.geometry);
     for (const material of [node.material].flat()) {
+      const slot = finishes.get(material.name);
+      if (slot?.mat === material) {
+        if (--slot.count) continue;
+        finishes.delete(material.name);
+      }
       resources.add(material);
       for (const value of Object.values(material)) if (value?.isTexture) resources.add(value);
     }
@@ -21,8 +46,8 @@ function release(root) {
 }
 
 async function mount(item, config, campus, renderer) {
-  const parent = item.group;
-  const old = parent.children.filter(node => !config.retain?.includes(node.name));
+  const parent = config.legacy ? campus.group : item.group;
+  const old = config.legacy ?? parent.children.filter(node => !config.retain?.includes(node.name));
   if (config.fallback?.trim) {
     const trim = parent.getObjectByName(config.fallback.trim);
     if (trim && !old.includes(trim)) old.push(trim);
@@ -36,7 +61,7 @@ async function mount(item, config, campus, renderer) {
     const loader = new GLTFLoader(new LoadingManager());
     let missing = false;
     loader.manager.onError = () => { missing = true; };
-    model = (await loader.loadAsync(config.url)).scene;
+    model = (await loader.loadAsync(globalThis.offlineTeaching?.[config.url] ?? config.url)).scene;
     const meshes = [];
     model.traverse(node => {
       if (!node.isMesh) return;
@@ -51,6 +76,7 @@ async function mount(item, config, campus, renderer) {
       meshes.push(node);
     });
     if (missing || !meshes.length) throw Error('建筑资源不完整');
+    if (config.legacy) meshes.forEach(shareFinish);
     model.name = config.name + ' · GLB';
     model.position.set(config.x, config.elevation, config.z);
     model.rotation.y = config.yaw;
@@ -60,7 +86,7 @@ async function mount(item, config, campus, renderer) {
     for (const node of old) node.visible = false;
     if (config.collision) campus.interiors.unshift(config.collision);
     for (const node of original) if (picks.includes(node)) picks.splice(picks.indexOf(node), 1);
-    picks.push(...meshes);
+    if (config.pickable !== false) picks.push(...meshes);
     if (config.entrance) {
       item.entrance = config.entrance;
       item.entranceYaw = config.entranceYaw;
@@ -89,8 +115,8 @@ async function mount(item, config, campus, renderer) {
 }
 
 export function loadBuildings(campus, renderer) {
-  return Promise.all(buildings.map(config => {
-    const item = campus.itemMap.get(config.id);
+  return Promise.all([...buildings, ...teachingAssets(campus)].map(config => {
+    const item = config.item ?? campus.itemMap.get(config.id);
     if (!item) return;
     item[pending] ??= mount(item, config, campus, renderer);
     return item[pending];

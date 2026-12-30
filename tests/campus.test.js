@@ -1355,3 +1355,17 @@ test('宿舍入口至楼梯、住宅层楼梯至各寝室均连续可达',()=>{
   }
   assert.equal(failed.length,0,JSON.stringify(failed));
 });
+
+test('教学楼高层连廊贯通一至四教并在四教南端收口',()=>{
+  const {plans}=campus.teaching;
+  const first=plans[0],last=plans.at(-1);
+  const x=first.right-1.7;
+  for(let i=1;i<first.item.levels;i++){
+    const y=first.base+i*first.H;
+    for(let z=first.s-1;z<last.n+1.5;z+=.15){
+      assert.equal(campus.teaching.blocked(x,z,.39,y),false,'bridge '+[x,y,z]);
+      assert.ok(Math.abs(campus.floorAt(x,z,y)-y)<.001);
+    }
+    assert.ok(campus.teaching.blocked(x,last.s,.39,y));
+  }
+});
