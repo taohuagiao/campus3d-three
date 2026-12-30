@@ -445,7 +445,11 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   const batch = createBatch(group);
   const surface = surfaces();
   const roadMaterial = new THREE.MeshLambertMaterial({color:GROUND_STYLES.road.color});
-  const steps = [createStaircase(null,true),createStaircase(batch,false)];
+  const oldStair=new THREE.Group();
+  const stairBatch=createBatch(oldStair,'第二食堂 · 西梯回退');
+  const steps = [createStaircase(null,true),createStaircase(stairBatch,false)];
+  stairBatch.finish();
+  group.add(oldStair);
   const interactiveMeshes = [];
   const items = [];
   const obstacles = [];
@@ -492,7 +496,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
       diningHall || (indoor && feature.properties.category==="school") ? [] : obstacles,
       terrain,
       batch,
-      editable || diningHall,
+      editable || diningHall || feature.properties.id==='building-27',
     );
     if (item) items.push(item);
   }
@@ -572,6 +576,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     for(const i of [a,b])i.interior.position=i.layout.at(i===a?-.25:.25,-3.6);
   }
   const storeys=items.filter(item=>item.layout).map(item=>createStoreys(item,item.layout.id===25?library:item.hall));
+  items.find(item=>item.id==='building-27')?.diningLegacy?.push(oldStair);
   const interiors=[teaching,dining,...storeys].filter(Boolean);
   if(dormBridge){
     const a=items.find(i=>i.layout?.id===21),b=items.find(i=>i.layout?.id===22);
@@ -597,7 +602,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     const layer=ground.find(g=>x>=g.minX && x<=g.maxX && z>=g.minZ && z<=g.maxZ && pointInPolygon(x,z,g.rings));
     const terrace=terraceHeight(x,z);
     const y=Math.max(Math.min(0,terrace),terrain.heightAtLocal(x,z));
-    return Math.max(y, terrace + Math.max(layer?.y || 0, steps[0](x,z,feet), steps[1](x,z)));
+    return Math.max(y, terrace + Math.max(layer?.y || 0, steps[0](x,z,feet), oldStair.visible?steps[1](x,z):0));
   }
   return {
     group, items, floorAt, teaching, teachingBridge, dining, interiors,

@@ -55,3 +55,44 @@ export function dormAssets(campus) {
     }];
   });
 }
+
+import firstHall from '../assets/buildings/dining-01/config.json' with {type:'json'};
+import secondHall from '../assets/buildings/dining-02/config.json' with {type:'json'};
+
+// Match the two 12-tread flights and the 1.5 m intermediate landing.
+function westSteps(plan) {
+  const [,base]=plan.origin, [west,north]=plan.bounds;
+  const height=u=>base+plan.floor+plan.rise*(24-
+    Math.max(0,Math.min(12,Math.floor((u-2.5)*4)))-
+    Math.max(0,Math.min(12,Math.floor((u-7)*4))))/24;
+  return {
+    floor(x,z){
+      const u=west-x,v=plan.westDeck-z;
+      if(u>=0&&u<=12&&Math.abs(v)<=1.8)return height(u);
+      if(u>=0&&u<2&&z>=north+15.8&&z<north+18.2)return base+.052+(plan.floor-.052)*(north+18.2-z)/2.4;
+      if(u>=0&&u<2&&Math.abs(z-north-13)<=2.8)return base+plan.floor;
+      if(u>=0&&u<15&&z>=north&&z<north+27.6)return base+.052;
+      if(Math.abs(x-plan.entrance)<5.3&&z<plan.bounds[1]&&z>=plan.bounds[1]-2)return base+plan.floor;
+    },
+    blocked(x,z,r){
+      const u=west-x,v=plan.westDeck-z;
+      if(u<0||u>12+r)return false;
+      if(z>=north+15.8&&z<=north+18.2&&Math.abs(Math.abs(u-1)-.86)<r)return true;
+      if(u<.9+r&&Math.abs(z-north-20.41)<1.02+r)return true;
+      if(u<10&&Math.abs(Math.abs(v)-1.65)<r+.1)return true;
+      return u<11.4&&Math.abs(v+1.9)<r+.1;
+    },
+    ceiling:()=>Infinity,update:()=>''
+  };
+}
+
+export function diningAssets(campus){
+  return [firstHall,secondHall].flatMap((plan,index)=>{
+    const item=campus.itemMap.get(plan.id);
+    if(!item?.diningLegacy)return [];
+    const [x,elevation,z]=plan.origin;
+    return [{item,id:item.id,name:item.name,x,z,elevation,yaw:0,scale:1,dining:true,
+      legacy:item.diningLegacy,url:'./models/buildings/dining-0'+(index+1)+'.glb',
+      collision:index?westSteps(plan):undefined}];
+  });
+}

@@ -1,7 +1,7 @@
 import { dormRange, dormImages } from './dorm-render.js';
 import { LoadingManager } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildings, teachingAssets, dormAssets } from './building-registry.js';
+import { buildings, teachingAssets, dormAssets, diningAssets } from './building-registry.js';
 
 const pending = Symbol.for('campus.building.pending');
 
@@ -13,7 +13,7 @@ function shareFinish(node, dorm=false) {
   if (dorm) {
     if (mat.name.startsWith('Sign')) return;
     if (!mat.name.startsWith('Dorm/')) mat.name='Dorm/'+mat.name;
-  } else if (!common.has(mat.name)) return;
+  } else if (!common.has(mat.name)&&!mat.name.startsWith('Dining/')) return;
   const slot = finishes.get(mat.name);
   if (!slot) {
     finishes.set(mat.name, { mat, count: 1 });
@@ -21,7 +21,7 @@ function shareFinish(node, dorm=false) {
   }
   slot.count++;
   if (slot.mat===mat) return;
-  for (const value of Object.values(mat)) if (value?.isTexture) {
+  for (const value of Object.values(mat)) if (value?.isTexture && !Object.values(slot.mat).includes(value)) {
     value.dispose();
     value.image?.close?.();
   }
@@ -83,6 +83,18 @@ async function mount(item, config, campus, renderer, images) {
       meshes.push(node);
     });
     if (missing || !meshes.length) throw Error('建筑资源不完整');
+    if (config.dining) {
+      for (const mesh of meshes) {
+        const mat=mesh.material;
+        if (!mat.name.startsWith('Dining/')) mat.name='Dining/'+mat.name;
+      }
+      const contents=item.diningContents;
+      model.userData.updateRange=eye=>{
+        const nearby=eye.distanceToSquared(model.position)<105*105;
+        for (const floor of contents) floor.visible=nearby;
+      };
+      disposeRange=()=>{for(const floor of contents)floor.visible=true};
+    }
     if (config.legacy || config.dorm) for (const mesh of meshes) shareFinish(mesh,config.dorm);
     if (config.dorm) disposeRange=dormRange(item,model,meshes);
     model.name = config.name + ' · GLB';
@@ -137,7 +149,7 @@ async function mount(item, config, campus, renderer, images) {
 
 export function loadBuildings(campus, renderer) {
   const images=dormImages();
-  return Promise.all([...buildings, ...teachingAssets(campus), ...dormAssets(campus)].map(config => {
+  return Promise.all([...buildings, ...teachingAssets(campus), ...dormAssets(campus), ...diningAssets(campus)].map(config => {
     const item = config.item ?? campus.itemMap.get(config.id);
     if (!item) return;
     item[pending] ??= mount(item, config, campus, renderer, images);

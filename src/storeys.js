@@ -1,6 +1,6 @@
 import {facade} from './facade.js';
 import {dormRows,standardWing,wire} from './dorm-access.js';
-import {secondDining} from './second-dining.js';
+import {secondDining,diningTile} from './second-dining.js';
 import * as T from 'three';
 import clip from 'polygon-clipping';
 import {ringBounds,pointInPolygon} from './geo.js';
@@ -9,6 +9,7 @@ import {builder,lit,sign} from './indoor-kit.js';
 
 const wall=0xf1ede2,steel=0x536473,wood=0xc18c59,white=0xfafafa;
 const glass=new T.MeshBasicMaterial({color:0xc4edff,transparent:true,opacity:.115,depthWrite:false});
+const foodCeiling=new T.MeshStandardMaterial({side:T.DoubleSide,color:0xffffff,emissive:0xbfc0c2});
 const slab=new T.MeshLambertMaterial({color:0xe7dfcf,side:T.DoubleSide});
 const rect=(a,b,c,d)=>[[[a,b],[c,b],[c,d],[a,d],[a,b]]];
 const clamp=(n,m)=>Math.max(0,Math.min(n,m));
@@ -303,6 +304,7 @@ export function createStoreys(item,hall){
   // Reuse one fitted floor while walking. Stair flights and landings
   // are permanent so looking into the stairwell shows adjacent levels.
   if(!residence)root.add(repeated);
+  if(food)item.diningContents=[repeated];
   if(residence)repeated.visible=false;
   // The dining hall is visible through its entrances even from outside.
   if(food||residence)for(let l=1;l<levels;l++){
@@ -310,6 +312,7 @@ export function createStoreys(item,hall){
     floor.visible=true;
     floor.position.y=l*H;
     root.add(floor);
+    if(food)item.diningContents.push(floor);
     if(beds){
       const fitted=beds.clone();
       fitted.position.y=l*H;
@@ -370,6 +373,11 @@ export function createStoreys(item,hall){
   }
   // Line the shell and atrium walls from inside, leaving the original
   // furnished lobby and its exits open at entrance height.
+  const oldFood=food?builder():null;
+  if(food){
+    box=oldFood.box;
+    box(bounds.cx,H*levels/2,bounds.maxZ-.12,bounds.maxX-bounds.minX,H*levels,.16,white);
+  }
   if(openCourt||food){
     const ring=main[0];
     for(let i=1;i<ring.length;i++){
@@ -498,6 +506,7 @@ export function createStoreys(item,hall){
       box(door.x,y+3,door.z,3.55,.18,.34,steel,undefined,0,door.yaw);
       box(door.x,y+(H+3.09)/2,door.z,3.36,H-3.09,.22,wall,undefined,0,door.yaw);
     }
+    box=frame.box;
     const {minX:a,maxZ:b}=bounds;
     box(a-5,-.08,b-1,10,.16,5,wall);
     box(a-5,3.88,b-1,10,.2,5,wall);
@@ -528,7 +537,7 @@ export function createStoreys(item,hall){
         });
         slabs.set(cacheKey,new T.ShapeGeometry(shapes));
       }
-      const floor=new T.Mesh(slabs.get(cacheKey),slab);
+      const floor=new T.Mesh(slabs.get(cacheKey),food?(ceiling?foodCeiling:diningTile()):slab);
       floor.rotation.x=-Math.PI/2;
       floor.position.y=l*H+(ceiling?H-.16:0);
       root.add(floor);
@@ -542,6 +551,11 @@ export function createStoreys(item,hall){
       for(const balcony of oldBalconies)balcony.visible=!active;
       root.visible=true;
     };
+  }
+  if(food){
+    const skin=oldFood.finish();
+    root.add(skin);
+    item.diningLegacy=[...item.group.children.filter(node=>node!==root),skin];
   }
   root.add(frame.finish());
   root.position.y=ground-base;
