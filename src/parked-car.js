@@ -12,6 +12,7 @@ export function parkedCar(draw,x,z,ground,body){
   box(x,.755,z,4.5,.58,1.83,body);
   box(x-.21,1.259,z,2.62,.53,1.69,pane);
   box(x-.21,1.57,z,2.56,.12,1.71,body);
+  for(let i=0;i<4;i++)box(x+2.255,.59+i*.05,z,.022,.034,.91,dark);
   for(const s of [-1,1]){
     box(x-.21+s*1.49,1.29,z,.06,.766,1.68,pane,paint,s*.65);
     box(x+.1,1.27,z+s*.856,.117,.54,.047,body);
@@ -20,6 +21,9 @@ export function parkedCar(draw,x,z,ground,body){
     for(const k of [-1,1]){
       box(x+1.41*k,.344,z+s*.888,.685,.2,.685,dark,paint,0,0,Math.PI/2,tire);
       box(x+1.41*k,.344,z+s*.996,.406,.031,.406,aluminium,paint,0,0,Math.PI/2,tire);
+      box(x-.43+.62*k,.926,z+s*.931,.17,.036,.031,aluminium);
+      box(x+1.41*k,.344,z+s*1.017,.336,.012,.336,dark,paint,0,0,Math.PI/2,tire);
+      for(let i=0;i<3;i++)box(x+1.41*k,.344,z+s*1.028,.352,.043,.015,aluminium,paint,i*Math.PI/3);
       box(x+k*2.245,.816,z+s*.64,.04,.16,.39,k<0?0xd82f27:cream);
     }
   }

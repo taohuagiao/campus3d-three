@@ -1,3 +1,5 @@
+import {builder} from './indoor-kit.js';
+import {streetLamp,shelter,scooter} from './street-kit.js';
 import {streetFinish} from './paving.js';
 import {equipment,stand,sportType} from './sports.js';
 import { oldPlazaLayer } from './wisdom-plaza.js';
@@ -253,11 +255,10 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
   function palm(x,z) {
     plantsKit.tree(x,Math.max(terraceHeight(x,z),terrain.heightAtLocal(x,z)),z,1,true);
   }
-  function lamp(x,z) {
-    const y = Math.max(0,terrain.heightAtLocal(x,z));
-    post(x,y+3,z,0.17,6,0.17,'#48616d');
-    box(x,y+6,z,0.86,0.18,0.86,'#384d5c');
-    box(x,y+5.8,z,0.74,0.25,0.74,'#ffefbd');
+  const street=builder();
+  const grade=(x,z)=>Math.max(terraceHeight(x,z),terrain.heightAtLocal(x,z));
+  function lamp(x,z,yaw){
+    streetLamp(street.box,x,grade(x,z),z,yaw);
   }
 
   const gym=items.find(i=>i.id==='building-28')?.layout;
@@ -360,7 +361,7 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
       for (;nextLamp<walked+len;nextLamp+=32) {
         const px=x+(nextLamp-walked)*ux+(half+2.05)*uz;
         const pz=z+(nextLamp-walked)*uz-(half+2.05)*ux;
-        if(vacant(px,pz,.3))lamp(px,pz);
+        if(vacant(px,pz,.3))lamp(px,pz,Math.atan2(-ux,-uz));
       }
       walked+=len;
     }
@@ -443,7 +444,7 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
   post(plaza.x,0.28,plaza.z,22,0.16,22,'#c8ac89');
   post(plaza.x,0.37,plaza.z,20,0.08,20,cream);
   buildRear(group,batch,obstacles,tree);
-  buildMainGate(group,site,{tree,palm,addBarrier});
+  buildMainGate(group,site,{tree,palm,addBarrier,lamp});
   for(const s of [-1,1])for(let i=0;i<6;i++)palm(statue.x+s*13,66+i*11);
 
   const {x:sx,z:sz}=statue;
@@ -455,8 +456,12 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
   for(const s of [-1,1]) crown(sx+s*0.94,4.95,sz+0.44,1,2.3,1.24,cream,0,-0.65,s*0.2);
   addBarrier(sx,sz,3.6,3.6);
   // Sheltered bus stop and east gate piers.
-  box(busStop.x,3.3,busStop.z,4,0.3,12,'#456276');
-  for (const dz of [-5,0,5]) post(busStop.x-1,1.62,busStop.z+dz,0.24,3.3,0.24,cream);
-  box(busStop.x,0.6,busStop.z,1,0.5,9,'#b77850');
+  shelter(street.box,busStop.x,grade(busStop.x,busStop.z)+.26,busStop.z);
+  // Approximate parking row beneath the second canteen windows, clear of the south path.
+  [0x835555,0xd2cbc1,0x455568,0x617271].forEach((color,i)=>{
+    const {x,z}=local(1037+2*i,409);
+    scooter(street.box,x,grade(x,z)+.20,z,color);
+  });
+  group.add(street.finish());
   for (const s of [-1,1]) box(eastGate.x,2.2,eastGate.z+6*s,3,4.4,2.2,'#b96e54');
 }

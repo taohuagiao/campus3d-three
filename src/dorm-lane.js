@@ -1,3 +1,4 @@
+import {lens} from './street-kit.js';
 import {garden} from './vegetation.js';
 import {MeshBasicMaterial} from 'three';
 import {builder,paint,round,texture} from './indoor-kit.js';
@@ -20,7 +21,7 @@ export function buildDormLane(group,obstacles){
     for(const s of [-1,1]){
       box(x+s*.38,h+4.42,z,.91,.095,.09,steel,paint,s*.33);
       box(x+s*.84,h+4.59,z,.62,.19,.62,steel,paint,0,0,0,round);
-      box(x+s*.84,h+4.48,z,.52,.08,.52,0xffe6a6,paint,0,0,0,round);
+      box(x+s*.84,h+4.48,z,.52,.08,.52,0xffe6a6,lens,0,0,0,round);
     }
   }
   // Covered entrance opposite the gate on the two-court landing.

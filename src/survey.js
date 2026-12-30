@@ -256,6 +256,7 @@ export function registerCampus(source) {
   add('entry-west','饭堂东侧铺地','apron',[[1070,321],[1084,321],[1084,408],[1070,408]]);
   add('canteen','二饭堂北广场','plaza',[[930,317],[1079,317],[1078,344],[930,344]]);
   path('canteen-west','二饭堂西侧步道',9,[998,307],[998,332],[933,332],[921,344],[921,395],[934,395]);
+  add('canteen-parking','二饭堂南窗停车铺地','apron',[[1034,406],[1046,406],[1046,413],[1034,413]]);
   path('canteen-south','二饭堂南步道',7,[921,395],[921,409],[932,416],[1098,416],[1106,410],[1110,410]);
 
   // Stadium bend, court approaches and the two branches south of East Gate.

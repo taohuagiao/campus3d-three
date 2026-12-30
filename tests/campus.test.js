@@ -72,7 +72,8 @@ test('卫星坐标往返、实景锚点与地标模型共用位置',()=>{
   const source=JSON.parse(readFileSync('public/data/campus.geojson'));
   assert.deepEqual(geo,registerCampus(source));
   const ground=geo.features.filter(f=>f.properties.kind==='ground').map(f=>f.properties.id);
-  assert.equal(ground.length,184);
+  assert.equal(ground.length,185);
+  assert.ok(ground.includes("survey-canteen-parking"));
   assert.deepEqual(ground.filter(id=>id.startsWith('survey-gate-yard')).sort(),
     ['survey-gate-yard-1','survey-gate-yard1']);
   assert.deepEqual(ground.filter(id=>id.startsWith('survey-gate-bed')).sort(),

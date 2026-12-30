@@ -5,7 +5,7 @@ import { sign,createBatch } from './architecture.js';
 
 // Looking south from the avenue, the guard room and long inscription are
 // on the viewer's right (west). Dimensions inferred from the front elevation.
-export function buildMainGate(parent,{box:siteBox,post,crown},{tree,palm,addBarrier}) {
+export function buildMainGate(parent,{box:siteBox,post,crown},{tree,palm,addBarrier,lamp}) {
   const {x,z}=gate;
   const group=new Group();
   group.name='正门 · 回退';
@@ -90,8 +90,7 @@ export function buildMainGate(parent,{box:siteBox,post,crown},{tree,palm,addBarr
     }
     for(const v of [225,270]){
       const p=local(1120+s*12,v);
-      post(p.x,3.2,p.z,.15,6,.15,steel);
-      box(p.x-s*.52,6.22,p.z,1.24,.14,.24,cream);
+      lamp(p.x,p.z,s>0?Math.PI:0);
     }
   }
   legacy.finish();
