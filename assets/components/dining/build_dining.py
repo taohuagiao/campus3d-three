@@ -95,7 +95,7 @@ def first():
         h=F+f*H
         panes=[(-40.3,4.8),(-34.6,5),(-30.1,1.15),(-28,1.15),(-25.9,1.15)] if f else [(-40,5),(-34,5),(-23.7,2.4)]
         wall(R,0,pi/2,-S,-N,panes+[(-21.32,.76)],h,door=None if f else (-p['entrance'],3.8))
-        wall(L,0,-pi/2,N,S,[(24,3),(36,3.5),(41,3)],h,door=None if f else (30.65,3.2))
+        wall(L,0,-pi/2,N,S,[(24,3),(36,3.5),(41,3)],h,door=None if f else (27.65,3.2))
         wall(0,N,pi,335,375,[(339+8*i,6.15) for i in range(5)],h)
         # Keep the original 12 m escalator landing open on level two.
         wall(0,N,pi,-R,328,[],h)

@@ -4,14 +4,13 @@ import * as T from 'three';
 import {builder,texture,timber,shade,sign,paint,lit,round} from './indoor-kit.js';
 
 import {pointInRing} from './geo.js';
-import {mainPlan,shops,passage,mainEnd,shopEnd,link,escalator,stairs,N,E,S,W,glazing,annex} from './dining-plan.js';
+import {mainPlan,shops,passage,mainEnd,shopEnd,link,escalator,beltZ,landingEnd,stairs,N,E,S,W,glazing,annex} from './dining-plan.js';
 const base=.115,H=13/3,northDoor=27.5,sideDoor=51.1;
 const inMain=(x,z)=>pointInRing(x,z,mainPlan);
 const inside=(x,z)=>inMain(x,z)||pointInRing(x,z,shops)||pointInRing(x,z,passage)||
   (x>=shopEnd-.1&&x<=mainEnd+.1&&Math.abs(z-link)<2);
-const run=3.96,width=2.32;
-const along=(s,z)=>(z-s.z)*s.dir;
-const onSteps=(x,z)=>stairs.find(s=>Math.abs(x-s.x)<width&&along(s,z)>0&&along(s,z)<6.2);
+const run=3.3,width=1.65,depth=4.95;
+const onSteps=(x,z)=>stairs.find(s=>Math.abs(z-s.z)<width&&x>s.x&&x<s.x+depth);
 const level=y=>Number.isFinite(y)?T.MathUtils.clamp(Math.round((y-base)/H),0,2):0;
 const dark=0x292329, oak=0xc88655, pale=0xffdc9c, cream=0xf9efe4, aluminium=0xbcb3a6;
 const glass=new T.MeshBasicMaterial({color:0xc4edff,transparent:true,opacity:.115,depthWrite:false});
@@ -47,16 +46,17 @@ const groundOnly=[
 ];
 const upstairs=[...tableBounds(tables),[mainEnd,link-2,mainEnd,link+2]];
 const plazaDoor=-349.75,doorHalf=2.55;
-const landingEdge=(x,z,u,v)=>z===48&&v===48||x===u&&Math.abs(x-escalator)===6;
+const landingEdge=(x,z,u,v)=>z===landingEnd&&v===landingEnd||x===u&&Math.abs(x-escalator)===6;
 const belowBelt=(x,feet)=>feet<base+.45&&x>=low&&x<=high&&H*(high-x)/(high-low)>2.82;
 const low=escalator-3.6,high=escalator+3.6,beltSpeed=1.2;
 function conveyor({x,z},feet=base){
-  if(level(feet)===2||belowBelt(x,feet)||x<=low||x>=high||z<=45.65||z>=47.65)return 0;
+  if(level(feet)===2||belowBelt(x,feet)||x<=low||x>=high||z<=(beltZ-1)||z>=(beltZ+1))return 0;
   return -beltSpeed;
 }
-const beltRails=[45.65,47.65].map(z=>[low,z,high,z]);
+const beltRails=[(beltZ-1),(beltZ+1)].map(z=>[low,z,high,z]);
+const drinks=[-330.95,30.6,E,40.2],returns=[E-1.1,23.6,E,27.2];
 const barriers=[
-  [-375,N,-335,24.55],[-330.95,30.6,E,40.2],
+  [-375,N,-335,24.55],
   [-353,25.1,-353,27.1],[-353,27.1,-347,27.1],[-347,25.1,-347,27.1],
   [-345.5,30.05,-344.6,30.75],
   [-346.4,73.2,-341.9,75.2],
@@ -87,22 +87,18 @@ shopWalls.at(-1)[2]=mainEnd;
 const linkWalls=[-2,2].map(d=>[shopEnd,link+d,mainEnd,link+d]);
 const walls=[...mainWalls,...shopWalls,...linkWalls];
 for(const s of stairs){
-  for(const dx of [-width,0,width]){
-    const end=s.z+s.dir*(dx===0?run:6.2);
-    barriers.push([s.x+dx,Math.min(s.z,end),s.x+dx,Math.max(s.z,end)]);
-  }
-  const end=s.z+s.dir*6.2;
-  barriers.push([s.x-width,end,s.x+width,end]);
+  for(const dz of [-width,0,width])barriers.push([s.x,s.z+dz,s.x+(dz?depth:run),s.z+dz]);
+  barriers.push([s.x+depth,s.z-width,s.x+depth,s.z+width]);
 }
-const overLanding=(x,z)=>Math.abs(x-escalator)<=6&&z>glazing&&z<=48;
+const overLanding=(x,z)=>Math.abs(x-escalator)<=6&&z>glazing&&z<=landingEnd;
 function floor(x,z,feet){
   if(level(feet)===2&&overLanding(x,z))return;
   if(!inside(x,z))return;
   if(conveyor({x,z},feet))return base+H*(high-x)/(high-low);
   const s=onSteps(x,z);
   if(!s)return base+(inMain(x,z)?level(feet)*H:0);
-  const i=Math.min(12,Math.ceil(along(s,z)*12/run));
-  const rise=(x<s.x?i:24-i)*H/24;
+  const i=Math.min(12,Math.ceil((x-s.x)*12/run));
+  const rise=(z<s.z?i:24-i)*H/24;
   const flight=Number.isFinite(feet)?T.MathUtils.clamp(Math.round((feet-base-rise)/H),0,1):0;
   return base+flight*H+rise;
 }
@@ -113,9 +109,10 @@ function blocked(x,z,r,feet){
   if(level(feet)===2&&overLanding(x,z+r))return true;
   if(!level(feet)){
     if(Math.abs(z-glazing)<r+.1&&Math.abs(x-escalator)<=6+r)return true;
-    if(z>45.65-r&&z<47.65+r&&x>low&&x<high&&feet<base+.45&&!belowBelt(x,feet)&&x<high-1)return true;
+    if(z>(beltZ-1)-r&&z<(beltZ+1)+r&&x>low&&x<high&&feet<base+.45&&!belowBelt(x,feet)&&x<high-1)return true;
   }
   if(level(feet)!==2&&!belowBelt(x,feet)&&beltRails.some(hit))return true;
+  if(hit(level(feet)===2?returns:drinks))return true;
   if(barriers.some(hit)||(level(feet)?upstairs:groundOnly).some(hit))return true;
   for(const [a,b,c,d] of walls){
     if(!level(feet)){
@@ -130,7 +127,7 @@ function blocked(x,z,r,feet){
   return (onSteps(x,z)||conveyor({x,z},feet))&&Number.isFinite(feet)&&Math.abs(floor(x,z,feet)-feet)>.32;
 }
 function ceiling(x,z,feet){
-  if(belowBelt(x,feet)&&z>=45.55&&z<=47.75)return base+H*(high-x)/(high-low)-.68;
+  if(belowBelt(x,feet)&&z>=beltZ-1.1&&z<=beltZ+1.1)return base+H*(high-x)/(high-low)-.68;
   const y=floor(x,z,feet);
   return y==null?Infinity:y+3.45;
 }
@@ -150,9 +147,9 @@ export function createDining(item,group){
   item.diningContents=[];
   shell.add(forecourt(item.diningLegacy),street());
   const animate=movingSteps(shell);
-  const upper=restaurant(false);
+
   for(let f=0;f<3;f++){
-    const contents=f===0?restaurant(true):f===1?upper:upper.clone();
+    const contents=restaurant(f===0,f===2);
     contents.position.y=base+f*H;
     contents.name=(f+1)+'层餐厅';
     item.diningContents.push(contents);
@@ -192,10 +189,11 @@ function structure(f,legacy){
   function slab(plan,y,holes=false){
     const shape=new T.Shape(plan.map(([x,z])=>new T.Vector2(x,-z)));
     if(holes)for(const s of stairs){
-      const far=s.z+s.dir*6.2;
-      shape.holes.push(new T.Path([[s.x-width,s.z],[s.x+width,s.z],[s.x+width,far],[s.x-width,far]].map(([x,z])=>new T.Vector2(x,-z))));
+      const far=s.x+depth;
+      shape.holes.push(new T.Path([[s.x,s.z-width],[far,s.z-width],[far,s.z+width],[s.x,s.z+width]]
+        .map(([x,z])=>new T.Vector2(x,-z))));
     }
-    if(holes&&f===1)shape.holes.push(new T.Path([[low,45.65],[high,45.65],[high,47.65],[low,47.65]]
+    if(holes&&f===1)shape.holes.push(new T.Path([[low,(beltZ-1)],[high,(beltZ-1)],[high,(beltZ+1)],[low,(beltZ+1)]]
       .map(([x,z])=>new T.Vector2(x,-z))));
     const geo=new T.ExtrudeGeometry(shape,{depth:.18,bevelEnabled:false});
     geo.rotateX(-Math.PI/2);
@@ -203,7 +201,7 @@ function structure(f,legacy){
     mesh.position.y=y-.18;
     group.add(mesh);
   }
-  const plan=f===2?mainPlan.filter(([,z])=>z!==48):mainPlan;
+  const plan=f===2?mainPlan.filter(([,z])=>z!==landingEnd):mainPlan;
   slab(plan,0,f>0);
   if(f===2)slab(plan,H);
   if(!f)for(const plan of [shops,passage]){slab(plan,0);slab(plan,H)}
@@ -308,31 +306,31 @@ function structure(f,legacy){
   if(f===1){
     for(const side of [-1,1]){
       const x=escalator+side*5.94;
-      box(x,.57,45.66,.09,1.14,4.67,0xffffff,glass);
-      box(x,1.14,45.66,.11,.09,4.67,dark);
-      for(const z of [43.4,47.94])box(x,2.07,z,.13,4.17,.13,aluminium);
+      box(x,.57,(glazing+landingEnd)/2,.09,1.14,landingEnd-glazing,0xffffff,glass);
+      box(x,1.14,(glazing+landingEnd)/2,.11,.09,landingEnd-glazing,dark);
+      for(const z of [43.4,landingEnd-.06])box(x,2.07,z,.13,4.17,.13,aluminium);
     }
     const railStart=escalator-6,span=12;
-    box(railStart+span/2,.56,48,span,1.12,.08,0xffffff,glass);
-    box(railStart+span/2,1.13,48,span,.085,.09,dark);
-    for(let i=0;i<=6;i++)box(railStart+span*i/6,.57,48,.064,1.14,.064,aluminium);
+    box(railStart+span/2,.56,landingEnd,span,1.12,.08,0xffffff,glass);
+    box(railStart+span/2,1.13,landingEnd,span,.085,.09,dark);
+    for(let i=0;i<=6;i++)box(railStart+span*i/6,.57,landingEnd,.064,1.14,.064,aluminium);
   }
   if(f===0){
     const angle=-Math.atan2(H,high-low),len=Math.hypot(H,high-low);
-    box(escalator,H/2-.43,46.65,len,.36,2,0x71838a,paint,angle);
-    for(const z of [45.65,47.65]){
+    box(escalator,H/2-.43,beltZ,len,.36,2,0x71838a,paint,angle);
+    for(const z of [(beltZ-1),(beltZ+1)]){
       box(escalator,H/2+.45,z,len,1.04,.089,0xffffff,glass,angle);
       for(const [h,c] of [[.96,dark],[-.064,aluminium]])
         box(escalator,H/2+h,z,len,.12,.14,c,paint,angle);
     }
-    box(high,.54,47.65,.13,1.08,.15,0x277f61);
+    box(high,.54,(beltZ+1),.13,1.08,.15,0x277f61);
   }
   if(f<2){
-    box(f?low-.44:high+.44,.018,46.65,.85,.036,1.87,0x829099);
-    if(f)box(high,.54,46.65,.12,1.08,2,aluminium);
+    box(f?low-.44:high+.44,.018,beltZ,.85,.036,1.87,0x829099);
+    if(f)box(high,.54,beltZ,.12,1.08,2,aluminium);
     if(!f){
-      box(high,2.86,46.65,1.8,.43,.086,0xffffff,sign('↑ 上行'),0,Math.PI/2);
-      for(const z of [45.65,47.65])box(high,1.54,z,.06,3.08,.06,aluminium);
+      box(high,2.86,beltZ,1.8,.43,.086,0xffffff,sign('↑ 上行'),0,Math.PI/2);
+      for(const z of [(beltZ-1),(beltZ+1)])box(high,1.54,z,.06,3.08,.06,aluminium);
     }
   }
   if(f===2){
@@ -350,25 +348,24 @@ function structure(f,legacy){
 }
 
 function buildSteps(box,s,f){
-  const at=d=>s.z+s.dir*d;
-  for(const a of [-1,1]){
-    box(s.x+a*width,2.06,at(3.1),.18,4.15,6.2,cream);
+  for(const side of [-1,1]){
+    box(s.x+depth/2,2.06,s.z+side*width,depth,4.15,.18,cream);
     if(f===2)continue;
     for(let i=0;i<12;i++){
-      const y=(a<0?i+1:23-i)*H/24,z=at((i+.5)*run/12);
-      box(s.x+a*width/2,y-.17,z,width,.34,run/12,0xc7b9a9);
-      box(s.x+a*width/2,y+.004,z+a*s.dir*.13,width,.009,.04,0x584e48);
-      box(s.x+a*.08,y+.47,z,.045,.94,.045,dark);
+      const y=(side<0?i+1:23-i)*H/24,x=s.x+(i+.5)*run/12;
+      box(x,y-.17,s.z+side*width/2,run/12,.34,width,0xc7b9a9);
+      box(x+side*.12,y+.004,s.z+side*width/2,.04,.009,width,0x584e48);
+      box(x,y+.47,s.z+side*.08,.045,.94,.045,dark);
     }
-    box(s.x+a*.08,H/2+a*H/4+.97,at(run/2),.085,.08,Math.hypot(run,H/2),oak,paint,0,0,s.dir*a*Math.atan2(H/2,run));
+    box(s.x+run/2,H/2+side*H/4+.97,s.z+side*.08,Math.hypot(run,H/2),.08,.085,oak,paint,-side*Math.atan2(H/2,run));
   }
-  box(s.x,2.07,at(6.2),width*2,4.17,.18,cream);
-  if(f<2)box(s.x,H/2-.11,at((run+6.2)/2),2*width,.22,6.2-run,0xc7b9a9);
-  if(f!==1)box(s.x+(f?-1:1)*width/2,.55,s.z,width,1.1,.14,oak, timber());
-  box(s.x,3.43,s.z,2.42,.58,.12,0xffffff,sign('楼梯  '+(f+1)+'F'));
+  box(s.x+depth,2.07,s.z,.18,4.17,width*2,cream);
+  if(f<2)box(s.x+(run+depth)/2,H/2-.11,s.z,depth-run,.22,2*width,0xc7b9a9);
+  if(f!==1)box(s.x,.55,s.z+(f?-1:1)*width/2,.14,1.1,width,oak,timber());
+  box(s.x,3.43,s.z,2.42,.58,.12,0xffffff,sign('楼梯  '+(f+1)+'F'),0,-Math.PI/2);
 }
 
-function restaurant(ground){
+function restaurant(ground,third){
   const {box,finish}=builder(),wood=timber();
   const post=(x,y,z,d,h,c,m=paint)=>box(x,y,z,d,h,d,c,m,0,0,0,round);
   const shadow=(x,z,w,d,y=.016)=>box(x,y,z,w,.001,d,0xffffff,shade());
@@ -432,14 +429,21 @@ function restaurant(ground){
   }
   for(let i=0;i<6;i++)stall(-372+i*6,24.55,6,menus[i],i);
 
-  box(-328.35,2,35.4,3.65,4,9.6,oak,wood);
-  box(-330.22,1.95,35.4,.14,2.11,8.68,0x715242);
-  box(-330.42,.52,35.4,.82,1,8.8,0xb86b3c,wood);
-  box(-330.48,1.04,35.4,.93,.09,8.9,cream);
-  box(-330.25,3.42,35.4,5.12,1,.14,0xffffff,panel('一 间 · 奶 茶 铺'),0,-Math.PI/2);
-  for(let j=0;j<4;j++){
-    box(-330.38,2.54,33.15+j*1.5,1.36,.41,.08,0xffffff,panel(['柠檬茶','鲜奶茶','果茶','咖啡'][j],true),0,-Math.PI/2);
-    for(let k=0;k<5;k++)post(-330.65,1.2,32+j*1.62+k*.19,.13,.22,cream);
+  if(third){
+    box(E-.55,.47,25.4,1.08,.94,3.6,aluminium);
+    box(E-.55,.98,25.4,1.12,.08,3.6,cream);
+    for(const z of [24.3,25.4,26.5])box(E-.55,1.03,z,.74,.04,.86,dark);
+    box(E-.25,2.2,25.4,3.3,.64,.08,0xffffff,sign('餐具回收'),0,-Math.PI/2);
+  }else{
+    box(-328.35,2,35.4,3.65,4,9.6,oak,wood);
+    box(-330.22,1.95,35.4,.14,2.11,8.68,0x715242);
+    box(-330.42,.52,35.4,.82,1,8.8,0xb86b3c,wood);
+    box(-330.48,1.04,35.4,.93,.09,8.9,cream);
+    box(-330.25,3.42,35.4,5.12,1,.14,0xffffff,panel('一 间 · 奶 茶 铺'),0,-Math.PI/2);
+    for(let j=0;j<4;j++){
+      box(-330.38,2.54,33.15+j*1.5,1.36,.41,.08,0xffffff,panel(['柠檬茶','鲜奶茶','果茶','咖啡'][j],true),0,-Math.PI/2);
+      for(let k=0;k<5;k++)post(-330.65,1.2,32+j*1.62+k*.19,.13,.22,cream);
+    }
   }
   // Drinks fridge and stainless steel warming trolley.
   const tx=-345.05,tz=30.4;
@@ -734,12 +738,12 @@ function movingSteps(shell){
   shell.add(mesh);
   let phase=0;
   function animate(dt,pos){
-    if(Math.hypot(pos.x-escalator,pos.z-45.65)>65)return false;
+    if(Math.hypot(pos.x-escalator,pos.z-(beltZ-1))>65)return false;
     phase=(phase+dt*beltSpeed)%pitch;
     let n=0;
     for(let j=0;j<count;j++){
       const offset=(j+1)*pitch-phase;
-      const x=low+offset,y=base+H*(high-x)/(high-low),z=46.65;
+      const x=low+offset,y=base+H*(high-x)/(high-low),z=beltZ;
       for(const edge of [false,true]){
         step.position.set(x-(edge ? .123:0),y-(edge ? .006:.16),z);
         step.scale.set(edge ? .044:pitch,edge ? .014:.32,1.86);

@@ -1,10 +1,12 @@
 // North entrance faces +X in the campus coordinate system. The marked image
 // runs from +X to -X vertically, and +Z to the right.
 export const N=20.34,E=-326.51,S=60.02,W=-402.07,glazing=43.32,annex=-355;
-export const mainEnd=-375, shopEnd=-381, link=30.65, escalator=-339.5;
+export const mainEnd=-375, shopEnd=-381, link=27.65, escalator=-339.5;
+export const beltZ=47,landingEnd=48.5;
 export const mainPlan=[[mainEnd,N],[-335,N],[-335,16.5],[-328,16.5],[-328,N],[E,N],[E,glazing],
-  [escalator+6,glazing],[escalator+6,48],[escalator-6,48],[escalator-6,glazing],[-356,glazing],[-356,47.6],[-363,47.6],[-363,glazing],[mainEnd,glazing]];
+  [escalator+6,glazing],[escalator+6,landingEnd],[escalator-6,landingEnd],[escalator-6,glazing],[-356,glazing],[-356,47.6],[-363,47.6],[-363,glazing],[mainEnd,glazing]];
 export const shops=[[-363,glazing],[-363,47.6],[-356,47.6],[-356,glazing],[annex,glazing],[annex,S],[W,S],[W,37.5],[-391.5,23.2],[shopEnd,23.2],[shopEnd,glazing]];
 export const passage=[[shopEnd,link-2],[mainEnd,link-2],[mainEnd,link+2],[shopEnd,link+2]];
 export const outline=[...mainPlan.slice(0,11),...shops.slice(4,-1),...passage.slice(0,2)];
-export const stairs=[{x:-331.5,z:23,dir:-1},{x:-359.5,z:41.1,dir:1}];
+// Start at the west landing; both runs follow the east-west handrail.
+export const stairs=[{x:-333.25,z:18.45},{x:-361.25,z:45.45}];
