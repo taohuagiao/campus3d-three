@@ -39,7 +39,7 @@ npm run dev
 
 打开页面即加入当前房间（默认 `main`，可用 `?room=xxx` 切换）。同一房间的玩家互相可见：显示对方的真实角色模型、名牌、位置与动作，角色大笑或卡点起势时会播放对应音效（随距离衰减）。
 
-左上角「语音」按钮开启房间内真人语音通话：基于 WebRTC P2P，信令复用 `/ws` 连接，麦克风需授权；再次点击可静音，静音后再点退出通话。语音按镜头距离做空间衰减，建议每房间不超过 8 人。
+左上角「语音」按钮开启房间内真人语音通话：基于 WebRTC P2P，信令复用 `/ws` 连接，麦克风需授权；再次点击可静音或取消静音，点击独立挂断按钮退出通话。语音按镜头距离做空间衰减，建议每房间不超过 8 人。
 
 联机服务端在 `server/ws-server.mjs`，零依赖 Node 22+，提供 `/health` 与 `/ws?room=&name=`。本地联调：
 
@@ -59,3 +59,10 @@ npm run dev
 地形使用 [FABDEM V1-2](https://data.bris.ac.uk/data/dataset/s5hqmjcdj8yo2ibzi9b4ew3sn) 的局部裁剪，遵循 [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)，须署名、非商业使用且相同方式共享。原始元数据见 `public/data/terrain.json`。
 
 FABDEM is produced using Copernicus WorldDEM-30 (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA. All rights reserved. FABDEM V1-2, University of Bristol (Hawker et al., 2022).
+
+### 联机调优与验证
+
+- 本地使用 Node 22 启动 `node server/ws-server.mjs`，另开终端 `npm run dev`。用两个浏览器进入同一个 `?room=demo`，对照站立、起步、急停、跑跳、切换角色与回到前台。`/ws` 必须代理 WebSocket 升级；只有静态托管的站点不提供联机服务。
+- 先更新服务端，再发布前端。新版使用 `/ws?v=2`，接收单条 `state` 和批量 `tick.players`；老页面仍使用单条状态。角色动作与普通位移分开调度。延迟数字是 WebSocket 往返时间（RTT），不是从按键到对方屏幕显示的时间，也不代表 WebRTC 音频延迟。
+- 可用 `ALLOW_ORIGINS` 限制允许连接的页面来源，例如 `ALLOW_ORIGINS=https://campus.example.org node server/ws-server.mjs`。保留 `/health` 用于服务检查。
+- 语音每房间最多 8 人（含自己）。需要 HTTPS 或 localhost 和麦克风权限。跨网直连困难时，可在应用启动前配置 `window.CAMPUS3D_ICE` 为 `RTCIceServer[]`（含 STUN 与 TURN）；TURN 使用短期凭据，不要把固定密码写入静态文件。测试时分别检查静音、取消静音、挂断、网络切换及第 9 人加入提示。

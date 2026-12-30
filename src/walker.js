@@ -15,7 +15,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   root.visible=false;
   const follow=camera.clone();
   const last=new THREE.Vector3(),target=new THREE.Vector3();
-  let enabled=true,muted=false,laughing=false,playing=null,stride=0;
+  let enabled=true,muted=false,laughing=false,playing=null,stride=0,speed=0;
   controls.walkScale=()=>FROG_SCALE;
   controls.hasWalker=true;
   controls.walkThirdPerson=enabled;
@@ -105,6 +105,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
       if(swap.elapsed>=SWAP_DOWN+SWAP_UP) swap=null;
     }
     if(controls.transitioning){
+      speed=0;
       const t=controls.transition;
       // Appear at the destination while the camera approaches, and stay put
       // until the camera has pulled away when leaving walk mode.
@@ -135,6 +136,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     }
     if(!walking()){
       end();
+      speed=0;
       if(previousWalk)transform.reset();
       previousWalk=root.visible=false;
       rise=0;
@@ -157,6 +159,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     time+=dt;
     const moving=distance>.0001;
     const velocity=Math.min(RUN_SPEED,distance/Math.max(dt,.001));
+    speed=moving?velocity:0;
     const damp=THREE.MathUtils.damp;
     motion.pace=damp(motion.pace,Math.min(1,velocity/WALK_SPEED),15,dt);
     motion.run=damp(motion.run,THREE.MathUtils.smoothstep(velocity,WALK_SPEED,RUN_SPEED),12,dt);
@@ -323,6 +326,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   }
   return {root,toggleClip,get inClip(){return !!clip},begin,end,update,toggleView,toggleSound,selectAvatar,preload,
     get avatar(){return swap?.target??clip?.avatar??transform.avatar},
+    get speed(){return speed},get jump(){return controls.jumpOffset||0},get heading(){return heading},
     get enabled(){return enabled},get laughing(){return laughing},get muted(){return muted}};
 }
 
