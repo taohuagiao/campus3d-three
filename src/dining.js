@@ -4,13 +4,13 @@ import * as T from 'three';
 import {builder,texture,timber,shade,sign,paint,lit,round} from './indoor-kit.js';
 
 import {pointInRing} from './geo.js';
-import {mainPlan,shops,passage,mainEnd,shopEnd,link,escalator,beltZ,landingEnd,stairs,N,E,S,W,glazing,annex} from './dining-plan.js';
+import {mainPlan,shops,passage,mainEnd,shopEnd,link,escalator,beltZ,landingEnd,stairs,stairEntry,N,E,S,W,glazing,annex} from './dining-plan.js';
 const base=.115,H=13/3,northDoor=27.5,sideDoor=51.1;
 const inMain=(x,z)=>pointInRing(x,z,mainPlan);
 const inside=(x,z)=>inMain(x,z)||pointInRing(x,z,shops)||pointInRing(x,z,passage)||
   (x>=shopEnd-.1&&x<=mainEnd+.1&&Math.abs(z-link)<2);
 const run=3.3,width=1.65,depth=4.95;
-const along=(s,x)=>s.outdoor?s.x-x:x-s.x;
+const along=(s,x)=>s.x-x;
 const onSteps=(x,z)=>stairs.find(s=>Math.abs(z-s.z)<width&&along(s,x)>0&&along(s,x)<depth);
 const level=y=>Number.isFinite(y)?T.MathUtils.clamp(Math.round((y-base)/H),0,2):0;
 const dark=0x292329, oak=0xc88655, pale=0xffdc9c, cream=0xf9efe4, aluminium=0xbcb3a6;
@@ -40,7 +40,7 @@ const saplings=[[-309.4,21.8],[-304.6,33.5],[-300.8,40.3],[-297.6,46.3],[-305,47
 const groundOnly=[
   ...parking.map(([x,z])=>[x-2.26,z-.99,x+2.26,z+.99]),
   ...saplings.map(([x,z])=>[x-.54,z-.54,x+.54,z+.54]),
-  [E+2.12,24.12,E+2.7,24.68],[E+2.12,36.68,E+2.7,37.24],
+  [E+2.12,21.2,E+2.7,21.76],[E+2.12,36.68,E+2.7,37.24],
   [-302.54,35.4,-302.06,36.6],
   ...tableBounds(shopTables),
   [annex-21.8,54,annex,S],[annex-5.5,47.6,annex,48.78],
@@ -88,7 +88,7 @@ shopWalls.at(-1)[2]=mainEnd;
 const linkWalls=[-2,2].map(d=>[shopEnd,link+d,mainEnd,link+d]);
 const walls=[...mainWalls,...shopWalls,...linkWalls];
 for(const s of stairs){
-  const dir=s.outdoor?-1:1;
+  const dir=-1;
   for(const dz of [-width,0,width]){
     const end=s.x+dir*(dz?depth:run);
     barriers.push([Math.min(s.x,end),s.z+dz,Math.max(s.x,end),s.z+dz]);
@@ -105,7 +105,7 @@ function floor(x,z,feet){
   const s=onSteps(x,z);
   if(!s)return base+(inMain(x,z)?level(feet)*H:0);
   const i=Math.min(12,Math.ceil(along(s,x)*12/run));
-  const up=s.outdoor?z>s.z:z<s.z;
+  const up=z>s.z;
   const rise=(up?i:24-i)*H/24;
   const flight=Number.isFinite(feet)?T.MathUtils.clamp(Math.round((feet-base-rise)/H),0,1):0;
   return base+flight*H+rise;
@@ -124,6 +124,8 @@ function blocked(x,z,r,feet){
   if(barriers.some(hit)||(level(feet)?upstairs:groundOnly).some(hit))return true;
   // The plaza entry is open only at grade; the dining doors are upstairs.
   const f=level(feet);
+  const north=stairs[0];
+  if((f===0||f===2)&&hit([north.x,north.z+(f?0:-width),north.x,north.z+(f?width:0)]))return true;
   if(hit([-363,glazing,f?-358:-356,glazing]))return true;
   if(f&&(hit([mainEnd,glazing,mainEnd,47.6])||hit([mainEnd,47.6,-363,47.6])))return true;
   if(!f&&hit([-356,47.6,annex,47.6]))return true;
@@ -132,6 +134,7 @@ function blocked(x,z,r,feet){
     if(f&&b===glazing&&d===glazing&&Math.min(a,c)===mainEnd)continue;
     if(!f&&a===c&&(a===-356||a===annex)&&z>glazing+r&&z<47.6-r)continue;
     if(!level(feet)){
+      if(a===E&&c===E&&z>stairEntry[0]+r&&z<stairEntry[1]-r)continue;
       if(landingEdge(a,b,c,d))continue;
       if(b===glazing&&d===glazing&&Math.abs(x-plazaDoor)<doorHalf-r)continue;
     }
@@ -204,12 +207,6 @@ function structure(f,legacy){
   const group=new T.Group();
   function slab(plan,y,holes=false){
     const shape=new T.Shape(plan.map(([x,z])=>new T.Vector2(x,-z)));
-    if(holes)for(const s of stairs){
-      if(s.outdoor)continue;
-      const far=s.x+depth;
-      shape.holes.push(new T.Path([[s.x,s.z-width],[far,s.z-width],[far,s.z+width],[s.x,s.z+width]]
-        .map(([x,z])=>new T.Vector2(x,-z))));
-    }
     if(holes&&f===1)shape.holes.push(new T.Path([[low,(beltZ-1)],[high,(beltZ-1)],[high,(beltZ+1)],[low,(beltZ+1)]]
       .map(([x,z])=>new T.Vector2(x,-z))));
     const geo=new T.ExtrudeGeometry(shape,{depth:.18,bevelEnabled:false});
@@ -221,7 +218,14 @@ function structure(f,legacy){
   const plan=f===2?mainPlan.filter(([,z])=>z!==landingEnd):mainPlan;
   // Cut the GLB landing out of the procedural floor, including at grade.
   const deck=plan.filter(([x,z])=>!f||z!==47.6).map(([x,z])=>[!f&&x===-356?-358:x,z]);
-  slab(deck,0,f>0);
+  // Leave the north bay to the imported stair and its landing.
+  const north=stairs[0];
+  const west=north.x-depth;
+  const edge=north.z+width;
+  const cut=deck.flatMap(([x,z])=>x===E&&z===N?
+    [[west,N],[west,edge],[E,edge]]:[[x,z]]);
+  slab(cut,0,f>0);
+  if(!f)baseKit.box((west+north.x)/2,-.09,(edge+N)/2,depth,.18,edge-N,cream);
   if(f===2){
     // The GLB roof spans the whole west wing; keep a ceiling below it.
     const ceiling=plan.filter(([,z])=>z!==47.6);
@@ -317,7 +321,9 @@ function structure(f,legacy){
     box(c,3.95,glazing,w,.42,.26,cream);
   }
   if(!f){
-    facade(N,glazing,E,northDoor,true);
+    facade(stairEntry[1],glazing,E,northDoor,true);
+    box(E,2.08,(N+stairEntry[0])/2,.36,4.16,stairEntry[0]-N,cream);
+    box(E,3.66,22.975,.36,1,2.35,cream);
     box(plazaDoor,3.95,glazing,doorHalf*2,.42,.26,cream);
     box(plazaDoor,3.3,glazing,doorHalf*2,.87,.045,0xffffff,glass);
     box(plazaDoor,2.86,glazing,doorHalf*2,.13,.18,aluminium);
@@ -370,11 +376,14 @@ function structure(f,legacy){
       for(const dz of [-.7,0,.7])box(-372+i*3.03,H+.17,26.4+j*2.93+dz,2.91,.02,.028,aluminium);
     }
   }
-  // The GLB owns the plaza stair. Keep only its fallback in the legacy skin.
+  // The GLB owns both stairs. Keep only its fallback in the legacy skin.
   for(const s of stairs){
-    if(!s.outdoor){buildSteps(baseKit.box,s,f);continue}
     const mirror=(x,y,z,w,h,d,c,m,rz=0)=>old.box(2*s.x-x,y,2*s.z-z,w,h,d,c,m,-rz);
     buildSteps(mirror,s,f);
+    if(!s.outdoor){
+      old.box((E+s.x)/2,-.09,s.z,E-s.x,.18,4.03,cream);
+      continue;
+    }
     old.box(f?-360.5:-359.5,2.08,glazing,f?5:7,4.16,.18,cream);
     old.box(-357,-.09,45.45,2,.18,4.28,cream);
     if(!f)old.box(-355.5,-.07,45.45,1,.14,4.28,cream);
@@ -631,9 +640,9 @@ function forecourt(legacy){
     box(E+.91,8.64,z,.55,.06,.55,frame,paint,Math.PI/2,0,0,round);
     for(let i=-3;i<=3;i++)front(E+.956,z,8.64+.069*i,.54,.013,.018,tile);
   }
-  front(E+1.29,30.88,4.07,14.16,.34,3.05,tile);
-  front(E+1.27,30.88,3.86,13.67,.09,3,0x77463b);
-  for(const z of [24.4,36.96])front(E+2.41,z,2,.56,4,.59,tile);
+  front(E+1.29,29.66,4.07,16.6,.34,3.05,tile);
+  front(E+1.27,29.66,3.86,16.25,.09,3,0x77463b);
+  for(const z of [21.48,36.96])front(E+2.41,z,2,.56,4,.59,tile);
   label(E+2.86,31,4.49,6.23,1.04,'第 一 食 堂','#982a32');
   for(const z of [30.18,34.78]){
     label(E+.38,z,2.56,3.8,.87,z<31?'欢迎光临':'一饭 · 餐厅','#9c2639');

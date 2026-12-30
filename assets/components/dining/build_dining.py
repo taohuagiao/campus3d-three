@@ -143,15 +143,57 @@ def first_roof():
     k.made.remove(right)
     bpy.data.objects.remove(right,do_unlink=True)
 
+def north_stair():
+    # Front elevation faces +X. Both doors meet the same east landing.
+    x,z=-328.55,22.46
+    width,run,depth=1.65,3.3,4.95
+    for f in range(3):
+        h=F+f*H
+        B('North.Landing','floor',(R+x)/2,-(N+24.11)/2,h-.18,R-x,24.11-N,.18)
+        B('North.Reveal','tile',x-depth/2,-(N+z-width)/2,h,depth,z-width-N,.18)
+        B('North.West','tile',x-depth,-z,h,.16,3.48,H)
+        B('North.Partition','tile',x-depth/2,-z-width,h,depth,.16,H)
+        B('North.Header','tile',(R+x)/2,-z-width,h+3.15,R-x,.16,H-3.15)
+        if f!=1:B('North.Guard','steel',x,-z+(-1 if f else 1)*width/2,h,.12,width,1.1)
+        if f==2:continue
+        B('North.Turn','floor',x-(depth+run)/2,-z,h+H/2-.22,depth-run,2*width,.22)
+        for side in (-1,1):
+            for j in range(12):
+                u=x-(j+.5)*run/12
+                top=h+(j+1 if side>0 else 23-j)*H/24
+                B('North.Step','stone',u,-z-side*width/2,top-.32,run/12,width,.32)
+                B('North.Post','steel',u,-z-side*.08,top,.045,.045,.95)
+            y=-z-side*.08
+            k.rod('North.Rail','steel',(x,y,h+.99+(0 if side>0 else H)),(x-run,y,h+.99+H/2),.085)
+    # One raised end bay with a continuous recessed slit beside the entrance.
+    B('Roof.Stair','tile',(R-.2-334)/2,-(N+24.5)/2,T,334+R-.2,24.5-N,1.85)
+    B('Roof.Front','tile',R,-23.025,T,.4,2.95,1.85)
+    # Full-height glazing between tiled jambs, with transoms at the landings.
+    for a,b in [(N,20.74),(21.55,21.8)]:
+        B('Shell.Pier','tile',R,-(a+b)/2,F,.38,b-a,T+1.85-F)
+    for u in [20.74,21.55]:
+        B('North.Mullion','frame',R,-u,F,.15,.065,T+1.85-F)
+    pitch=(T+1.85-F)/10
+    for j in range(10):
+        B('North.Glass','glass',R,-21.145,F+j*pitch,.04,.81,pitch)
+        B('North.Transom','frame',R,-21.145,F+j*pitch,.14,.81,.08)
+    B('Entry.Sales','fire',R+.13,-24.91,F,.38,1.3,.93)
+    B('Entry.Counter','stone',R+.23,-24.91,F+.93,.56,1.38,.08)
+    B('Entry.Fascia','fire',R+.14,-24.91,F+2.36,.32,1.36,.63)
+
 def first():
     for f in range(3):
         h=F+f*H
-        panes=[(-40.3,4.8),(-34.6,5),(-30.1,1.15),(-28,1.15),(-25.9,1.15)] if f else [(-40,5),(-34,5),(-23.7,2.4)]
-        wall(R,0,pi/2,-S,-N,panes+[(-21.32,.76)],h,door=None if f else (-p['entrance'],3.8))
+        panes=[(-40.3,4.8),(-34.6,5),(-30.1,1.15),(-28,1.15),(-25.9,1.15)] if f else [(-40,5),(-34,5),(-24.91,1.28)]
+        wall(R,0,pi/2,-S,-24.15,panes,h,door=None if f else (-p['entrance'],3.8))
+        if f:
+            wall(R,0,pi/2,-24.15,-21.8,[(-23,1.05)],h)
+        else:
+            # Open portal without a door leaf across the first flight.
+            B('Shell.Header','tile',R,-22.975,F+3.16,.38,2.35,H-3.16)
         wall(L,0,-pi/2,N,S,[(24,3),(36,3.5),(41,3)],h,door=None if f else (27.65,3.2))
-        wall(0,N,pi,335,375,[(339+8*i,6.15) for i in range(5)],h)
+        wall(0,N,pi,-R,375,[(339+8*i,6.15) for i in range(5)],h)
         # Keep the original 12 m escalator landing open on level two.
-        wall(0,N,pi,-R,328,[],h)
         if f:
             wall(0,47.6,0,L,-356,[(-371.7,5.6),(-365.5,5.6),(-359.3,5.4)],h,'brick')
             wall(L,0,-pi/2,S,47.6,[(45.46,3.1)],h)
@@ -169,24 +211,18 @@ def first():
             for j in range(11):
                 B('Window.Curtain','taupe',R-.23,-42.55+j*.96,h+.87,.048,.65,2.85)
     plaza_stair()
-    for x,z,d in [(-331.5,16.5,N-16.5)]:
-        v=(z+(N if z<N else S))/2
-        B('Core.End','tile',x,-z,0,7.2,.22,T)
-        for side in [-1,1]:B('Core.Return','tile',x+side*3.5,-v,0,.21,d,T)
-        B('Core.Roof','roof',x,-v,T-.15,7,d,.16)
+    north_stair()
     for i in range(14):
         for j in range(5):
             x,y=-372+i*3.03,-26.4-j*2.93
             B('Roof.Collector','panel',x,y,T+.004,2.92,2.82,.16)
             for dy in [-.7,0,.7]:B('Roof.Strip','steel',x,y+dy,T+.164,2.91,.028,.02)
     first_roof()
-    B('Roof.Stair','tile',-331.5,-19.8,T,7.18,6.8,2.1)
-    B('Roof.Return','tile',-328.9,-21.7,T,4.85,2.72,2.1)
     m=len(k.made)
     for u in [-34.7,-29.2]:ac(u,-.42,8.27)
-    B('Entry.Canopy','tile',-30.88,-1.55,3.94,14.16,3.14,.35,r=.025)
-    for j in range(77):B('Entry.Soffit','brick',-37.73+j*.18,-1.6,3.81,.076,3,.13)
-    for u in [-36.96,-24.4]:B('Entry.Pillar','tile',u,-2.41,0,.54,.54,3.84,sides=24)
+    B('Entry.Canopy','tile',-29.66,-1.55,3.94,16.6,3.14,.35,r=.025)
+    for j in range(91):B('Entry.Soffit','brick',-37.73+j*.18,-1.6,3.81,.076,3,.13)
+    for u in [-36.96,-21.48]:B('Entry.Pillar','tile',u,-2.41,0,.54,.54,3.84,sides=24)
     for u in [-35,-32,-29,-26]:B('Entry.Post','frame',u,-2.85,4.28,.048,.05,.64)
     letters('小食代',-34,-2.91,4.37,4.2,'a2182a')
     letters('校园美食广场',-28.6,-2.91,4.29,5.6,'a2182a')
