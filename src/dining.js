@@ -55,7 +55,7 @@ function conveyor({x,z},feet=base){
   return -beltSpeed;
 }
 const beltRails=[(beltZ-1),(beltZ+1)].map(z=>[low,z,high,z]);
-const drinks=[-330.95,30.6,E,40.2],returns=[E-1.1,23.6,E,27.2];
+const returns=[E-1.1,23.6,E,27.2];
 const barriers=[
   [-375,N,-335,24.55],
   [-353,25.1,-353,27.1],[-353,27.1,-347,27.1],[-347,25.1,-347,27.1],
@@ -100,6 +100,7 @@ const overLanding=(x,z)=>Math.abs(x-escalator)<=6&&z>glazing&&z<=landingEnd;
 function floor(x,z,feet){
   if(level(feet)===2&&overLanding(x,z))return;
   if(!inside(x,z))return;
+  if(level(feet)&&x>=mainEnd&&x<-363&&z>=glazing&&z<=47.6)return base+level(feet)*H;
   if(conveyor({x,z},feet))return base+H*(high-x)/(high-low);
   const s=onSteps(x,z);
   if(!s)return base+(inMain(x,z)?level(feet)*H:0);
@@ -119,14 +120,16 @@ function blocked(x,z,r,feet){
     if(z>(beltZ-1)-r&&z<(beltZ+1)+r&&x>low&&x<high&&feet<base+.45&&!belowBelt(x,feet)&&x<high-1)return true;
   }
   if(level(feet)!==2&&!belowBelt(x,feet)&&beltRails.some(hit))return true;
-  if(hit(level(feet)===2?returns:drinks))return true;
+  if(level(feet)===2&&hit(returns))return true;
   if(barriers.some(hit)||(level(feet)?upstairs:groundOnly).some(hit))return true;
   // The plaza entry is open only at grade; the dining doors are upstairs.
   const f=level(feet);
   if(hit([-363,glazing,f?-358:-356,glazing]))return true;
+  if(f&&(hit([mainEnd,glazing,mainEnd,47.6])||hit([mainEnd,47.6,-363,47.6])))return true;
   if(!f&&hit([-356,47.6,annex,47.6]))return true;
   if(!f&&hit([-358,43.8,-358,45.45])||f===2&&hit([-358,45.45,-358,47.1]))return true;
   for(const [a,b,c,d] of walls){
+    if(f&&b===glazing&&d===glazing&&Math.min(a,c)===mainEnd)continue;
     if(!f&&a===c&&(a===-356||a===annex)&&z>glazing+r&&z<47.6-r)continue;
     if(!level(feet)){
       if(landingEdge(a,b,c,d))continue;
@@ -174,7 +177,7 @@ export function createDining(item,group){
     const motion=conveyor(pos,feet);
     if(motion)return '一饭堂 · 室外扶梯 · 上行';
     if(!f&&overLanding(pos.x,pos.z))return '';
-    if(!inMain(pos.x,pos.z))return '1号饭堂 · 1 层 · '+(pos.z<33&&pos.x>=shopEnd?'连廊':pos.x<-377?'用餐区':'商铺区');
+    if(!f&&!inMain(pos.x,pos.z))return '1号饭堂 · 1 层 · '+(pos.z<33&&pos.x>=shopEnd?'连廊':pos.x<-377?'用餐区':'商铺区');
     return '1号饭堂 · '+(f+1)+' 层 · '+(onSteps(pos.x,pos.z)?'楼梯间':pos.z<30?'取餐区':'用餐区');
   }
   return {shell,floor,blocked,ceiling,update,conveyor,animate};
@@ -219,7 +222,12 @@ function structure(f,legacy){
   // Cut the GLB landing out of the procedural floor, including at grade.
   const deck=plan.filter(([x,z])=>!f||z!==47.6).map(([x,z])=>[!f&&x===-356?-358:x,z]);
   slab(deck,0,f>0);
-  if(f===2)slab(plan,H);
+  if(f===2){
+    // The GLB roof spans the whole west wing; keep a ceiling below it.
+    const ceiling=plan.filter(([,z])=>z!==47.6);
+    slab(ceiling,H-.1);
+    old.box(-365.5,H-.1,45.46,19,.2,4.28,cream);
+  }
   if(!f)for(const plan of [shops,passage]){slab(plan,0);slab(plan,H)}
   function wall([x,z,u,v],color=cream){
     box((x+u)/2,2.08,(z+v)/2,Math.hypot(u-x,v-z),4.16,.18,color,paint,0,Math.atan2(z-v,u-x));
@@ -228,6 +236,7 @@ function structure(f,legacy){
     const [x,z,u,v]=line;
     if(!f&&x===E&&u===E)continue;
     if(!f&&x===-356&&u===-356)continue;
+    if(f&&z===glazing&&v===glazing&&Math.min(x,u)===mainEnd)continue;
 
     if(z===glazing&&v===glazing&&x>escalator)continue;
     if(z===glazing&&v===glazing&&x===escalator-6)continue;
@@ -239,6 +248,9 @@ function structure(f,legacy){
   if(f){
     box=old.box;
     wall([mainEnd,link-1.6,mainEnd,link+1.6]);
+    wall([mainEnd,glazing,mainEnd,47.6]);
+    wall([mainEnd,47.6,-363,47.6]);
+    if(f===2)old.box(-369,-.09,45.46,12,.18,4.28,cream);
 
     wall([E,northDoor-1.9,E,northDoor+1.9]);
     box=baseKit.box;
@@ -459,16 +471,6 @@ function restaurant(ground,third){
     box(E-.55,.98,25.4,1.12,.08,3.6,cream);
     for(const z of [24.3,25.4,26.5])box(E-.55,1.03,z,.74,.04,.86,dark);
     box(E-.25,2.2,25.4,3.3,.64,.08,0xffffff,sign('餐具回收'),0,-Math.PI/2);
-  }else{
-    box(-328.35,2,35.4,3.65,4,9.6,oak,wood);
-    box(-330.22,1.95,35.4,.14,2.11,8.68,0x715242);
-    box(-330.42,.52,35.4,.82,1,8.8,0xb86b3c,wood);
-    box(-330.48,1.04,35.4,.93,.09,8.9,cream);
-    box(-330.25,3.42,35.4,5.12,1,.14,0xffffff,panel('一 间 · 奶 茶 铺'),0,-Math.PI/2);
-    for(let j=0;j<4;j++){
-      box(-330.38,2.54,33.15+j*1.5,1.36,.41,.08,0xffffff,panel(['柠檬茶','鲜奶茶','果茶','咖啡'][j],true),0,-Math.PI/2);
-      for(let k=0;k<5;k++)post(-330.65,1.2,32+j*1.62+k*.19,.13,.22,cream);
-    }
   }
   // Drinks fridge and stainless steel warming trolley.
   const tx=-345.05,tz=30.4;

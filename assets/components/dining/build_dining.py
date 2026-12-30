@@ -94,9 +94,8 @@ def plaza_stair():
     # The outer flight starts at the plaza, returns against the dining wall.
     x,z=-358,45.45
     run,width,depth=3.3,1.65,4.95
-    B('Plaza.West','tile',-363,-z,0,.2,4.3,T)
-    B('Plaza.South','tile',-359.5,-47.6,0,7,.2,H)
-    B('Plaza.Roof','roof',-359.5,-z,T-.15,7,47.6-S,.16)
+    B('Shell.Partition','tile',-363,-z,0,.18,4.28,T)
+    B('Shell.Partition','tile',-359.5,-47.6,0,7,.18,F+H)
     B('Plaza.SharedWall','tile',-359.5,-S,0,7,.21,H)
     B('Plaza.Entry','floor',-355.5,-z,F-.14,1,4.28,.14)
     for f in range(3):
@@ -105,10 +104,14 @@ def plaza_stair():
         if f:
             B('Plaza.SharedWall','tile',-360.5,-S,h,5,.21,H)
             B('Plaza.Header','tile',-357,-S,h+3,2,.21,H-3)
-            B('Plaza.Guard','steel',-359.5,-47.54,h,7,.1,1.12)
-            B('Plaza.Guard','steel',-356.05,-z,h,.1,4.28,1.12)
-        for side in (-1,1):
-            B('Plaza.Stringer','tile',x-depth/2,-z-side*width,h,depth,.14,H)
+            # The landing belongs to the continuous west wing slab.
+            if f==2:B('Shell.Slab','floor',-369,-z,h-.18,12,47.6-S,.18)
+        # Low strings leave the stair visible through the south windows.
+        if f<2:
+            for side in (-1,1):
+                y=-z-side*width
+                k.rod('Plaza.WallRail','steel',(x,y,h+.99+(0 if side>0 else H)),
+                      (x-run,y,h+.99+H/2),.07)
         if f!=1:B('Plaza.EndGuard','steel',x,-z+(-1 if f else 1)*width/2,h,.12,width,1.1)
         if f==2:continue
         B('Plaza.Turn','floor',x-(depth+run)/2,-z,h+H/2-.22,depth-run,2*width,.22)
@@ -122,6 +125,24 @@ def plaza_stair():
             k.rod('Plaza.Handrail','steel',(x,y,h+.99+(0 if side>0 else H)),
                   (x-run,y,h+.99+H/2),.085)
 
+def first_roof():
+    # One stepped roof, with no parapet crossing the stair or the west wing.
+    south,corner=47.6,-356
+    ring=[(L,N),(R,N),(R,S),(corner,S),(corner,south),(L,south)]
+    for (x,z),(u,v) in zip(ring,ring[1:]+ring[:1]):
+        parapet(k,(x+u)/2,-(z+v)/2,T,abs(u-x) or .22,abs(v-z) or .22,.91)
+    deck=B('Roof.Deck','roof',(L+corner)/2,-(N+south)/2,T-.094,corner-L,south-N,.096)
+    right=B('Roof.Deck','roof',(corner+R)/2,-mid,T-.094,R-corner,S-N,.096)
+    # Weld the two roof regions as one editable solid in the source blend.
+    mod=deck.modifiers.new('Continuous roof','BOOLEAN')
+    mod.operation='UNION'
+    mod.object=right
+    bpy.context.view_layer.objects.active=deck
+    deck.data=deck.data.copy()
+    bpy.ops.object.modifier_apply(modifier=mod.name)
+    k.made.remove(right)
+    bpy.data.objects.remove(right,do_unlink=True)
+
 def first():
     for f in range(3):
         h=F+f*H
@@ -131,7 +152,12 @@ def first():
         wall(0,N,pi,335,375,[(339+8*i,6.15) for i in range(5)],h)
         # Keep the original 12 m escalator landing open on level two.
         wall(0,N,pi,-R,328,[],h)
-        wall(0,S,0,L,-363,[(-369,8)],h)
+        if f:
+            wall(0,47.6,0,L,-356,[(-371.7,5.6),(-365.5,5.6),(-359.3,5.4)],h,'brick')
+            wall(L,0,-pi/2,S,47.6,[(45.46,3.1)],h)
+            wall(-356,0,pi/2,-47.6,-S,[(-45.46,3.1)],h,'brick')
+        else:
+            wall(0,S,0,L,-363,[(-369,8)],h)
         if f==1:
             wall(0,S,0,-356,-345.5,[(-350.75,9.6)],h,'brick')
             wall(0,S,0,-333.5,R,[(-330,6)],h,'brick')
@@ -153,7 +179,7 @@ def first():
             x,y=-372+i*3.03,-26.4-j*2.93
             B('Roof.Collector','panel',x,y,T+.004,2.92,2.82,.16)
             for dy in [-.7,0,.7]:B('Roof.Strip','steel',x,y+dy,T+.164,2.91,.028,.02)
-    rooftop()
+    first_roof()
     B('Roof.Stair','tile',-331.5,-19.8,T,7.18,6.8,2.1)
     B('Roof.Return','tile',-328.9,-21.7,T,4.85,2.72,2.1)
     m=len(k.made)
