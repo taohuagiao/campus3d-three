@@ -2430,8 +2430,25 @@
       "x": -239.7909,
       "z": 162.142,
       "dir": -1,
-      "half": 1.6
+      "half": 1.6,
+      "mirrored": false
     },
+    "flights": [
+      {
+        "x": -239.7909,
+        "z": 162.142,
+        "dir": -1,
+        "half": 1.6,
+        "mirrored": false
+      },
+      {
+        "x": -192.8742,
+        "z": 162.142,
+        "dir": -1,
+        "half": 1.6,
+        "mirrored": true
+      }
+    ],
     "furnishedRooms": 0,
     "rooms": [
       [

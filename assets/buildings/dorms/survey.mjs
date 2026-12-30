@@ -16,7 +16,7 @@ for(const f of geo.features){
   const p=entryPlan(f.properties,parts,terraceHeight(base.cx,base.cz));
   const n=p.id-10;
   const {cx,cz,minX,maxX,minZ,maxZ}=ringBounds(parts.flatMap(r=>r[0]));
-  const {rooms,stair}=p.links.length?dormRows(p.id):standardWing(p.id,p.main);
+  const {rooms,stair,flights}=p.links.length?dormRows(p.id):standardWing(p.id,p.main);
   const type=p.links.length?'connected':p.main.length>1?'courtyard':n===14?'extended':'paired';
   const opening=({x,z,nx,nz})=>[x,z,nx,nz];
   const links=p.links.map(opening);
@@ -33,7 +33,7 @@ for(const f of geo.features){
       (n===14&&b===minZ||[5,7,9].includes(n)&&b===maxZ)?[[(x+a)/2,b]]:[];
   }));
   list.push({id,name,n,type,height,levels,x:cx,z:cz,yaw:0,base:p.base,width:maxX-minX,depth:maxZ-minZ,
-    rise:(height-.56)/levels,parts,bridge,joins,entry:p.indirect?null:opening(p),entryFloor:n===4?1:0,links,stair,
+    rise:(height-.56)/levels,parts,bridge,joins,entry:p.indirect?null:opening(p),entryFloor:n===4?1:0,links,stair,flights,
     furnishedRooms:n===12?0:rooms.length,rooms:rooms.map(r=>[r.x,r.z,r.w,r.d,r.dir??1]),roomBays:rooms.filter(r=>r.outer!=null).map(r=>[r.x,r.w,Math.abs(r.outer-r.z)-r.d]),
     faces:type==='courtyard'?[minZ,maxZ]:[n%2?minZ:maxZ],
     tankCount:n===13?5:0,balcony:1.88,railHeight:1.12,shop:n===4,meshFloors:n===4?[3]:[],pitch:4.3,seed:n*1009,

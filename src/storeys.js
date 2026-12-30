@@ -267,7 +267,7 @@ export function createStoreys(item,hall){
   rooms.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));
   if(residence)rooms.sort((a,b)=>a.z-b.z||a.x-b.x);
   const stair=housing?housing.stair:food?dining.flights[0]:lab?lab.stairs[0]:levels>1?rooms.shift():null;
-  const flights=dining?.flights??lab?.stairs??(stair?[stair]:[]);
+  const flights=housing?.flights??dining?.flights??lab?.stairs??(stair?[stair]:[]);
   const run=3.75,end=5.5,N=13;
   const slots=flights.map(({x,z,half=2,dir=1})=>rect(x-half,z,x+half,z+dir*end));
   const kind=i=>residence?'上床下桌':dorm?'八人间':lib?(i%2?'书库':'阅览室'):
@@ -366,6 +366,7 @@ export function createStoreys(item,hall){
   }
   for(const stair of flights){
     const {x:a,z:b,dir=1,half=2}=stair;
+    const hand=stair.mirrored?-1:1;
     const sideHeight=H*levels;
     for(const s of [-1,1]){
       box(a+half*s,sideHeight/2,b+dir*end/2,.11,sideHeight,end,wall);
@@ -377,14 +378,14 @@ export function createStoreys(item,hall){
       const y=l*H;
       box(a,y+H/2-.09,b+dir*(run+end)/2,2*half,.18,end-run,0xc7c6bf);
       for(let i=0;i<N;i++)for(const s of [-1,1]){
-        const top=y+(s<0?i+1:2*N-i)*H/(2*N),v=b+dir*(i+.5)*run/N;
+        const top=y+(s*hand<0?i+1:2*N-i)*H/(2*N),v=b+dir*(i+.5)*run/N;
         box(a+s*half/2,top-.15,v,half,.3,run/N,0xd2cabc);
         box(a+s*half/2,top+.004,v,half-.02,.01,.04,steel);
         box(a+s*.055,top+.47,v,.05,.94,.04,steel);
         box(a+s*.055,top+.94,v,.08,.07,run/N+.01,wood);
       }
     }
-    for(const [l,s] of [[0,1],[levels-1,-1]])box(a+s*half/2,l*H+.52,b,half,1.04,.1,steel);
+    for(const [l,s] of [[0,1],[levels-1,-1]])box(a+s*hand*half/2,l*H+.52,b,half,1.04,.1,steel);
   }
   const edges=[];
   for(const ring of main)for(let i=1;i<ring.length;i++){
@@ -596,7 +597,8 @@ export function createStoreys(item,hall){
     if(!stair)return;
     const t=(b-stair.z)*(stair.dir??1);
     const n=Math.min(N,Math.ceil(t*N/run));
-    const rise=(a<stair.x?n:2*N-n)*H/(2*N);
+    const ascending=stair.mirrored?a>stair.x:a<stair.x;
+    const rise=(ascending?n:2*N-n)*H/(2*N);
     return ground+rise+H*clamp(Math.round(((Number.isFinite(y)?y:deck)-ground-rise)/H),levels-2);
   }
   const annex=(a,b)=>food&&a<bounds.minX&&a>=bounds.minX-10&&b>=bounds.maxZ-3.5&&b<=bounds.maxZ+1.5;

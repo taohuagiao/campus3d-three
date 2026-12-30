@@ -1237,7 +1237,7 @@ test('新增门洞的中心线不被外立面或装饰模型挡住',()=>{
 test('新增楼层的双跑楼梯可逐级上下，房门中线畅通',()=>{
   const plans=campus.interiors.filter(a=>a.ground!=null&&Array.isArray(a.rooms));
   assert.equal(plans.length,26);
-  for(const {stair,ground,H,levels,rooms} of plans){
+  for(const {flights,ground,H,levels,rooms} of plans)for(const stair of flights){
     if(levels===1)continue;
     assert.ok(stair&&rooms.length);
     let y=ground;
@@ -1246,11 +1246,12 @@ test('新增楼层的双跑楼梯可逐级上下，房门中线畅通',()=>{
       assert.ok(Math.abs(next-y)<.32&&!collides(campus.obstacles,x,z,.44,y),JSON.stringify({x,z,y,next}));
       y=next;
     }
-    for(const s of [1,-1])for(let l=1;l<levels;l++){
+    for(const direction of [1,-1])for(let l=1;l<levels;l++){
+      const s=stair.mirrored?-direction:direction;
       for(let j=-9;j<=46;j++)walk(stair.x-s,stair.z+(stair.dir??1)*j*.1);
       for(let j=-10;j<=10;j++)walk(stair.x+j*s*.1,stair.z+(stair.dir??1)*4.6);
       for(let j=46;j>=-9;j--)walk(stair.x+s,stair.z+(stair.dir??1)*j*.1);
-      assert.ok(Math.abs(y-ground-H*(s===1?l:levels-l-1))<.001);
+      assert.ok(Math.abs(y-ground-H*(direction===1?l:levels-l-1))<.001);
       for(let j=10;j>=-10;j--)walk(stair.x+j*s*.1,stair.z-(stair.dir??1)*.9);
       for(const r of rooms)for(const dz of [0,1.4])walk(r.x,r.z+dz);
     }
@@ -1438,7 +1439,15 @@ test('12号宿舍白模各层门洞从公共走廊独立可达，两侧连廊贯
   assert.equal(south.length,18);
   const {main}=campus.itemMap.get('building-22').layout;
   const west=Math.min(...main[1].map(([x])=>x));
+  const east=Math.max(...main[1].map(([x])=>x));
+  assert.equal(a.flights.length,2);
   const {x:sx,z:sz,half,dir}=a.stair;
+  const other=a.flights[1];
+  assert.ok(Math.abs(other.x+sx-west-east)<.001);
+  assert.equal(other.z,sz);
+  assert.equal(other.mirrored,true);
+  assert.equal(other.dir,dir);
+  assert.equal(other.half,half);
   assert.equal(dir,-1);
   assert.ok(sx+half<west&&sx+half>west-.5);
   assert.ok(sz-5.5>153.1&&sz<165.68);
@@ -1450,8 +1459,11 @@ test('12号宿舍白模各层门洞从公共走廊独立可达，两侧连廊贯
   for(let l=1;l<a.levels;l++){
     const y=a.ground+l*a.H,rooms=a.roomsAt(l);
     const clear=(x,z)=>a.floor(x,z,y)===y&&!a.blocked(x,z,.44,y);
-    // Both flights discharge directly onto the west connector.
-    for(const dx of [-1,1])for(let x=sx+dx;x>=-242;x-=.1)assert.ok(clear(x,sz+1));
+    // Walk from both stair mouths to the outer through lanes.
+    for(const dx of [-1,1]){
+      for(let x=sx+dx;x>=-242;x-=.1)assert.ok(clear(x,sz+1));
+      for(let x=other.x+dx;x<=-190;x+=.1)assert.ok(clear(x,sz+1));
+    }
     // Flood only the public space. A route through another bedroom cannot pass.
     const queue=[[Math.round((a.stair.x-1)*2)/2,Math.round((a.stair.z+1)*2)/2]],seen=new Set(),reachable=new Set();
     for(let i=0;i<queue.length;i++){

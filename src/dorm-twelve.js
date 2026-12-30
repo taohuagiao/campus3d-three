@@ -27,14 +27,16 @@ export function courtyardTwelve(main){
     }
     return rooms;
   }
-  // West connector: leave the through lane on the outside and open
-  // both flights onto the same landing at the south end of the stair.
+  // Mirror the stairs across the court, keeping the outer lanes clear.
   const court=ringBounds(main[1]);
   const half=1.6;
-  const stair={x:court.minX-.4-half,z:court.cz+2.75,dir:-1,half};
+  const flights=[-1,1].map(side=>({
+    x:(side<0?court.minX:court.maxX)+side*(.4+half),
+    z:court.cz+2.75,dir:-1,half,mirrored:side>0
+  }));
   const rooms=rows(wings);
   const custom=new Map([...overrides].map(([f,defs])=>[f,rows(defs)]));
-  return {rooms,stair,roomsAt:l=>l===0?[]:custom.get(l+1)??rooms};
+  return {rooms,stair:flights[0],flights,roomsAt:l=>l===0?[]:custom.get(l+1)??rooms};
 }
 
 // One wall per shared boundary. The GLB (or fallback shell) owns the
