@@ -1,5 +1,5 @@
 import {trainingLobby} from './training-eight.js';
-import {hoop,netPanel} from './sports.js';
+import {gymPlan,buildGym,gymAccess} from './gym.js';
 import {facade} from './facade.js';
 import {dormGate,dormLinks} from './dorm-access.js';
 import * as T from 'three';
@@ -16,6 +16,7 @@ export function entryPlan(props,parts,base){
   const width=part=>{const b=ringBounds(part[0]);return b.maxX-b.minX};
   const main=parts.reduce((a,b)=>width(a)>width(b)?a:b);
   const {minX,maxX,minZ,maxZ,cx}=ringBounds(main[0]);
+  if(id===28)return gymPlan(main,base);
   const dorm=props.category==='dorm';
   const nx=dorm&&id!==11?(id===18?1:-1):[6,27].includes(id)?-1:0,nz=nx?0:id===11?-1:1;
   const shared=[15,16,19,20].includes(id);
@@ -30,9 +31,9 @@ export function entryPlan(props,parts,base){
   const across=(a,b)=>nz*(a-x)-nx*(b-z);
   const outward=(a,b)=>nx*(a-x)+nz*(b-z);
   const deck=id===27?terraceHeight(x,z)+4.4:id===14?base+.3+(props.height-.56)/props.levels:base+.3;
-  const height=id===28?9:props.category==='dorm'?3.25:3.9;
-  const half=id===28?23:props.category==='lab'?(id===5?10:6):id===27?7:6;
-  const depth=id===28?47:id===27?21:props.category==='lab'?9:9.5;
+  const height=props.category==='dorm'?3.25:3.9;
+  const half=props.category==='lab'?(id===5?10:6):id===27?7:6;
+  const depth=id===27?21:props.category==='lab'?9:9.5;
   // Stay clear of recessed courtyards and short gable walls.
   let w=half,d=depth;
   function fits(){
@@ -57,6 +58,7 @@ export function entryPlan(props,parts,base){
 export function openHall(geo,solid,p,offset){
   const {across,outward,at,w,d}=p;
   const ring=solid[0];
+  if(p.id===28)return cutQuad(geo,p,offset);
   if(p.id===17||p.id===18){
     const i=p.id===17?6:4;
     const [a,b]=p.main[0][i];
@@ -141,28 +143,36 @@ export function trimEntry(batch,p,base){
 const white=0xf2f1e9,steel=0x526069,wood=0xc68c52,blue=0x214b69;
 export function buildHall(p,props,parent){
   if(p.id===27||p.shared&&p.id%2===0)return;
-  const {box,finish}=builder(),{id,w,d,height:H,deck,base,solids}=p;
+  const {box,finish}=builder(),{id,deck,base,solids}=p;
   const block=(x,y,z,a,b,c,color)=>{
     solids.push([x,z,a/2,c/2]);
     box(x,y,z,a,b,c,color);
   };
   const text=(x,y,z,a,b,t,ry=0)=>box(x,y,z,a,b,.045,0xffffff,sign(t),0,ry);
   if(p.shared)props={...props,name:id===15?'5、6 号宿舍':'9、10 号宿舍'};
-  const gym=id===28;
+
   const data={box,block,text,p};
+  if(id===28)buildGym(data,props.name,doorGlass);
+  else buildStandardHall(data,props,parent);
+  const hall=finish();
+  hall.name=props.name+' · 入口层';
+  hall.userData.layer='入口层';
+  hall.rotation.y=p.yaw;
+  hall.position.set(p.x,deck-base,p.z);
+  parent.add(hall);
+}
+function buildStandardHall(data,props,parent){
+  const {box,block,text,p}=data;
+  const {id,w,d,height:H}=p;
   box(0,-.1,-d/2,w*2,.2,d+.1,0xe2dac7);
   box(0,H+.08,-d/2,w*2,.16,d,white);
   if(p.court)computerCourt(data);
-  else if(gym){
-    block((-w+5.5)/2,H/2,-d,w+5.5,H,.14,white);
-    block((w+8.5)/2,H/2,-d,w-8.5,H,.14,white);
-    box(7,(H+3)/2,-d,3,H-3,.14,white);
-  }else if(props.category==='lab'){
+  else if(props.category==='lab'){
     for(const s of [-1,1])block(s*(w+1.5)/2,H/2,-d,w-1.5,H,.14,white);
     box(0,(H+2.7)/2,-d,3,H-2.7,.14,white);
   }else if(props.category!=='dorm')block(0,H/2,-d,w*2,H,.14,white);
   for(const s of [-1,1]){
-    const gap=props.category==='dorm'?d:gym||id===7?0:2.65;
+    const gap=props.category==='dorm'?d:id===7?0:2.65;
     const end=p.court?d-3:d;
     if(end>gap)block(s*w,H/2,-(end+gap)/2,.13,H,end-gap,white);
     if(gap)box(s*w,(H+2.45)/2,-gap/2,.13,H-2.45,gap,white);
@@ -189,48 +199,23 @@ export function buildHall(p,props,parent){
     box(0,4.29,3.44,10.9,.92,.46,facade.fascia);
     for(const y of [3.84,4.74])box(0,y,3.69,11,.065,.09,facade.brass);
     text(0,4.29,3.7,5.2,.77,props.name);
-  }else if(gym){
-    for(const s of [-1,1]){
-      box(s*5.62,2.27,.43,7.86,4.54,1.06,0xaf674f);
-      box(s*5.62,.13,.96,7.85,.26,.13,0xd1bdad);
-      box(s*1.76,1.45,.96,.12,2.9,.14,steel);
-      for(let j=0;j<6;j++){
-        const x=s*(2.57+j*1.38);
-        box(x,3.41,1.59,.085,.127,3.2,white);
-        box(x,3.2,1.6,.079,.074,3.24,steel,paint,0,0,-.13);
-      }
-      for(let j=0;j<4;j++){
-        const x=s*(3.27+j*1.34);
-        box(x,1.57,1.01,1.32,2.83,.14,0x345461);
-        for(const y of [.17,1.56,2.88])box(x,y,1.12,1.36,.055,.06,steel);
-        box(x-.65,1.51,1.12,.066,2.8,.06,steel);
-      }
-    }
-    box(0,3.51,1.62,19.2,.06,3.3,0xcde0db,doorGlass);
-    box(0,3.51,3.23,19.2,.09,.09,steel);
-    box(0,3.79,.52,19.12,1.75,1.01,0xac6349);
-    text(0,4,1.06,4.2,.6,props.name);
-    for(let i=0;i<3;i++)box(0,.15-i*.073,i?3.19+i*.34:1.68,18+i*.68,.14,i?.34:3.36,0xb89e8d);
   }else if(id!==14&&id!==7){
     box(0,3.1,1.21,5.4,.18,2.76,white);
     box(0,3.32,2.56,5.4,.66,.18,facade.fascia);
     box(0,3,2.67,5.4,.05,.06,facade.brass);
     text(0,3.32,2.68,4.3,.53,props.name);
   }
-  if(!gym){
-    for(let j=1;j<d;j++)box(0,.002,-j,2*w,.004,.012,0xbdb8ae);
-    for(let j=1-w;j<w;j++)box(j,.002,-d/2,.012,.004,d,0xbdb8ae);
-    for(let j=2;j<d;j+=2.8)for(const s of [-1,1]){
-      box(s*w*.46,H-.15,-j,1.85,.29,.19,white);
-      box(s*w*.46,H-.31,-j,1.77,.04,.13,0xefffff,lit);
-    }
-    if(!p.court&&id!==7)text(0,H-.66,-d+.12,3.3,.56,props.name);
+  for(let j=1;j<d;j++)box(0,.002,-j,2*w,.004,.012,0xbdb8ae);
+  for(let j=1-w;j<w;j++)box(j,.002,-d/2,.012,.004,d,0xbdb8ae);
+  for(let j=2;j<d;j+=2.8)for(const s of [-1,1]){
+    box(s*w*.46,H-.15,-j,1.85,.29,.19,white);
+    box(s*w*.46,H-.31,-j,1.77,.04,.13,0xefffff,lit);
   }
+  if(!p.court&&id!==7)text(0,H-.66,-d+.12,3.3,.56,props.name);
   if(props.category==='dorm'){
     dormGate(p,box,parent);
     text(0,2.65,-1.9,2.6,.43,id===14?'宿舍入口':'风雨走廊');
   }
-  else if(gym)sportsHall(data);
   else if(id===7)trainingLobby(p,box,block,doorGlass);
   else if(props.category==='lab'){ /* Unfurnished entrance bay. */ }
   else if(id===31){
@@ -252,12 +237,6 @@ export function buildHall(p,props,parent){
     }
     text(0,1.74,-d+.14,4,.76,id===29?'学术交流中心 · 报告厅':'人才公寓 · 服务大厅');
   }
-  const hall=finish();
-  hall.name=props.name+' · 入口层';
-  hall.userData.layer='入口层';
-  hall.rotation.y=p.yaw;
-  hall.position.set(p.x,deck-base,p.z);
-  parent.add(hall);
 }
 const ink=0x242d3b;
 const doorGlass=new T.MeshPhongMaterial({transparent:true,opacity:.19,color:0x95cadd,depthWrite:false});
@@ -321,6 +300,7 @@ function dormRoom({p,box,block,text},loft){
 }
 
 export function hallAccess(p,props){
+  if(p.id===28)return gymAccess(p,props.name);
   const {w,d,at,across,outward,deck,height,solids}=p;
   const inCourt=(x,z)=>p.court&&Math.abs(across(x,z))<=10&&outward(x,z)<-d&&z>=p.court.minZ+.8;
   const inside=(x,z)=>Math.abs(across(x,z))<=w&&outward(x,z)<=0&&outward(x,z)>=-d;
@@ -340,127 +320,15 @@ export function hallAccess(p,props){
       if(p.id!==7&&Math.abs(u)>1.62-r&&Math.abs(u)<1.86+r&&v>-.44-r)return true;
       return solids.some(([a,b,l,h])=>Math.abs(u-a)<l+r&&Math.abs(v-b)<h+r);
     },
-    update(pos){if(pos&&inCourt(pos.x,pos.z))return props.name+' · 一楼中庭';return pos&&inside(pos.x,pos.z)?props.name+' · '+(p.id===28?(across(pos.x,pos.z)<-2.5?'篮球馆':across(pos.x,pos.z)>2.5?'羽毛球馆':'入口大厅'):props.category==='dorm'?(p.id===14?'宿舍入口':'风雨走廊'):'入口层'):''}
+    update(pos){if(pos&&inCourt(pos.x,pos.z))return props.name+' · 一楼中庭';return pos&&inside(pos.x,pos.z)?props.name+' · '+(props.category==='dorm'?(p.id===14?'宿舍入口':'风雨走廊'):'入口层'):''}
   };
-  const rooms=p.id===28?[
-    {label:'羽毛球馆',position:at(8,-5),yaw:-.45},
-    {label:'篮球馆',position:at(-10,-5),yaw:.13}
-  ]:p.court?[
+  const rooms=p.court?[
     {label:'一楼中庭',position:at(0,-17),yaw:0},
     {label:'读书角',position:at(-2.35,-17),yaw:1.86},
     {label:'入口大厅',position:at(0,-1.55),yaw:-.85}
   ]:[];
   return {hall,rooms,entrance:at(0,p.id===27?15:3.4),entranceYaw:p.yaw,
     interior:{position:at(0,props.category==='dorm'?-2.72:-2.1),yaw:p.yaw,label:props.category==='dorm'?'进宿舍':props.category==='lab'?'进楼':'进楼'}};
-}
-
-function sportsHall({box,block,text,p}){
-  const green=0x19895e,teal=0x30988d,gold=0xf6b52e;
-  const floor=new T.MeshStandardMaterial({roughness:.63});
-  const line=(x,z,w,d)=>box(x,.045,z,w,.009,d,white);
-  const mid=-p.d/2;
-  // From the south entrance the two doors face each other across a shared lobby.
-  for(const s of [-1,1]){
-    const tone=s<0?white:green;
-    for(const [a,b] of [[0,2],[7,17],[22,p.d]])
-      block(s*2.5,4.5,-(a+b)/2,.18,9,b-a,tone);
-    for(const z of [-4.5,-19.5]){
-      box(s*2.5,6,z,.18,6,5,tone);
-      text(s*2.38,3.43,z,2.38,.55,s<0?'篮球馆':'羽毛球馆',-s*Math.PI/2);
-    }
-    box(s*12.75,8.76,mid,20.4,.19,p.d,s<0?0xe2dcbb:0xc3d9d6,new T.MeshStandardMaterial({emissive:0x494a44}));
-    for(let i=0;i<10;i++){
-      const x=s*(3.6+2*i);
-      box(x,8.56,mid,.09,.16,p.d,steel);
-    }
-    for(let i=0;i<8;i++){
-      const z=-2.5-i*6;
-      box(s*12.75,8.28,z,20.43,.46,.19,steel);
-      for(let j=0;j<4;j++){
-        const x=s*(5+j*5);
-        box(x,7.83,z,.021,.89,.021,steel);
-        box(x,7.37,z,.46,.094,.46,0xf3fcff,lit,0,0,0,round);
-      }
-    }
-  }
-  for(let i=0;i<8;i++){
-    const z=-2.8-i*5.86;
-    box(-2.62,6.54,z,.09,1.53,2.57,steel);
-    for(const a of [-1,1])box(-2.68,6.54,z+a*.61,.04,1.42,1.17,0x886c80);
-    if(i%3===1){
-      block(-3.18,.46,z,.43,.09,2.74,wood);
-      for(const a of [-1,1])box(-3.18,.22,z+a,.31,.44,.09,steel);
-    }
-  }
-  box(0,3.87,-4.12,5,.19,7.6,white);
-  box(0,3.74,-4,2,.07,.38,white,lit);
-  box(0,1.52,-7.8,5,3.04,.18,white);
-  p.solids.push([0,-7.8,2.5,.09]);
-  text(0,1.86,-7.68,4.3,.62,'← 篮球馆    羽毛球馆 →');
-  // Upper viewing gallery and recessed bays.
-  box(4.01,3.96,mid,3,.24,p.d,green);
-  box(5.48,4.51,mid,.18,.9,p.d,green);
-  box(5.48,5.19,mid,.07,.07,p.d,steel);
-  for(let j=0;j<8;j++){
-    const z=-1-j*6.35;
-    block(5.48,4.24,z,.36,8.48,.39,green);
-    box(5.48,5.07,z-1,.05,.25,.05,steel);
-    box(22.83,3.65,z,.29,7.3,.43,green);
-  }
-  box(22.91,3.67,mid,.14,7.34,p.d,green);
-  for(const z of [-.48,-p.d+.13])box(12.72,3.67,z,20.3,7.34,.1,green);
-  for(let j=0;j<12;j++)for(const y of [1.97,5.43]){
-    const z=-2-j*3.85;
-    box(22.78,y,z,.08,2.49,1.92,white);
-    box(22.71,y,z,.07,2.37,1.8,[blue,0x369ab2,0x993536][j%3]);
-    box(22.65,y,z,.04,1.35,.14,white,paint,0,0,.62);
-    box(22.63,y+.48,z-.33,.44,.055,.44,gold,paint,Math.PI/2,0,0,round);
-  }
-  for(let i=-2;i<=2;i++){
-    const z=mid+i*8,x=14;
-    box(x,.016,z,16.58,.026,7.98,teal,floor);
-    for(const s of [-1,1]){
-      for(const a of [2.59,3.05])line(x,z+s*a,13.4,.045);
-      for(const a of [1.98,5.94,6.7])line(x+s*a,z,.045,6.1);
-      line(x+s*4.34,z,4.72,.045);
-      block(x,.78,z+s*3.13,.074,1.56,.074,gold);
-      box(x,.11,z+s*3.13,.68,.16,.3,gold);
-    }
-    p.solids.push([x,z,.08,3.15]);
-    netPanel(box,x,1.16,z,6.2,.76,true);
-    box(x,1.55,z,.035,.04,6.22,white);
-  }
-  const x=-12.75;
-  box(x,.016,mid,20.25,.026,45.8,teal,floor);
-  box(x,.027,mid,15,.01,28,0xc95e55,floor);
-  const circle=new T.TorusGeometry(1.8,.025,4,72);
-  const arc=new T.TorusGeometry(6.75,.025,4,90,Math.PI-.422);
-  for(const s of [-1,1]){
-    line(x+s*7.5,mid,.045,28);line(x,mid+s*14,15,.045);
-    box(x,.035,mid+s*11.1,4.9,.005,5.8,teal);
-    for(const k of [-1,1])line(x+k*2.45,mid+s*11.1,.045,5.8);
-    line(x,mid+s*8.2,4.9,.05);
-    box(x,.046,mid+s*8.2,1,1,1,white,paint,0,0,-Math.PI/2,circle);
-    box(x,.046,mid+s*12.425,1,1,1,white,paint,0,s>0?.211:Math.PI+.211,-Math.PI/2,arc);
-    for(const a of [-1,1])line(x+a*6.6,mid+s*12.5,.05,3);
-    hoop(box,x,.031,mid+s*12.425,s,true);
-    p.solids.push([x,mid+s*15.225,.56,.56]);
-    for(let j=0;j<7;j++){
-      const u=x+(j-3)*2.86,z=s>0?-.51:-p.d+.17;
-      box(u,3.84,z,1.95,6.83,.075,0xc8e3ed,lit);
-      for(let a=-3;a<=3;a++)box(u+a*.287,3.84,z-s*.061,.025,6.83,.034,steel);
-      for(let a=1;a<=7;a++)box(u,a,z-s*.05,1.96,a===5?.39:.045,.05,steel);
-    }
-  }
-  for(let i=0;i<13;i++){
-    const z=-2.3-i*3.52;
-    box(-22.86,3.86,z,.09,6.9,2.18,0xcbe2e9,lit);
-    for(let k=-3;k<=3;k++)box(-22.78,3.86,z+k*.32,.04,6.91,.035,steel);
-    for(let k=1;k<=7;k++)box(-22.78,k,z,.04,k===5?.38:.045,2.2,steel);
-    box(-22.65,2.45,z+1.45,.45,.14,.45,steel,paint,Math.PI/2,0,0,round);
-  }
-  line(x,mid,15,.05);
-  box(x,.046,mid,1,1,1,white,paint,0,0,-Math.PI/2,circle);
 }
 
 function computerCourt({box,block,text,p}){

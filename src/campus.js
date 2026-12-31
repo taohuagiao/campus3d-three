@@ -618,12 +618,7 @@ export function* campusSteps(geojson, terrain, { editable=false }={}) {
   }
   if(eight?.layout.branch)interiors.push(dormSpan(eight,ringBounds(eight.layout.branch[0]),()=>eight.asset));
   obstacles.interiors=interiors;
-  const gym=items.find(i=>i.id==='building-28')?.layout;
   function floorAt(x,z,feet) {
-    if(gym&&z>gym.z&&z<=gym.z+10&&Math.abs(x-gym.x)<=14){
-      const i=Math.max(0,Math.ceil((z-gym.z-3.36)/.34));
-      return i<=2&&Math.abs(x-gym.x)<=9+i*.34?gym.deck+.22-i*.073:.282;
-    }
     for(const area of interiors){
       const indoorY=area.floor(x,z,feet);
       if(indoorY!=null)return indoorY;

@@ -270,12 +270,6 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
     streetLamp(street.box,x,grade(x,z),z,yaw);
   }
 
-  const gym=items.find(i=>i.id==='building-28')?.layout;
-  if(gym){
-    box(gym.x,.174,gym.z+5,28,.2,10,'#dfd4bd');
-    for(let i=-14;i<=14;i++)box(gym.x+i,.276,gym.z+5,i%4?.015:.23,.004,10,'#ba9681');
-    for(let i=1;i<=10;i++)box(gym.x,.28,gym.z+i,28,.004,i%4?.015:.23,'#ba9681');
-  }
   const gear=equipment(group,addBarrier);
   for (const f of geo.features) {
     const { groundType:t, kind, id } = f.properties;

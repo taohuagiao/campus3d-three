@@ -170,6 +170,21 @@ export function detailBuilding(props, rings, batch, group, base, first) {
       const angle = Math.atan2(b - d, c - a);
       const x = (a + c) / 2, z = (b + d) / 2;
       const edge = (y, depth, tone, height) => box(x, y, z, len + 0.25, height, depth, tone, angle);
+      if(id==='building-28'){
+        // Keep the pilasters and sill on the exterior side of the court lining.
+        const side=pointInRing(x+Math.sin(angle)*.2,z+Math.cos(angle)*.2,ring)?-1:1;
+        const trim=(u,y,w,h,d,color)=>{
+          const v=side*(d/2-.025);
+          box(x+u*Math.cos(angle)+v*Math.sin(angle),y,z-u*Math.sin(angle)+v*Math.cos(angle),w,h,d,color,angle);
+        };
+        edge(roof-.17,1.65,white,.54);
+        edge(roof+.29,.4,stone,.46);
+        trim(0,base+.42,len,.84,.22,stone);
+        trim(0,base+h/2,len,.32,.35,white);
+        const n=Math.ceil(len/10);
+        for(let j=0;j<n;j++)trim(len*((j+.5)/n-.5),base+h/2,.44,h,.35,white);
+        continue;
+      }
       if(id==='building-31'){
         edge(roof-.26,1.18,'#aa5335',.66);
         edge(roof+.36,.88,'#c76743',.68);
