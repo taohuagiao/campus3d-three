@@ -1,5 +1,5 @@
 import { plazaGrade } from './wisdom-plaza.js';
-import { local, courts, courtBend, powerSteps, rearSteps } from './survey.js';
+import { hillLanding, climb, local, courts, courtBend, powerSteps, rearSteps } from './survey.js';
 import { smoothstep } from './terrain-field.js';
 
 // Approximate relative heights, metres above the entrance. FABDEM samples
@@ -38,6 +38,9 @@ const gardenTrail=benchProfile([
   [699,527,0],[730,544,.4],[762,543,2.2],[800,519,4.2],[817,491,5.1],
   [831,472,4.7],[853,460,4.8],[880,456,5.2],[895,451,4.9],[911,438,3.6],[937,433,3]
 ],2.5,9);
+
+const runX=climb[2].x-hillLanding.x,runZ=climb[2].z-hillLanding.z;
+const length=Math.hypot(runX,runZ),upX=runX/length,upZ=runZ/length;
 
 export function terraceHeight(x,z) {
   const u=(x-origin.x)*sx, v=(z-origin.z)*sz;
@@ -233,18 +236,6 @@ export function terraceHeight(x,z) {
     h=mix(h,2.1+2.5*ramp(415,452,v),mask);
   }
   if(u>700 && u<948 && v>423 && v<555)h=gardenTrail(u,v,h);
-  // Level the cross-section of the two flights, blending into the hill
-  // outside the pavement. The longitudinal grade still follows the survey.
-  if(u>855 && u<975 && v>565 && v<675){
-    const ax=113/sx,az=-96/sz,length=Math.hypot(ax,az);
-    const dx=ax/length,dz=az/length,px=(u-866)/sx,pz=(v-661)/sz;
-    const d=px*dx+pz*dz,side=px*dz-pz*dx;
-    const weight=(band(4,7,23,26,d)+band(40,43,65,68,d))*(1-smoothstep(2.6,6,Math.abs(side)));
-    if(weight>0 && Math.abs(side)>.00001){
-      const center=terraceHeight(x-side*dz,z+side*dx);
-      h=mix(h,center,weight);
-    }
-  }
   // Bench both sides of the teaching drive and ease into the library terrace.
   if(u>700&&u<843){
     const forest=band(700,702,718,733,u)*band(450,480,645,663,v);
@@ -255,6 +246,27 @@ export function terraceHeight(x,z) {
   if(u>800&&u<946&&v>675&&v<740){
     const grade=(rearSteps.top-.291)*smoothstep(820,932,u);
     h=mix(h,grade,band(800,814,932,946,u)*band(675,693,725,735,v));
+  }
+  // Retain the level cross-section along the upper stair flight.
+  if(u>855 && u<975 && v>565 && v<675){
+    const ax=113/sx,az=-96/sz,len=Math.hypot(ax,az);
+    const dx=ax/len,dz=az/len,px=(u-866)/sx,pz=(v-661)/sz;
+    const d=px*dx+pz*dz,side=px*dz-pz*dx;
+    const weight=band(40,43,65,68,d)*(1-smoothstep(2.6,6,Math.abs(side)));
+    if(weight>0 && Math.abs(side)>.00001){
+      h=mix(h,terraceHeight(x-side*dz,z+side*dx),weight);
+    }
+  }
+  // Keep the whole disc level. Ease the approach and the first flight
+  // into its opposite edges, blending sideways into the natural bank.
+  const px=x-hillLanding.x,pz=z-hillLanding.z;
+  if(Math.abs(px)<32 && Math.abs(pz)<32){
+    const d=px*upX+pz*upZ,side=Math.abs(px*upZ-pz*upX);
+    const r=hillLanding.radius+.1;
+    const rise=d<0 ? .19*Math.min(0,d+r) : .35*Math.max(0,d-r);
+    const disc=1-smoothstep(r,r+6,Math.hypot(px,pz));
+    const trail=band(-30,-16,19,27,d)*(1-smoothstep(2.65,7,side));
+    h=mix(h,hillLanding.level+rise,Math.max(disc,trail));
   }
   // Blend the west landing behind the 8-pixel lane and its kerb.
   if(x>105.3&&x<113)h=mix(h,6,band(105.3,107.8,111,113,x)*band(-140,-130,-126,-116,z));

@@ -59,7 +59,7 @@ test('顶点、纹理坐标和实例变换均为有限值',()=>{
 import { TourControls } from '../src/controls.js';
 import { pointInPolygon } from '../src/geo.js';
 import { views } from '../src/visits.js';
-import { gate, track, statue, pavilion, eastGate, climb } from '../src/survey.js';
+import { gate, track, statue, pavilion, eastGate, climb, hillLanding } from '../src/survey.js';
 
 test('卫星坐标往返、实景锚点与地标模型共用位置',()=>{
   for (const [x,y] of [[0,0],[1994,1523],[1120,140],[979,566],[994,915],[1708,356],[1828,774]]) {
@@ -1538,6 +1538,23 @@ test('室外背靠墙时退回平视镜头，离开后自动恢复跟随',async(
     for(let i=0;i<60;i++)w.update(1/60);
     assert.ok(w.root.visible&&lens.position.z>-5);
   }finally{c.orbit.dispose();delete globalThis.document;delete globalThis.window}
+});
+
+test('好心亭牌坊四柱落在水平圆台内，圆心通行',()=>{
+  const {x,z,level,paving}=hillLanding;
+  const platform=campus.group.getObjectByName('登山道平台');
+  const vertices=platform.geometry.attributes.position;
+  const y=level+paving;
+  for(let i=0;i<vertices.count;i++){
+    assert.ok(Math.abs(vertices.getY(i)+platform.position.y-y)<.001);
+    const u=x+.98*(vertices.getX(i)-x),v=z+.98*(vertices.getZ(i)-z);
+    assert.ok(Math.abs(campus.floorAt(u,v)-y)<.001);
+  }
+  const dx=climb[2].x-x,dz=climb[2].z-z,len=Math.hypot(dx,dz);
+  for(const offset of [-6.5,-3.15,3.15,6.5]){
+    assert.ok(collides(campus.obstacles,x+offset*dz/len,z-offset*dx/len,.2,y));
+  }
+  assert.ok(!collides(campus.obstacles,x,z,.75,y));
 });
 
 test('登山道穿过牌坊上亭内，柱脚不可穿行',()=>{

@@ -13,7 +13,7 @@ import { rearFloor } from './library-rear.js';
 import { buildLibraryEntry } from './library-entry.js';
 import { buildCourts, courtFloor } from './courts.js';
 import { squareFloor } from './entry-square.js';
-import { climb, squareTop, local } from './survey.js';
+import { climb, hillLanding, squareTop, local } from './survey.js';
 import { terraceHeight } from './terraces.js';
 import { buildExterior, detailKit, detailed, makeBridge, shellHeight, wallColor } from './buildings.js';
 import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
@@ -182,7 +182,7 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
     const mesh = new THREE.Mesh(geometry, material);
     mesh.name = props.name || props.id;
     const flush=roadPaving || props.groundType==='sidewalk';
-    mesh.position.y = square?squareTop:style.offset + (flush?0:(index % 11)*0.0008);
+    mesh.position.y = props.id==='survey-hill-circle'?hillLanding.paving:square?squareTop:style.offset + (flush?0:(index % 11)*0.0008);
     mesh.receiveShadow = true;
     group.add(mesh);
     if(props.id===westLakeId||props.id==='ground-29'||props.id==='ground-30')return mesh;
@@ -573,7 +573,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     const style=GROUND_STYLES[f.properties.paving ?? f.properties.groundType];
     return polygonRings(f.geometry).map(p => {
       const rings = p.map(ringToLocal);
-      return { ...ringBounds(rings[0]), rings, y:style.offset };
+      return { ...ringBounds(rings[0]), rings, y:f.properties.id==='survey-hill-circle'?hillLanding.paving:style.offset };
     });
   }).sort((a,b)=>b.y-a.y);
   const entry=groundFeatures.find(f=>f.properties.id==='survey-entry');

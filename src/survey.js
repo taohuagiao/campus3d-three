@@ -59,6 +59,11 @@ function entryOutline(){
 export const lakePlaza = local(738,769);
 const ascent = [[819,700],[866,661],landmarks[5]];
 export const climb = ascent.map(p=>local(...p));
+const radiusPx=14;
+export const hillLanding={
+  ...climb[1], radius:local(ascent[1][0]+radiusPx,ascent[1][1]).x-climb[1].x,
+  level:4.31, paving:.31
+};
 
 function ring(points) {
   return [...points,points[0]].map(([x,y])=>pixelToLonLat(x,y));
@@ -387,7 +392,7 @@ export function registerCampus(source) {
     [756,830],[779,824],[801,814],[826,814]);
   path('lake-link','湖畔花园小径',5,[738,769],[763,789],[782,818],[801,832],[821,838]);
   trail('hill-path','好心亭登山道',9,...ascent);
-  add('hill-circle','登山道平台','slope',oval(866,661,14));
+  add('hill-circle','登山道平台','slope',oval(...ascent[1],radiusPx));
   // Hand-marked oblique aerial, tied to the existing paths at both ends.
   // The red ridge trail and the lower path behind the wall are separate.
   const meadow=[886,508],fork=[943,519],power=[1108,521],lowerFork=[1137,439];

@@ -1,22 +1,20 @@
 import * as T from 'three';
-import {climb} from './survey.js';
-import {terraceHeight} from './terraces.js';
+import {climb,hillLanding} from './survey.js';
 import {seeded} from './vegetation.js';
 import {sign} from './architecture.js';
 import {texture} from './indoor-kit.js';
 
-// MMPT scenery 41: the three openings share the stair axis. The span,
-// elevation and setback are estimates relative to the mapped trail.
-const [foot,landing]=climb;
-const angle=Math.atan2(foot.x-landing.x,foot.z-landing.z);
+// The gateway spans the centre of the level disc, facing downhill.
+const [foot,landing,summit]=climb;
+const angle=Math.atan2(landing.x-summit.x,landing.z-summit.z);
 const c=Math.cos(angle),s=Math.sin(angle);
-function at(u,v){return [foot.x+c*u+s*(v-16),foot.z-s*u+c*(v-16)]}
+function at(u,v){return [landing.x+c*u+s*v,landing.z-s*u+c*v]}
 export function besidePortal(x,z){
   const [a,b]=at(0,0);
   return Math.abs((x-a)*c-(z-b)*s)<9&&Math.abs((x-a)*s+(z-b)*c)<3;
 }
 export function portal({box},obstacles){
-  const level=terraceHeight(...at(0,0))+.28;
+  const level=hillLanding.level+hillLanding.paving;
   const ash='#c7c7c0',light='#e3e0d8',dark='#a2a6a6';
   function stone(u,y,v,w,h,d,color=ash){
     const [x,z]=at(u,v);
@@ -25,11 +23,10 @@ export function portal({box},obstacles){
   for(const side of [-1,1]){
     for(const outer of [false,true]){
       const u=side*(outer?6.5:3.15),top=outer?5.68:6.66;
-      const base=terraceHeight(...at(u,0))-level;
-      stone(u,base+.28,0,1,.96,1.05,dark);
-      stone(u,base+.8,0,1.07,.12,1.1,light);
-      stone(u,(base+.86+top)/2,0,.76,top-base-.86,.82,light);
-      stone(u,base+1.32,0,.83,.1,.89);
+      stone(u,.28,0,1,.96,1.05,dark);
+      stone(u,.8,0,1.07,.12,1.1,light);
+      stone(u,(.86+top)/2,0,.76,top-.86,.82,light);
+      stone(u,1.32,0,.83,.1,.89);
       obstacles.push([[[-1,-1],[1,-1],[1,1],[-1,1],[-1,-1]].map(([x,z])=>at(u+x*.52,z*.54))]);
     }
   }
