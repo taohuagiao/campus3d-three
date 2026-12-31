@@ -34,7 +34,7 @@ for(const f of geo.features){
   }));
   list.push({id,name,n,type,height,levels,x:cx,z:cz,yaw:0,base:p.base,width:maxX-minX,depth:maxZ-minZ,
     rise:(height-.56)/levels,parts,bridge,joins,entry:p.indirect?null:opening(p),entryFloor:n===4?1:0,links,stair,flights,
-    furnishedRooms:n===12?0:rooms.length,rooms:rooms.map(r=>[r.x,r.z,r.w,r.d,r.dir??1]),roomBays:rooms.filter(r=>r.outer!=null).map(r=>[r.x,r.w,Math.abs(r.outer-r.z)-r.d]),
+    furnishedRooms:0,rooms:rooms.map(r=>[r.x,r.z,r.w,r.d,r.dir??1]),roomBays:rooms.filter(r=>r.outer!=null).map(r=>[r.x,r.w,Math.abs(r.outer-r.z)-r.d]),
     faces:type==='courtyard'?[minZ,maxZ]:[n%2?minZ:maxZ],
     tankCount:n===13?5:0,balcony:1.88,railHeight:1.12,shop:n===4,meshFloors:n===4?[3]:[],pitch:4.3,seed:n*1009,
     finish:'brick',gallery:'tile',file:'dorm-'+String(n).padStart(2,'0')});

@@ -51,7 +51,7 @@ function bays(polys,width){
 
 }
 
-function furnish(box,blocks,r,H,kind,variant,legacy,furniture){
+function furnish(box,blocks,r,H,kind,legacy){
   const {x,z,w,d}=r;
   function part(u,y,v,a,b,c,color,solid=false,mat){
     const dir=r.dir??1;
@@ -74,11 +74,6 @@ function furnish(box,blocks,r,H,kind,variant,legacy,furniture){
     for(const y of [.36,.97,1.15])part(0,y,edge,w,.055,.08,0xc4cbce);
     for(let u=.12;u<w;u+=.265)part(u-w/2,.69,edge,.038,.93,.043,0xbcc5ca);
     for(const s of [-1,1])part(s*(w/2-.1),h/2,edge,.2,h,.24,0xe7eaeb);
-    if(variant%3!==1){
-      const offset=w*.28;
-      part(offset,2.24,(d+edge)/2,.49,.8,.055,[0x45627a,0xf4ecdd,0x965f57][variant%3]);
-      part(offset,2.45,(d+edge)/2,.76,.2,.057,0xe5e8eb);
-    }
     box=interior;
   }else if(!classroom)part(0,h/2,d,w-.08,h,.09,wall,true);
   part(0,(h+2.32)/2,0,1.72,h-2.32,.1,wall);
@@ -100,89 +95,16 @@ function furnish(box,blocks,r,H,kind,variant,legacy,furniture){
     }else part(s*(w+1.72)/4,h/2,0,(w-1.72)/2,h,.1,wall,true);
     part(s*.86,1.18,0,.08,2.36,.2,steel);
     part(s*(w+1.72)/4,.14,-.06,(w-1.72)/2,.28,.05,steel);
-    const u=s*(w/2-.72);
-    if(kind==='八人间'||kind==='上床下桌'){
-      const frameBox=box;
-      if(furniture)box=furniture.box;
-      const loft=kind==='上床下桌';
-      for(const v of [1.45,3.68]){
-        const cloth=[0x516487,0x86a799,0xd39d91,0x8baccb][(variant+(s>0?1:0)+(v>2?2:0))%4];
-        for(const a of [-.5,.5])for(const b of [-1,1])part(u+a,1.12,v+b,.055,2.24,.055,steel);
-        for(const y of loft?[1.65]:[.39,1.65]){
-          part(u,y,v,1.08,.09,2.06,steel,true);
-          part(u,y+.1,v,1,.13,2,wall);
-          part(u,y+.21,v-.25,.99,.12,1.42,cloth);
-          part(u,y+.22,v+.74,.74,.14,.38,white);
-        }
-        for(const b of [.5,.96])part(u-s*.52,.9,v+b,.05,1.8,.05,steel);
-        for(let j=1;j<=6;j++)part(u-s*.52,j*.26,v+.73,.05,.04,.46,steel);
-        part(u-s*.52,2.09,v-.25,.05,.05,1.54,steel);
-        if(loft){
-          part(u,.76,v,1,.09,1.98,wood);
-          part(u+s*.31,1.22,v,.34,.06,1.95,wall);
-          part(u-s*.47,.24,v,.39,.48,.45,wood,true);
-        }
-      }
-      part(u,1.05,d-.48,1.05,2.1,.68,0xb5c5cb,true);
-      part(u,1,d-.84,.05,.38,.05,steel);
-      if(loft&&d>=8){
-        part(u,.84,5.84,1.1,.16,.69,white,true);
-        part(u,.93,5.84,.74,.035,.42,0x94b5bf);
-        part(u,1.08,6.1,.06,.32,.06,steel);
-        part(u,1.24,5.99,.06,.05,.26,steel);
-        part(u,.45,5.84,1,.8,.59,0x96aaa9);
-      }
-      box=frameBox;
-    }else if(kind==='卫生间'){
-      part(u,.8,1.25,1,.18,.72,white,true);
-      part(u,1.54,1.55,.85,.98,.06,0x99bdc4);
-      for(let v=3;v<d-.6;v+=1.55){
-        part(u,1,v-.68,1.34,2,.07,0x8eb8ba,true);
-        part(u,.24,v,.52,.48,.62,white,true);
-        part(u+s*.33,.54,v,.18,.76,.58,white);
-      }
-    }else if(kind==='设备间'||kind==='器材室'||kind==='书库'){
-      for(let v=1;v<d-.45;v+=1.37){
-        part(u,1.03,v,.85,2.06,1.28,steel,true);
-        for(let j=0;j<5;j++){
-          part(u-s*.44,.23+j*.39,v,.06,.34,1.19,wood);
-          for(let k=0;k<8;k++)part(u-s*.49,.24+j*.39,v-.49+k*.14,.06,.29,.12,
-            [0x8ea5be,wall,0x995446,0x629488][(k+j)%4]);
-        }
-      }
-    }else{
-      const pc=kind==='实训室'||kind==='办公室';
-      for(let v=1.42;v<d-.68;v+=1.87){
-        const a=s*w*.25,b=w*.5-1.62;
-        part(a,.76,v,b,.09,.78,kind==='阅览室'?0x38acce:wood,true);
-        for(const t of [-1,1])part(a+t*(b/2-.12),.36,v,.075,.72,.68,steel);
-        for(const t of [-1,1]){
-          const q=a+t*b*.24;
-          part(q,.43,v-.61,.48,.09,.44,wood,true);
-          part(q,.21,v-.61,.33,.42,.29,steel);
-          if(classroom){
-            part(q,.69,v-.82,.46,.49,.06,wood);
-            part(q,.814,v,.36,.015,.27,white);
-          }
-          if(pc){
-            part(q,.99,v+.16,.07,.38,.08,steel);
-            part(q,1.21,v+.16,.81,.49,.07,0x253444);
-            part(q,1.21,v+.12,.75,.42,.02,0x386187);
-            part(q,.83,v-.14,.52,.04,.2,steel);
-          }
-        }
-      }
-    }
   }
 }
 
 function labPlan(p,b){
   const c=ringBounds(p.main[1]),L=b.minX+.4,R=b.maxX-.4;
   const west=Math.min(c.minX-1,L+18);
-  const sx=p.nx?p.x+p.d+3:p.x-p.w-2.6;
+  const sx=p.nx?c.minX-2.12:p.x-p.w-2.18;
   const east=Math.min(...p.main[0].map(([x])=>x).filter(x=>x>c.maxX));
-  const stairs=[{x:sx,z:p.nx?p.z-7:b.maxZ-10},{x:west+6,z:b.minZ+3},
-    {x:east-2.6,z:c.minZ+2}];
+  const stairs=[{x:sx,z:p.nx?p.z-7:b.maxZ-5.68},{x:west+5.56,z:b.minZ+5.68,dir:-1},
+    {x:east-2.18,z:c.minZ+2}];
   const rooms=[];
   function row(a,b,z,d,side,n=1){
     if(b-a<4)return;
@@ -207,38 +129,12 @@ function fitLab(kit,blocks,r,H,l){
   const {x,z,w,d,side}=r;
   const north=['west','wc','north'].includes(side);
   const dir=north?-1:1;
-  const kind=side==='wc'?'卫生间':side==='west'&&l===3?'平台':
+  const kind=side==='wc'?'卫生间':
     !north&&l===2?'办公室':'教室';
   const box=(u,y,v,a,h,b,color,mat)=>kit.box(x+u,y,z+dir*v,a,h,b,color,mat,0,north?Math.PI:0);
-  if(kind==='平台'){
-    box(0,.015,d/2,w,.03,d,0xbba585);
-    for(let i=0;i<w;i+=.85)box(i-w/2,.57,d-.2,.06,1.14,.06,steel);
-    box(0,1.14,d-.2,w,.08,.08,steel);
-    box(0,2.55,0,2,.4,.05,white,sign('四楼平台'));
-    blocks.push([x,z-d+.2,w/2,.06]);
-  }else{
-    const local=[];
-    furnish(box,local,{x:0,z:0,w,d},H,kind,0);
-    for(const [a,b,u,v] of local)blocks.push([x+a,z+dir*b,u,v]);
-    if(kind==='教室'){
-      box(0,1.85,d-.18,Math.min(w*.72,6),1.99,.08,0x215855);
-      box(0,2,d-.25,3.1,1.83,.05,0xdaf7f6,lit);
-      box(0,2.96,d-.25,3.3,.11,.13,steel);
-      for(let u=-w/2+.4;u<w/2;u+=3.6){
-        for(let j=0;j<4;j++)box(u+j*.09,1.95,d-.06,.1,2.65,.12,j%2?0x90ae94:0xb1c9ab);
-      }
-      for(const s of [-1,1])for(let v=2.4;v<d-1;v+=3.8){
-        const u=s*w*.24;
-        box(u,H-.5,v,.045,.7,.045,steel);
-        box(u,H-.85,v,.25,.17,.25,white);
-        for(let i=0;i<3;i++){
-          const angle=i*Math.PI*2/3;
-          kit.box(x+u+.46*Math.cos(angle),H-.86,z+dir*v-.46*Math.sin(angle),.78,.04,.16,white,undefined,0,angle);
-        }
-        box(u,H-.36,v-1.32,2.3,.08,.18,white,lit);
-      }
-    }
-  }
+  const local=[];
+  furnish(box,local,{x:0,z:0,w,d},H,kind);
+  for(const [a,b,u,v] of local)blocks.push([x+a,z+dir*b,u,v]);
   return {...r,dir,kind};
 }
 
@@ -261,16 +157,15 @@ export function createStoreys(item,hall){
   const cluster=p.links?.length?dormRows(id):null;
   const housing=cluster??(residence?standardWing(id,main):null);
   const rooms=housing?.rooms??dining?.rooms??(lab?lab.rooms.filter(r=>r.side!=='entry'):bays(outline,dorm?5.05:6.85));
-  if(id===31){
-    for(const offset of [-6,0,6])rooms.push({x:x+offset,z:bounds.minZ+1.7,w:5.7,d:5.4});
-  }
+  if(id===31)rooms.length=0; // Open utility hall, no inferred equipment cells.
   rooms.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));
   if(residence)rooms.sort((a,b)=>a.z-b.z||a.x-b.x);
   const stair=housing?housing.stair:food?dining.flights[0]:lab?lab.stairs[0]:levels>1?rooms.shift():null;
+  if(gym&&rooms.length>1)rooms.splice(1); // Keep one equipment bay beside the stair.
   const flights=housing?.flights??dining?.flights??lab?.stairs??(stair?[stair]:[]);
   const run=3.75,end=5.5,N=13;
   const slots=flights.map(({x,z,half=2,dir=1})=>rect(x-half,z,x+half,z+dir*end));
-  const kind=i=>residence?'上床下桌':dorm?'八人间':lib?(i%2?'书库':'阅览室'):
+  const kind=i=>residence?'寝室':dorm?'住房':lib?(i%2?'书库':'阅览室'):
     gym?'器材室':id===31?'设备间':id===27?'用餐区':id===29?(i%3?'办公室':'会议室'):'实训室';
   const root=new T.Group();
   root.name='楼层与房间';
@@ -298,23 +193,22 @@ export function createStoreys(item,hall){
       if(!shared.has(list))shared.set(list,partitions(list,H));
       const {model,blocks}=shared.get(list);
       const floor=model.clone();
-      floor.name='12号宿舍 · '+(l+1)+'层隔墙';
+      floor.name=item.name+' · '+(l+1)+'层隔墙';
       floor.position.y=l*H;
       root.add(floor);
       partitionsByLevel[l]=blocks;
     }
   }
-  const oldSkin=cluster?builder():null,furniture=residence&&!roomsAt?builder():null;
-  const dormFloors=[],oldBalconies=[];
+  const oldSkin=cluster?builder():null;
+  const oldBalconies=[];
   if(lab)for(let l=0;l<levels;l++)labFloor(l);
-  else if(!food&&!roomsAt)rooms.forEach((r,i)=>furnish(kit.box,residence?bedrooms:blocks,r,H,kind(i),i,oldSkin,furniture));
+  else if(!food&&!roomsAt)rooms.forEach((r,i)=>furnish(kit.box,residence?bedrooms:blocks,r,H,kind(i),oldSkin));
   const repeated=kit.finish();
-  const beds=furniture?.finish();
   const balcony=cluster?oldSkin.finish():null;
   const atrium=lib||gym;
   const upperBlocks=[],upperKit=builder();
   const extra=residence||food||lab||atrium||levels===1?[]:bays(reserve,dorm?5.05:6.85);
-  extra.forEach((r,i)=>furnish(upperKit.box,upperBlocks,r,H,kind(i),i));
+  extra.forEach((r,i)=>furnish(upperKit.box,upperBlocks,r,H,kind(i)));
   const upper=upperKit.finish();
   upper.position.y=entry===0?H:0;
   if(!residence)root.add(upper);
@@ -330,12 +224,6 @@ export function createStoreys(item,hall){
     floor.position.y=l*H;
     root.add(floor);
     if(food)item.diningContents.push(floor);
-    if(beds){
-      const fitted=beds.clone();
-      fitted.position.y=l*H;
-      dormFloors.push(fitted);
-      root.add(fitted);
-    }
     if(balcony){
       const outer=balcony.clone();
       outer.position.y=l*H;
@@ -649,7 +537,6 @@ export function createStoreys(item,hall){
       const scan=p.gate?.update(pos,y);
       const nearby=residence&&pos&&pos.x>=bounds.minX-18&&pos.x<=bounds.maxX+18&&
         pos.z>=bounds.minZ-18&&pos.z<=bounds.maxZ+18;
-      if(residence)for(const floor of dormFloors)floor.visible=!item.asset||!!nearby;
       root.visible=!!p.activeLinks||permanent||!!nearby||!!pos&&near(pos.x,pos.z);
       if(!pos||!root.visible)return '';
       const l=index(y);
@@ -685,7 +572,7 @@ export function createStoreys(item,hall){
         return item.name+' · '+(l+1)+' 层 · '+zone;
       }
       const i=(l!==entry&&reserved(pos.x,pos.z)?extra:rooms).findIndex(r=>Math.abs(pos.x-r.x)<r.w/2&&(pos.z-r.z)*(r.dir??1)>=0&&(pos.z-r.z)*(r.dir??1)<r.d);
-      if(residence&&i>=0)return `${item.name} · ${l+1}${String(i+1).padStart(2,'0')} 室 · 四人间`;
+      if(residence&&i>=0)return `${item.name} · ${l+1}${String(i+1).padStart(2,'0')} 室`;
       return item.name+' · '+(l+1)+' 层 · '+(i>=0?kind(i):stairs(pos.x,pos.z,y)!=null?'楼梯间':'走廊');
     }
   };

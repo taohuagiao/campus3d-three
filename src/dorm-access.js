@@ -15,27 +15,34 @@ export function dormLinks(id){
   return links;
 }
 
-// [stair x, stair z, [wing start, wing end, door line][]].
+// Fit residential floors to the same facade bays as build_all_dorms.py.
+// Keep bridge openings clear, including their jambs. Ground floor is public.
 export function standardWing(id,main){
   if(id===22)return courtyardTwelve(main);
-  // Keep the original room counts, but leave the upper bridge mouths clear.
-  const [x,z,rows]={
-    15:[130,-131,[[135,179,-131]]],
-    16:[130,-104,[[135,179,-104]]],
-    17:[123,-65,[[128,162,-65],[174,181,-65]]],
-    18:[157,-37,[[134,152,-37],[161,170,-37]]],
-    19:[73,-37,[[78,117,-37,7],[121.5,130,-37,2]]],
-    20:[73,-10,[[78,130,-10]]],
-    21:[-339,85,[[-334,-296,85],[-347,-281.4,114,13]]],
-    23:[-234,209,[[-229,-191,209],[-244.2,-195.4,251,10]]],
-    24:[-228,293,[[-238,-231,293],[-224,-190,293]]]
-  }[id];
-  const rooms=[];
-  for(const [left,right,front,count] of rows){
-    const n=count??Math.floor((right-left)/5.3),w=(right-left)/n;
-    for(let i=0;i<n;i++)rooms.push({x:left+(i+.5)*w,z:front,w,d:8});
+  const axis={15:130,16:130,17:123,18:157,19:73,20:73,21:-339,23:-234,24:-228}[id];
+  const cuts={19:[119.2259],21:[-279.0449],23:[-246.4845,-193.1322]};
+  const ring=main[0],zs=ring.map(v=>v[1]),rooms=[];
+  let stair;
+  for(const dir of main[1]?[-1,1]:[id%2?-1:1]){
+    const face=dir<0?Math.min(...zs):Math.max(...zs);
+    const xs=ring.filter(v=>v[1]===face).map(v=>v[0]);
+    const bridges=(id===19?dir<0:dir>0)?cuts[id]??[]:[];
+    const ends=[Math.min(...xs),...bridges.flatMap(x=>[x-4.51,x+4.51]),Math.max(...xs)];
+    for(let i=0;i<ends.length;i+=2){
+      const start=ends[i],span=ends[i+1]-start;
+      if(span<3.6)continue;
+      const count=Math.round(span/4.3),w=span/count;
+      for(let j=0;j<count;j++){
+        const x=start+(j+.5)*w;
+        if(!stair&&Math.abs(x-axis)<=w/2){
+          stair={x,z:face-dir*5.5,dir,half:w/2-.115};
+          continue;
+        }
+        rooms.push({x,z:face-dir*8,w,d:8,dir});
+      }
+    }
   }
-  return {rooms,stair:{x,z}};
+  return {rooms,stair,roomsAt:l=>l?rooms:[]};
 }
 
 export function dormRows(id){
