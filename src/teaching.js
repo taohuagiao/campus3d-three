@@ -12,15 +12,15 @@ export function plan(item,left,right,index){
   const west=min.x,east=max.x,n=min.z,s=max.z,hall=s-3.6;
   const a=index===3?right:west+(index?5.55:0),b=index===3?east-5.55:left;
   const count=Math.round((b-a)/18), length=(b-a)/count;
-  const x0=left+.35, mid=x0+half,x1=mid+half,turn=hall-flight,back=turn-2.5;
+  const x0=left+.12, mid=x0+half,x1=mid+half,turn=hall-flight,back=turn-2.5;
   const stairs=[{x0,mid,x1,hall,turn,back}];
   if(index===0){
     const first=stairs[0];
-    first.back=n+.35;
+    first.back=n+.14;
     first.turn=first.back+2.5;
     first.hall=first.turn+flight;
   }else{
-    const x=index===3?east-5.1:west+.4;
+    const x=index===3?east-4.85:west+.15;
     stairs.push({x0:x,mid:x+half,x1:x+2*half,hall,turn,back});
   }
   const walls=[],furniture=[];

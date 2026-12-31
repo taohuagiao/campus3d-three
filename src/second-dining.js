@@ -27,7 +27,7 @@ export function secondDining(p,b,H,box,blocks){
   box((L+R-3)/2,.45,S-1.2,R-L-27,.9,1,metal);
   box((L+R-3)/2,1.85,S-.26,R-L-27,.13,.36,metal);
   const rooms=[{x:L+6,z:front,w:12,d:7,name:'空房间'},{x:R-11,z:front,w:8,d:7,name:'洗碗间'}];
-  const flights=[{x:R-4,z:S-6},{x:R-10,z:N+2}];
+  const flights=[{x:R-4,z:S-5.68},{x:R-10,z:N+5.68,dir:-1}];
   for(const {x,z,w,name} of rooms){
     for(const s of [-1,1]){
       if(name==='空房间'&&s<0)solid(L,2,z+1.6,.12,4,3.2,white);

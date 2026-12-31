@@ -1,3 +1,4 @@
+import {stairRails} from './stair-rails.js';
 import {facade} from './facade.js';
 import * as T from 'three';
 
@@ -165,20 +166,9 @@ export function makeFloor(p,f){
   }
   for(const {x0,mid,x1,hall,turn,back} of p.stairs){
     const width=mid-x0,run=hall-turn;
-    box(x1+.1,1.81,hall-1.1,1.74,.46,.065,0xffffff,label(p.item.name[0]+'号楼  '+(f+1)+'F'),0,Math.PI/2);
-    box(x1+.1,1.81,turn,1.74,.46,.065,0xffffff,label('教学连廊'),0,Math.PI/2);
-    const rail=(x,y,z,d,dy=0)=>{
-      box(x,y+.99,z,.085,.085,Math.hypot(d,dy),0x78543c,paint,0,0,-Math.atan2(dy,d));
-      for(let k=0;k<=8;k++)box(x,y+.49+dy*(k/8-.5),z+d*(k/8-.5),.038,.98,.038,steel);
-    };
-    for(const x of [x0,x1]){
-      box(x,1.98,(back+hall)/2,.16,3.96,hall-back,white);
-      box(x,3.99,(back+hall)/2,.16,.42,hall-back,white);
-    }
-    box(mid,2,back,x1-x0,4.2,.18,white);
+    stairRails(box,{x:mid,z:hall,dir:-1,half:width,run,end:hall-back,H,y:0,first:f===0,last:f===4});
     if(f<4){
       slab(x0,x1,back,turn,H/2);
-      box(mid,3.74,back+.12,1.8,.45,.06,0xffffff,label((f+1)+'F  ↗  '+(f+2)+'F'));
       for(const side of [-1,1]){
         const x=mid+side*width/2;
         for(let i=0;i<12;i++){
@@ -186,13 +176,7 @@ export function makeFloor(p,f){
           box(x,y-.16,z,width,.32,run/12,0xc9d2cf);
           box(x,y+.002,z-side*.127,width-.05,.008,.036,0x738587);
         }
-        rail(mid+side*.075,H/2+side*H/4,(hall+turn)/2,run,side*H/2);
       }
-    }
-    if(!f||f===4){
-      const x=mid+(f?-.5:.5)*width;
-      box(x,.52,hall,width,1.04,.14,trim);
-      box(x,1.06,hall,width,.07,.18,steel);
     }
     box(mid,3.26,hall,x1-x0,1.39,.17,white);
     box(mid,2.98,hall+.11,1.8,.45,.06,0xffffff,label((f<4?'↑ 上楼  ':'')+(f?'下楼 ↓':'')));

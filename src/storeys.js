@@ -1,3 +1,4 @@
+import {stairRails} from './stair-rails.js';
 import {partitions} from './dorm-twelve.js';
 import {trainingFacade,trainingCourt,approach} from './training-eight.js';
 import {facade} from './facade.js';
@@ -162,6 +163,11 @@ export function createStoreys(item,hall){
   if(residence)rooms.sort((a,b)=>a.z-b.z||a.x-b.x);
   const stair=housing?housing.stair:food?dining.flights[0]:lab?lab.stairs[0]:levels>1?rooms.shift():null;
   if(gym&&rooms.length>1)rooms.splice(1); // Keep one equipment bay beside the stair.
+  // Align an open stair with the adjacent room partition in a spare bay.
+  if(stair?.w){
+    const side=rooms.find(r=>Math.abs(r.z-stair.z)<.01&&Math.abs(Math.abs(r.x-stair.x)-(r.w+stair.w)/2)<.01);
+    if(side)stair.x+=Math.sign(side.x-stair.x)*(stair.w/2-2);
+  }
   const flights=housing?.flights??dining?.flights??lab?.stairs??(stair?[stair]:[]);
   const run=3.75,end=5.5,N=13;
   const slots=flights.map(({x,z,half=2,dir=1})=>rect(x-half,z,x+half,z+dir*end));
@@ -255,25 +261,20 @@ export function createStoreys(item,hall){
   for(const stair of flights){
     const {x:a,z:b,dir=1,half=2}=stair;
     const hand=stair.mirrored?-1:1;
-    const sideHeight=H*levels;
-    for(const s of [-1,1]){
-      box(a+half*s,sideHeight/2,b+dir*end/2,.11,sideHeight,end,wall);
-      blocks.push([a+half*s,b+dir*end/2,.06,end/2]);
-    }
-    box(a,H*levels/2,b+dir*end,2*half,H*levels,.12,wall);
-    blocks.push([a,b+dir*end,half,.06],[a,b+dir*run/2,.06,run/2]);
-    for(let l=0;l<levels-1;l++){
+    // Only the open rail lines block movement. No independent stair shell.
+    for(const s of [-1,1])blocks.push([a+half*s,b+dir*end/2,.04,end/2]);
+    blocks.push([a,b+dir*end,half,.04],[a,b+dir*run/2,.06,run/2]);
+    for(let l=0;l<levels;l++){
       const y=l*H;
+      stairRails(box,{x:a,z:b,dir,half,run,end,H,y,hand,first:l===0,last:l===levels-1});
+      if(l===levels-1)break;
       box(a,y+H/2-.09,b+dir*(run+end)/2,2*half,.18,end-run,0xc7c6bf);
       for(let i=0;i<N;i++)for(const s of [-1,1]){
         const top=y+(s*hand<0?i+1:2*N-i)*H/(2*N),v=b+dir*(i+.5)*run/N;
         box(a+s*half/2,top-.15,v,half,.3,run/N,0xd2cabc);
         box(a+s*half/2,top+.004,v,half-.02,.01,.04,steel);
-        box(a+s*.055,top+.47,v,.05,.94,.04,steel);
-        box(a+s*.055,top+.94,v,.08,.07,run/N+.01,wood);
       }
     }
-    for(const [l,s] of [[0,1],[levels-1,-1]])box(a+s*hand*half/2,l*H+.52,b,half,1.04,.1,steel);
   }
   const edges=[];
   for(const ring of main)for(let i=1;i<ring.length;i++){

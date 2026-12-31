@@ -115,11 +115,19 @@ def wing(k,c):
             slab(box,x,x+flight,y+6.34,D,z)
             if not f:slab(box,x,x+flight,y,y+6.34,z)
             if f<N-1:stairs(k,x,y,z,H,pitch)
-            if f in (0,N-1):railing(k,x+flight*(.75 if not f else .25),y-.1,z,flight/2,defaults)
-            for side in (x-.09,x+flight+.09):
-                box('Stairs.Cheek','tile',side,y+3.17,z,.18,6.34,h)
-            if y+6.34<D-.4:
-                box('Stairs.Back','tile',x+flight/2,y+6.43,z,flight+.36,.18,h)
+            # Open landing and floor cutout. Keep the original exterior walls.
+            def guard(u,v,level,length,angle=0):
+                railing(k,u,v,level,length,defaults | {'railWall':0},angle)
+            if f in (0,N-1):
+                guard(x+flight*(.75 if not f else .25),y-.03,z,flight/2)
+            if f:
+                for side in (x-.04,x+flight+.04):
+                    guard(side,y+3.17,z,6.34,halfpi)
+                guard(x+flight/2,y+6.34,z,flight)
+            if f<N-1:
+                for side in (x+.08,x+flight-.08):
+                    guard(side,y+5.09,z+H/2,2.5,halfpi)
+                guard(x+flight/2,y+6.28,z+H/2,flight)
             cursor=x+flight
         slab(box,cursor,W,0,D,z)
         for j,(lo,hi) in enumerate(c['rooms']):

@@ -1,3 +1,4 @@
+import {link as diningLink,stairs as diningStairs} from '../src/dining-plan.js';
 import { registerCampus, pixelToLonLat, lonLatToPixel, libraryDoor, canteenDoor } from '../src/survey.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -1008,16 +1009,16 @@ test('教学楼和一饭堂常开，商铺区与主餐厅的连接门双向可�
   const item=campus.itemMap.get('building-26');
   [x,z]=arrival(item,campus.obstacles);y=campus.floorAt(x,z);
   walk(-339.5,z);walk(x,42);walk(-349.75,42);walk(x,51.1);walk(...item.interior.position);
-  walk(-384,51.1);walk(x,30.65);walk(-370,30.65);
-  walk(-384,30.65);walk(-370,30.65);
+  walk(-384,51.1);walk(x,diningLink);walk(-370,diningLink);
+  walk(-384,diningLink);walk(-370,diningLink);
   for(const x of [-375,-381])for(const side of [-1,1])
-    assert.ok(collides(campus.obstacles,x,30.65+side*2,.34,y));
-  for(const [cx,start,d] of [[-331.5,23,-1],[-359.5,41.1,1]]){
-    const hall=start-d*1.25;
-    x=cx;z=hall;y=campus.floorAt(x,z);
+    assert.ok(collides(campus.obstacles,x,diningLink+side*2,.34,y));
+  for(const {x:start,z:cx} of diningStairs){
+    const hall=start+1.05;
+    x=hall;z=cx;y=campus.floorAt(x,z);
     const ground=y;
     for(const dir of [1,-1])for(let i=1;i<=2;i++){
-      walk(cx-dir*1.12,hall);walk(x,start+d*5);walk(cx+dir*1.12,z);walk(x,hall);
+      walk(hall,cx+dir*.82);walk(start-4.1,z);walk(x,cx-dir*.82);walk(hall,z);
       assert.ok(Math.abs(y-ground-(dir===1?i:2-i)*13/3)<.001);
     }
   }

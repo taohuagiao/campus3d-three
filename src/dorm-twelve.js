@@ -31,7 +31,7 @@ export function courtyardTwelve(main){
   const court=ringBounds(main[1]);
   const half=1.6;
   const flights=[-1,1].map(side=>({
-    x:(side<0?court.minX:court.maxX)+side*(.4+half),
+    x:(side<0?court.minX:court.maxX)+side*(.1+half),
     z:court.cz+2.75,dir:-1,half,mirrored:side>0
   }));
   const rooms=rows(wings);
