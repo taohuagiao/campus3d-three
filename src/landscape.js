@@ -1,3 +1,4 @@
+import {portal,besidePortal,floweringPaths,springStone,banks} from './south-garden.js';
 import {westLakeId} from './west-lake.js';
 import {builder} from './indoor-kit.js';
 import {streetLamp,shelter,scooter} from './street-kit.js';
@@ -227,7 +228,7 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
   const site={box:raised(box),post:raised(post),crown:raised(plantsKit.bush)};
   const rng = randomSource(690);
   const blocks = [];
-  const roads = [], crossings = [];
+  const roads = [], crossings = [], paths=[], shores=new Map();
   let boundary;
   const addBarrier = (x,z,w,d) => obstacles.push([[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]]);
   const line = (a,b,w,h,y,color) => {
@@ -246,7 +247,7 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
     const y=outer?terrain.heightAtLocal(x,z):Math.max(terraceHeight(x,z),terrain.heightAtLocal(x,z));
     // Keep the existing layout RNG sequence independent of model complexity.
     rng();rng();
-    if(!outer&&clearEntry(x,z))return;
+    if(!outer&&(clearEntry(x,z)||besidePortal(x,z)))return;
     plantsKit.tree(x,y,z,size);
     if(!outer)for(let i=0;i<4;i++){
       const u=x+.51*Math.sin(1.57*i),v=z+.51*Math.cos(1.57*i);
@@ -275,6 +276,8 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
     for (const polygon of polygonRings(f.geometry)) {
       const rings = polygon.map(ringToLocal), r = rings[0];
       const bounds = ringBounds(r);
+      if(['survey-ridge','survey-hill-path','survey-summit-library'].includes(id))paths.push(r);
+      if(id==='ground-29'||id==='ground-30')shores.set(id,r);
       if (t === 'base') boundary = rings;
       else if (t !== 'green') blocks.push({ rings, ...bounds });
       if (t === 'road') roads.push({r,id});
@@ -292,7 +295,7 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
         for(const ring of rings)for(let i=1;i<ring.length;i++)
           line(ring[i-1],ring[i],.16,.9,top-.45,t==='slope'?'#ba9b7e':'#b8ac98');
       }
-      if ((t === 'water' && id!==westLakeId) || t === 'plazaSteps') {
+      if ((t === 'water' && id!==westLakeId && !shores.has(id)) || t === 'plazaSteps') {
         for (let i=1;i<r.length;i++) line(r[i-1],r[i],t==='water'?1.4:0.56,0.62,t==='water'?0.39:0.15,cream);
       }
       if(t==='courtGreen'||t==='courtBlue')gear.court(sportType(id,t),bounds);
@@ -308,6 +311,13 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
     return !blocks.some(b=>x>b.minX-gap && x<b.maxX+gap && z>b.minZ-gap && z<b.maxZ+gap &&
       (pointInPolygon(x,z,b.rings) || distanceToRing(x,z,b.rings[0])<gap));
   };
+
+  if(geo.features.some(f=>f.properties.id==='survey-hill-path')){
+    portal(batch,obstacles);
+    floweringPaths(group,plantsKit,paths,grade,vacant);
+  }
+  for(const [id,ring] of shores)banks(ring,id==='ground-29',plantsKit,grade,vacant,line);
+  if(shores.has('ground-30'))springStone(group,plantsKit,obstacles,grade);
 
   // Leave openings in the kerbs at junctions, footpaths and plaza entrances.
   // Combine successive clear samples so long straight edges stay a single mesh.
@@ -380,7 +390,7 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
     const u=728+plants()*418,v=430+plants()*265;
     const {x,z}=local(u,v);
     if((u<892 && v<545) || Math.hypot(u-979,v-565)<22 || !vacant(x,z,3.4))continue;
-    if(grove.some(([a,b])=>Math.hypot(x-a,z-b)<5))continue;
+    if(besidePortal(x,z)||grove.some(([a,b])=>Math.hypot(x-a,z-b)<5))continue;
     grove.push([x,z]);
     const y=terrain.heightAtLocal(x,z),h=3.2+plants()*3.1;
     plants();plants();

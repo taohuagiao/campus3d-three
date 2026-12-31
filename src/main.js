@@ -166,6 +166,7 @@ async function setupScene(geojson, terrain) {
       redraw=true;
     }
     if(campus.westLake?.animate(dt,lens))redraw=true;
+    for(const animate of campus.ponds)if(animate(dt,lens))redraw=true;
     net.update(dt);
     voice.update();
     if(net.count) redraw = true;

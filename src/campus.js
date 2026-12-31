@@ -1,4 +1,5 @@
-import {dressWestLake,westLakeId} from './west-lake.js';
+import {summitDeck} from './south-garden.js';
+import {dressPond,dressWestLake,westLakeId} from './west-lake.js';
 import {garden,turf} from './vegetation.js';
 import {sportType} from './sports.js';
 import { dormSpan, dormFootprint } from './dorm-access.js';
@@ -184,7 +185,7 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
     mesh.position.y = square?squareTop:style.offset + (flush?0:(index % 11)*0.0008);
     mesh.receiveShadow = true;
     group.add(mesh);
-    if(props.id===westLakeId)return mesh;
+    if(props.id===westLakeId||props.id==='ground-29'||props.id==='ground-30')return mesh;
   }
 }
 
@@ -322,7 +323,7 @@ function groundYAt(x, z, terrain) {
   return terrain ? Math.max(terraceHeight(x,z), terrain.heightAtLocal(x, z)) : 0;
 }
 
-function buildPavilion(terrain, x, z, group, obstacles, interactiveMeshes, itemId) {
+function buildPavilion(batch, x, z, group, obstacles, interactiveMeshes, itemId) {
   const ground = terraceHeight(x,z);
   const pavilion = new THREE.Group();
   pavilion.name = '好心亭亭子';
@@ -333,15 +334,10 @@ function buildPavilion(terrain, x, z, group, obstacles, interactiveMeshes, itemI
   const roofMat = new THREE.MeshStandardMaterial({ color: '#b05d35', roughness: 0.7, metalness: 0.12, side: THREE.DoubleSide });
   const goldMat = new THREE.MeshStandardMaterial({ color: '#d8b45a', roughness: 0.45, metalness: 0.35 });
 
-  // stone plinth + steps
-  const plinth = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.6, 0.8, 8), stoneMat);
-  plinth.position.y = 0.4;
-  plinth.castShadow = true;
-  plinth.receiveShadow = true;
-  pavilion.add(plinth);
+  const floor=summitDeck(pavilion,obstacles,batch,stoneMat,goldMat);
 
   // six red columns
-  const columnGeo = new THREE.CylinderGeometry(0.28, 0.34, 3.8, 8);
+  const columnGeo = new THREE.CylinderGeometry(0.25, 0.29, 3.8, 24);
   for (let i = 0; i < 6; i += 1) {
     const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
     const column = new THREE.Mesh(columnGeo, woodMat);
@@ -354,14 +350,15 @@ function buildPavilion(terrain, x, z, group, obstacles, interactiveMeshes, itemI
   const blue = new THREE.MeshStandardMaterial({color:'#226188'});
   function eave(y,r,h) {
     const vertices=[], indices=[];
-    const count=36;
+    // Alternating raised tile ribs along each of the six pitched faces.
+    const divisions=2*Math.round(r/.23),count=6*divisions;
     for (let row=0;row<=6;row++) {
       const t=row/6;
       for (let k=0;k<count;k++) {
-        const a=Math.floor(k/6)*Math.PI/3+Math.PI/6, b=a+Math.PI/3, f=(k%6)/6;
+        const a=Math.floor(k/divisions)*Math.PI/3+Math.PI/6,b=a+Math.PI/3,f=(k%divisions)/divisions;
         const dx=THREE.MathUtils.lerp(Math.cos(a),Math.cos(b),f);
         const dz=THREE.MathUtils.lerp(Math.sin(a),Math.sin(b),f);
-        const lift=h*(1-t)**2+0.85*(2*f-1)**4*t**4;
+        const lift=h*(1-t)**2+0.85*(2*f-1)**4*t**4+(f===0?.12:k%2?.042:0)*t;
         vertices.push(dx*r*t,y+lift,dz*r*t);
         if (row===0) continue;
         const i=(row-1)*count+k, j=(row-1)*count+(k+1)%count;
@@ -407,14 +404,7 @@ function buildPavilion(terrain, x, z, group, obstacles, interactiveMeshes, itemI
   });
   group.add(pavilion);
 
-  // octagonal obstacle footprint
-  const footprint = [];
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * Math.PI * 2;
-    footprint.push([x + Math.cos(a) * 5.4, z + Math.sin(a) * 5.4]);
-  }
-  obstacles.push([footprint]);
-  return pavilion;
+  return floor;
 }
 
 function corridor(feature, group, editable, features) {
@@ -485,7 +475,8 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   const obstacles = [];
   const groundFeatures = [];
   const buildingFeatures = [];
-  let teachingBridge,dormBridge,westLake;
+  let teachingBridge,dormBridge,westLake,summitFloor;
+  const ponds=[];
 
   for (const feature of geojson.features) {
     const kind = feature.properties.kind;
@@ -508,7 +499,9 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   for (const [index, feature] of groundFeatures.entries()) {
     if(wisdom && oldPlazaLayer(feature.properties.id))continue;
     const layer=buildGroundLayer(feature, group, surface, terrain, index, roadMaterial, granite);
-    if(layer)westLake=dressWestLake(group,layer,batch.garden,obstacles);
+    if(layer&&feature.properties.id!==westLakeId){
+      ponds.push(dressPond(layer,ringToLocal(polygonRings(feature.geometry)[0][0])));
+    }else if(layer)westLake=dressWestLake(group,layer,batch.garden,obstacles);
     if (feature.properties.groundType === 'water') {
       for (const rings of polygonRings(feature.geometry)) {
         obstacles.push(rings.map(ringToLocal));
@@ -562,7 +555,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     if (feature.properties.name !== '好心亭') continue;
     const [lon, lat] = feature.geometry.coordinates;
     const local = ringToLocal([[lon, lat]])[0];
-    buildPavilion(terrain, local[0], local[1], group, obstacles, interactiveMeshes, feature.properties.id);
+    summitFloor=buildPavilion(batch, local[0], local[1], group, obstacles, interactiveMeshes, feature.properties.id);
   }
 
   if(groundFeatures.some(f=>f.properties.id==='survey-court-stairs'))buildCourts(group,batch,obstacles);
@@ -626,7 +619,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
       const indoorY=area.floor(x,z,feet);
       if(indoorY!=null)return indoorY;
     }
-    const stair=hillFloor?.(x,z);
+    const stair=summitFloor?.(x,z)??hillFloor?.(x,z);
     if(stair!=null)return stair;
     const plaza=wisdom?plazaFloor(x,z):null;
     if(plaza!=null)return plaza;
@@ -642,7 +635,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     return Math.max(y, westLake?.height(x,z) || -Infinity, terrace + Math.max(layer?.y || 0, steps[0](x,z,feet), oldStair.visible?steps[1](x,z):0));
   }
   return {
-    group, items, floorAt, westLake, teaching, teachingBridge, dining, interiors,
+    group, items, floorAt, westLake, ponds, teaching, teachingBridge, dining, interiors,
     itemMap: new Map(items.map((item) => [item.id, item])),
     obstacles,
     interactiveMeshes,

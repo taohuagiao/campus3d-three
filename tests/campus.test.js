@@ -59,7 +59,7 @@ test('顶点、纹理坐标和实例变换均为有限值',()=>{
 import { TourControls } from '../src/controls.js';
 import { pointInPolygon } from '../src/geo.js';
 import { views } from '../src/visits.js';
-import { gate, track, statue, pavilion, eastGate } from '../src/survey.js';
+import { gate, track, statue, pavilion, eastGate, climb } from '../src/survey.js';
 
 test('卫星坐标往返、实景锚点与地标模型共用位置',()=>{
   for (const [x,y] of [[0,0],[1994,1523],[1120,140],[979,566],[994,915],[1708,356],[1828,774]]) {
@@ -1538,4 +1538,29 @@ test('室外背靠墙时退回平视镜头，离开后自动恢复跟随',async(
     for(let i=0;i<60;i++)w.update(1/60);
     assert.ok(w.root.visible&&lens.position.z>-5);
   }finally{c.orbit.dispose();delete globalThis.document;delete globalThis.window}
+});
+
+test('登山道穿过牌坊上亭内，柱脚不可穿行',()=>{
+  let y=campus.floorAt(climb[0].x,climb[0].z);
+  for(let i=1;i<climb.length;i++){
+    const a=climb[i-1],b=climb[i];
+    for(let j=1;j<=500;j++){
+      const x=a.x+(b.x-a.x)*j/500,z=a.z+(b.z-a.z)*j/500;
+      const top=campus.floorAt(x,z,y);
+      assert.ok(Math.abs(top-y)<.32&&!collides(campus.obstacles,x,z,.75,y));
+      y=top;
+    }
+  }
+  const hall=campus.group.getObjectByName('好心亭亭子');
+  assert.ok(Math.abs(y-hall.position.y-.8)<.001);
+  const post=hall.children.find(m=>m.geometry.parameters?.height===3.8);
+  const center=hall.localToWorld(post.position.clone());
+  assert.ok(collides(campus.obstacles,center.x,center.z,.2,y));
+});
+
+test('东湖与智慧泉共享波纹资源，水面禁止步行',()=>{
+  const [lake,spring]=['东湖','智慧泉'].map(name=>campus.group.children.find(m=>m.name===name&&m.material?.isShaderMaterial));
+  assert.equal(lake.material.uniforms.noiseTex.value,spring.material.uniforms.noiseTex.value);
+  for(const [x,z] of [[35,74],[-220,-217]])assert.ok(collides(campus.obstacles,x,z,.44));
+  assert.ok(campus.group.getObjectByName('智慧泉题名石'));
 });

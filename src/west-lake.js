@@ -33,10 +33,10 @@ function gradeIndex(){
 }
 
 // R: proximity to the surveyed shoreline. G: canopy coverage for reflected foliage.
-function shoreMask(){
+function shoreMask(originX=-320,originZ=-80){
   const size=512,data=new Uint8Array(size*size*4);
   function dab(x,z,r,channel){
-    const a=(x+320)*2,b=(z+80)*2;
+    const a=(x-originX)*2,b=(z-originZ)*2;
     for(let j=Math.max(0,Math.floor(b-r));j<=Math.min(size-1,b+r);j++)
       for(let i=Math.max(0,Math.floor(a-r));i<=Math.min(size-1,a+r);i++){
         const k=4*(j*size+i)+channel;
@@ -49,6 +49,7 @@ function shoreMask(){
 }
 
 // Filter the fine ripples at grazing angles instead of aliasing them into stripes.
+let sharedNoise;
 function noiseMap(){
   const n=256,bytes=new Uint8Array(n*n*4),rnd=seeded(728);
   for(let i=0;i<bytes.length;i++)bytes[i]=rnd()*256;
@@ -76,8 +77,8 @@ function concrete(){
   return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.013,vertexColors:true,roughness:.95});
 }
 
-function lakeMaterial(mask,time){
-  return new T.ShaderMaterial({fog:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),mask:{value:mask},noiseTex:{value:noiseMap()},time},
+function lakeMaterial(mask,time,offset){
+  return new T.ShaderMaterial({fog:true,uniforms:{...T.UniformsUtils.clone(T.UniformsLib.fog),mask:{value:mask},origin:{value:offset},noiseTex:{value:sharedNoise??=noiseMap()},time},
     vertexShader:`
       #include <common>
       #include <logdepthbuf_pars_vertex>
@@ -95,6 +96,7 @@ function lakeMaterial(mask,time){
       #include <fog_pars_fragment>
       uniform sampler2D noiseTex;
       uniform sampler2D mask;
+      uniform vec2 origin;
       uniform float time;
       varying vec3 world;
       void main(){
@@ -108,7 +110,7 @@ function lakeMaterial(mask,time){
         vec2 slope=.86*swell+1.8*ripple+1.1*crossWave;
         vec3 n=normalize(vec3(.049*slope.x,1.,.068*slope.y));
         vec3 ray=reflect(-eye,n);
-        vec2 uv=(p+vec2(320.,80.))/256.;
+        vec2 uv=(p-origin)/256.;
         float bank=texture2D(mask,uv).r;
         float canopy=texture2D(mask,uv+(ray.xz*5.+slope*1.5)/256.).g;
         float grazing=1.-clamp(dot(n,eye),0.,1.);
@@ -181,17 +183,34 @@ export function dressWestLake(group,water,plants,obstacles){
     plants.tree(a,grade.height(a,b)-.05,b,1.02+rnd()*.35,false,1.16+rnd()*.33);
     obstacles.push([[[a-.16,b-.16],[a+.16,b-.16],[a+.16,b+.16],[a-.16,b+.16]]]);
   }
+  return {height:grade.height,animate:surfaceMotion(water,mask)};
+}
+
+export function dressPond(water,ring){
+  const x=ring[0][0]-128,z=ring[0][1]-128,mask=shoreMask(x,z);
+  for(let i=1;i<ring.length;i++){
+    const [u,v]=ring[i-1],dx=ring[i][0]-u,dz=ring[i][1]-v;
+    const steps=Math.ceil(Math.hypot(dx,dz));
+    for(let j=0;j<steps;j++){
+      mask.dab(u+dx*j/steps,v+dz*j/steps,9,0);
+      mask.dab(u+dx*j/steps,v+dz*j/steps,14,1);
+    }
+  }
+  return surfaceMotion(water,mask,new T.Vector2(x,z));
+}
+
+function surfaceMotion(water,mask,offset=new T.Vector2(-320,-80)){
   const time={value:0};
-  water.material=lakeMaterial(mask.map,time);water.receiveShadow=false;
+  water.material=lakeMaterial(mask.map,time,offset);water.receiveShadow=false;
   const view=new T.Frustum(),matrix=new T.Matrix4();
   water.geometry.computeBoundingBox();
   const bounds=water.geometry.boundingBox.clone().translate(water.position);
   let elapsed=0;
-  return {height:grade.height,animate(dt,camera){
+  return function animate(dt,camera){
     elapsed+=dt;
     if(elapsed<1/24||bounds.distanceToPoint(camera.position)>190)return false;
     view.setFromProjectionMatrix(matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     if(!view.intersectsBox(bounds))return false;
     time.value+=Math.min(.1,elapsed);elapsed=0;return true;
-  }};
+  };
 }
