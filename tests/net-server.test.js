@@ -655,3 +655,26 @@ test('ALLOW_ORIGINS rejects unlisted origins and accepts listed ones', async () 
     await guarded.stop();
   }
 });
+
+test('private room checks admission before presence, rejects legacy and replaces a reconnecting session',async t=>{
+  const room='private-room';
+  async function join(params,expected='welcome',legacy=false){
+    const c=await RawClient.connect(server.port,'/ws?room='+room+'&v=2'+(legacy?'':'&lobby=1'));
+    t.after(()=>c.destroy());
+    if(!legacy){
+      await c.waitJson('challenge');
+      c.sendJson({t:'enter',...params});
+    }
+    return (await c.waitJson(expected)).json;
+  }
+  const password='test-guest',session=randomBytes(16).toString('hex');
+  const a=await join({create:true,password,session});
+  assert.equal(a.private,true);
+  assert.equal((await join({},'denied',true)).reason,'locked');
+  assert.equal((await join({password:'bad'},'denied')).reason,'wrong');
+  assert.equal((await join({create:true,password},'denied')).reason,'exists');
+  const b=await join({password,session});
+  assert.equal(b.players.length,1);
+  assert.notEqual(a.id,b.id);
+  assert.equal((await join({password})).players.length,2);
+});

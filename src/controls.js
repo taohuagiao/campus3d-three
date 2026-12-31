@@ -443,6 +443,7 @@ export class TourControls {
   setMode(mode, { item = null } = {}) {
     if (mode === this.mode && !this.transition) return;
     if (mode === this.mode && this.transition && this.transition.mode === mode) return;
+    if(mode!=='walk')this.followTarget=null;
     const previous = this.mode;
     // While a transition is in flight the camera is between poses, so do not
     // overwrite a mode's saved pose with a mid-air position.
@@ -529,10 +530,38 @@ export class TourControls {
     return { x: gate.x, z: gate.z - 22, y: this.floorAt(gate.x, gate.z - 22) };
   }
 
-  walkTo(item, inside=false) {
+  visitPlayer(target) {
+    if (!target?.allowVisit || target.mode!=='walk') return false;
+    // Search outwards and check the entire short segment back to the player.
+    // Never use the network height as a floor or snap through a partition.
+    for (const distance of [1.9,1.25,.9]) for(let j=0;j<12;j++){
+      const angle=j*Math.PI/6,dx=Math.sin(angle),dz=Math.cos(angle);
+      let valid=true,feet=target.y;
+      for(let i=1;i<=10;i++){
+        const x=target.x+dx*distance*i/10,z=target.z+dz*distance*i/10;
+        const y=this.floorAt(x,z,feet);
+        if(!Number.isFinite(y)||Math.abs(y-feet)>.32||!this.bounds.walkable(x,z)||
+            libraryBlocked(x,z,y)||collides(this.obstacles,x,z,.75,y)||
+            Math.min(indoorCeiling(this.obstacles,x,z,y),libraryCeiling(x,z,y))<y+EYE_HEIGHT+.1){
+          valid=false;
+          break;
+        }
+        feet=y;
+      }
+      if(!valid)continue;
+      this.setMode('walk');
+      this.walkTo({interior:{position:[target.x+dx*distance,target.z+dz*distance],yaw:angle},entrance:true},true,feet);
+      return true;
+    }
+    return false;
+  }
+
+  walkTo(item, inside=false, floorHint) {
+    this.visitSequence=(this.visitSequence??0)+1;
+    this.followTarget=null;
     const [x,z] = inside ? item.interior.position : item ? arrival(item, this.obstacles) : [gate.x,gate.z-22];
     this.walkState = {
-      position: new THREE.Vector3(x, this.floorAt(x, z) + EYE_HEIGHT, z),
+      position: new THREE.Vector3(x, this.floorAt(x, z, floorHint) + EYE_HEIGHT, z),
       yaw: inside ? item.interior.yaw : item?.entrance ? (item.entranceYaw ?? 0) : item ? Math.atan2(x-item.anchor.x, z-item.anchor.z) : Math.PI,
       pitch: item?.entrance ? 0 : item?.height ? 0.2 : 0.05,
     };
@@ -635,13 +664,28 @@ export class TourControls {
       (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
     forwardInput += this.joystick.y;
     strafeInput += this.joystick.x;
+    const target=this.followTarget;
+    let chasing=false;
+    if(target){
+      if(forwardInput||strafeInput||this.mode!=='walk'||keys.has('Space'))this.followTarget=null;
+      else{
+        const dx=target.x-this.camera.position.x,dz=target.z-this.camera.position.z;
+        const gap=Math.hypot(dx,dz);
+        if(gap>24||Math.abs(target.y-this.camera.position.y+EYE_HEIGHT)>3)this.followTarget=null;
+        else if(gap>1.75){
+          this.yaw=Math.atan2(-dx,-dz);
+          chasing=gap>5;
+          forwardInput=Math.min(1,(gap-1.75)*1.5);
+        }
+      }
+    }
     if(this.mode==='walk' && this.laughLocked)forwardInput=strafeInput=0;
     const inputLength = Math.hypot(forwardInput, strafeInput);
     if (inputLength > 1) {
       forwardInput /= inputLength;
       strafeInput /= inputLength;
     }
-    const running = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    const running = chasing || keys.has('ShiftLeft') || keys.has('ShiftRight');
 
     if (this.mode === 'walk') {
       const speed = running ? RUN_SPEED : WALK_SPEED;

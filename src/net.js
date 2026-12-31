@@ -113,14 +113,17 @@ function soundFor(avatar, anim) {
 
 export function createNet({ scene, controls, walker, camera }) {
   const params = new URLSearchParams(location.search);
-  const room = cleanRoom(params.get('room'));
+  let room = cleanRoom(params.get('room'));
   let savedName = '';
   try { savedName = localStorage.getItem('campus.net.name') || ''; } catch { /* ignore */ }
-  const name = savedName || '游客' + Math.floor(1000 + Math.random() * 9000);
+  let name = savedName || '游客' + Math.floor(1000 + Math.random() * 9000);
   if (!savedName) {
     try { localStorage.setItem('campus.net.name', name); } catch { /* ignore */ }
   }
 
+  const session = Array.from(crypto.getRandomValues(new Uint8Array(16)), b=>b.toString(16).padStart(2,'0')).join('');
+  let entry = {private:params.get('locked')==='1'};
+  let denied = '', lastReply = 0, lastPose = null, allowVisit = false;
   const players = new Map();
   const effects = createEffectPool();
   const remoteGroup = new THREE.Group();
@@ -154,7 +157,7 @@ export function createNet({ scene, controls, walker, camera }) {
   window.addEventListener('keydown', unlock, { once: true });
 
   // Small status pill injected so index.html stays untouched.
-  const pill = document.createElement('div');
+  const pill = document.createElement('button');
   pill.id = 'net-pill';
   pill.className = 'glass';
   pill.style.cssText = ''; // styled in style.css
@@ -171,9 +174,12 @@ export function createNet({ scene, controls, walker, camera }) {
       text.textContent = `联机 · ${count} 人${ping}`;
       pill.title = `房间 ${room} · 在线 ${count} 人` + (rtt === null ? '' : ` · RTT ${Math.round(rtt)} ms`);
       pill.style.cursor = '';
+    } else if (denied) {
+      text.textContent = '联机 · 进入房间';
+      pill.title = '点击查看房间状态';
     } else if (offline) {
-      text.textContent = '联机 · 离线 · 点击重试';
-      pill.title = '连接失败，点击重试';
+      text.textContent = '联机 · 离线 · 自动重试';
+      pill.title = '连接失败，后台重试中';
       pill.style.cursor = 'pointer';
     } else {
       text.textContent = '联机 · 重连中';
@@ -184,14 +190,16 @@ export function createNet({ scene, controls, walker, camera }) {
   refreshPill();
 
   const onPillClick = () => {
-    if (disposed || connected) return;
-    retryNow();
+    if (!disposed) dispatch('panel', {});
   };
   pill.addEventListener('click', onPillClick);
 
   function wsUrl() {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${proto}//${location.host}/ws?room=${encodeURIComponent(room)}&name=${encodeURIComponent(name)}&v=2`;
+    const url = new URL(import.meta.env?.VITE_CAMPUS_WS || `${proto}//${location.host}/ws`);
+    if (!['ws:', 'wss:'].includes(url.protocol)) throw new Error('Invalid WS endpoint');
+    url.search = new URLSearchParams({room,name,v:'2',lobby:'1'});
+    return url.href;
   }
 
   function addPlayer(info, receivedAt = performance.now(), pushSample = true) {
@@ -219,6 +227,7 @@ export function createNet({ scene, controls, walker, camera }) {
     };
     figure.tag.position.y = 1.55;
     figure.root.add(figure.placeholder, figure.tag);
+    figure.root.visible=info.mode==='walk'||info.mode==='fly';
     figure.root.position.set(info.x ?? 0, info.y ?? 0, info.z ?? 0);
     figure.root.rotation.y = info.ry ?? 0;
     remoteGroup.add(figure.root);
@@ -336,6 +345,7 @@ export function createNet({ scene, controls, walker, camera }) {
     if (sample.anim) figure.anim = sample.anim;
     if (Number.isFinite(sample.speed)) figure.speed = sample.speed;
     if (Number.isFinite(sample.jump)) figure.jump = sample.jump;
+    figure.root.visible=sample.mode!=='overview';
     if (snap) figure.stride = 0;
     if (sample.avatar) switchAvatar(figure, sample.avatar);
     if (sample.name && sample.name !== figure.name) updateTag(figure, sample.name);
@@ -360,15 +370,43 @@ export function createNet({ scene, controls, walker, camera }) {
     let msg;
     try { msg = JSON.parse(event.data); } catch { return; }
     if (!msg || typeof msg !== 'object') return;
-    dispatch(msg.t, msg);
     const now = performance.now();
+    if (['challenge','welcome','pong'].includes(msg.t)) lastReply = now;
+    if (msg.t === 'challenge') {
+      socket.send(JSON.stringify({t:'enter',session,...entry}));
+      return;
+    }
+    if (msg.t === 'denied') {
+      denied = msg.reason;
+      if (denied === 'busy') denied = '';
+      connectionLost(socket);
+      if (denied) dispatch('denied', {reason:denied});
+      return;
+    }
+    if (msg.t !== 'welcome' && !connected) return;
+    dispatch(msg.t, msg);
     if (msg.t === 'welcome') {
+      if ((entry.private || entry.password || entry.create) && typeof msg.private !== 'boolean') {
+        denied = 'upgrade';
+        connectionLost(socket);
+        dispatch('denied', {reason:denied});
+        return;
+      }
+      entry = {password:entry.password, private:!!msg.private};
+      connected = true;
+      offline = false;
+      failures = retryAttempt = 0;
+      lastSentSignature = lastPose = null;
       selfId = msg.id;
       if (socket) socket.playerId = msg.id;
       for (const id of [...players.keys()]) removePlayer(id);
       for (const info of msg.players || []) {
         if (info && info.id !== selfId) addPlayer(info, now, true);
       }
+      refreshPill();
+      dispatch('open', {});
+      sendPing(now);
+      sendLocal(now);
       return;
     }
     if (msg.t === 'pong') {
@@ -439,7 +477,7 @@ export function createNet({ scene, controls, walker, camera }) {
   function scheduleRetry() {
     clearTimeout(retryTimer);
     retryTimer = 0;
-    if (disposed || offline) return;
+    if (disposed || denied) return;
     const delay = nextRetryDelay(retryAttempt);
     retryAttempt = Math.min(retryAttempt + 1, 8);
     retryTimer = setTimeout(connect, delay);
@@ -449,6 +487,7 @@ export function createNet({ scene, controls, walker, camera }) {
     if (disposed) return;
     if (ws && socket !== ws) return;
     socket = null;
+    if (ws && ws.readyState < 2) ws.close();
     connected = false;
     selfId = null;
     rtt = null;
@@ -460,7 +499,7 @@ export function createNet({ scene, controls, walker, camera }) {
     if (failures >= OFFLINE_AFTER_FAILURES) offline = true;
     refreshPill();
     dispatch('close', {});
-    if (!offline) scheduleRetry();
+    scheduleRetry();
   }
 
   function retryNow() {
@@ -475,12 +514,14 @@ export function createNet({ scene, controls, walker, camera }) {
   }
 
   function resume() {
-    if (disposed) return;
+    if (disposed || denied || location.protocol==='file:') return;
     if (connected && socket && socket.readyState === WebSocket.OPEN) {
       lastSentSignature = null;
       lastSendAt = 0;
       lastPingAt = 0;
-      sendPing(performance.now());
+      lastReply = performance.now();
+      sendPing(lastReply);
+      sendLocal(lastReply);
       return;
     }
     retryNow();
@@ -504,21 +545,10 @@ export function createNet({ scene, controls, walker, camera }) {
       return;
     }
     socket = ws;
-    ws.onopen = () => {
-      if (disposed || socket !== ws) return;
-      connected = true;
-      offline = false;
-      failures = 0;
-      retryAttempt = 0;
-      rtt = null;
-      lastPingAt = 0;
-      lastSentSignature = null;
-      lastSendAt = 0;
-      refreshPill();
-      dispatch('open', {});
-      sendPing(performance.now());
+    lastReply = performance.now();
+    ws.onmessage = event => {
+      if (!disposed && socket === ws) onMessage(event);
     };
-    ws.onmessage = onMessage;
     ws.onerror = () => {
       if (disposed || socket !== ws) return;
       try { ws.close(); } catch { /* ignore */ }
@@ -547,7 +577,9 @@ export function createNet({ scene, controls, walker, camera }) {
       const state = controls.walkState;
       x = state.position.x;
       z = state.position.z;
-      const ground = typeof controls.groundHeightAt === 'function'
+      const ground = typeof controls.floorAt === 'function'
+        ? controls.floorAt(x,z,state.position.y-1.7)
+        : typeof controls.groundHeightAt === 'function'
         ? controls.groundHeightAt(x, z)
         : (walker.root.visible ? walker.root.position.y : state.position.y - 1.7);
       y = (Number.isFinite(ground) ? ground : state.position.y - 1.7) + jump;
@@ -594,7 +626,7 @@ export function createNet({ scene, controls, walker, camera }) {
     return {
       t: 'state',
       x, y, z, ry, speed, jump,
-      mode, avatar: walker.avatar, anim, name,
+      mode, avatar: walker.avatar, anim, name, allowVisit,
     };
   }
 
@@ -602,15 +634,19 @@ export function createNet({ scene, controls, walker, camera }) {
     if (!socket || socket.readyState !== WebSocket.OPEN) return;
     const state = localState(now);
     const active = state.speed > 0.05 || state.jump > JUMP_EPS;
+    const moved = lastPose && Math.hypot(state.x-lastPose.x,state.y-lastPose.y,state.z-lastPose.z);
+    const dirty = lastPose && (moved>.025 || Math.abs(state.ry-lastPose.ry)>.035);
+    state.teleport = !!lastPose && (lastPose.visit!==controls.visitSequence || moved>8);
     const signature = [
       state.mode, state.anim, state.avatar, state.name,
       active ? 1 : 0, state.jump > JUMP_EPS ? 1 : 0,
     ].join('|');
     const first = lastSentSignature === null;
     const changed = !first && signature !== lastSentSignature;
-    const gap = active ? (followStart ? 30 : SEND_INTERVAL_MS - 1) : IDLE_KEEPALIVE_MS;
-    if (!first && !changed && now - lastSendAt < gap) return;
+    const gap = active || dirty ? (followStart ? 30 : SEND_INTERVAL_MS - 1) : IDLE_KEEPALIVE_MS;
+    if (!first && !changed && !state.teleport && now - lastSendAt < gap) return;
     followStart = active && (first || changed);
+    lastPose = {...state,visit:controls.visitSequence};
     lastSentSignature = signature;
     lastSendAt = now;
     try { socket.send(JSON.stringify(state)); } catch { /* ignore */ }
@@ -620,7 +656,8 @@ export function createNet({ scene, controls, walker, camera }) {
     if (disposed) return;
     const now = performance.now();
     muted = !!walker.muted;
-    sendLocal(now);
+    if (socket && now-lastReply>12000 && !document.hidden) connectionLost(socket);
+    if (connected) sendLocal(now);
     if (connected && socket && socket.readyState === WebSocket.OPEN) {
       if (!lastPingAt || now - lastPingAt >= PING_INTERVAL_MS) sendPing(now);
     }
@@ -670,7 +707,34 @@ export function createNet({ scene, controls, walker, camera }) {
   }
 
   return {
-    room,
+    get room() { return room; },
+    get locked() { return entry.private; },
+    get denied() { return denied; },
+    get allowVisit() { return allowVisit; },
+    roster() {
+      return [...players.values()].map(f=>({
+        id:f.id,name:f.name,mode:f.buffer.latest?.mode,
+        allowVisit:f.buffer.latest?.allowVisit===true,
+        x:f.root.position.x,y:f.root.position.y-f.jump,z:f.root.position.z
+      }));
+    },
+    profile(value, visits) {
+      const clean = value.replace(/[\u0000-\u001f<>]/g,'').trim().slice(0,16);
+      if (clean) name = clean;
+      try { localStorage.setItem('campus.net.name',name); } catch {}
+      allowVisit = visits;
+      lastSentSignature = null;
+    },
+    join(next,password='',create=false) {
+      if (disposed || cleanRoom(next)!==next) return false;
+      if (socket) connectionLost(socket);
+      room = next;
+      denied = '';
+      entry = {password,create,private:!!password};
+      retryNow();
+      return true;
+    },
+    retry:retryNow,
     get name() { return name; },
     get connected() { return connected; },
     get offline() { return offline; },
@@ -678,7 +742,7 @@ export function createNet({ scene, controls, walker, camera }) {
     get id() { return selfId || socket?.playerId || null; },
     get rtt() { return rtt; },
     send(message) {
-      if (!socket || socket.readyState !== WebSocket.OPEN) return false;
+      if (!connected || !socket || socket.readyState !== WebSocket.OPEN) return false;
       try { socket.send(JSON.stringify(message)); return true; } catch { return false; }
     },
     on(type, fn) {
@@ -700,6 +764,7 @@ export function createNet({ scene, controls, walker, camera }) {
     dispose() {
       if (disposed) return;
       disposed = true;
+      dispatch("dispose",{});
       clearTimeout(retryTimer);
       retryTimer = 0;
       const ws = socket;

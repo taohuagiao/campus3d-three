@@ -9,7 +9,7 @@
 // broadcast immediately as {"t":"state"} to every client in every room.
 
 import { createServer } from 'node:http';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomUUID, timingSafeEqual, scrypt } from 'node:crypto';
 
 const PORT = Number(process.env.PORT || 8081);
 const MAX_PLAYERS_PER_ROOM = 64;
@@ -101,6 +101,8 @@ function cleanState(raw, player) {
     ry: Math.round(ry * 1000) / 1000,
     speed,
     jump,
+    allowVisit: raw.allowVisit === true,
+    teleport: raw.teleport === true,
     mode: ['overview', 'walk', 'fly'].includes(raw.mode) ? raw.mode : 'overview',
     avatar: cleanAvatar(raw.avatar),
     anim: ['idle', 'walk', 'run', 'fly', 'laugh', 'clip'].includes(raw.anim) ? raw.anim : 'idle',
@@ -110,7 +112,7 @@ function cleanState(raw, player) {
 
 function isKeyTransition(prev, next) {
   if (!prev) return false;
-  if (prev.anim !== next.anim || prev.mode !== next.mode || prev.avatar !== next.avatar) return true;
+  if (next.teleport || prev.allowVisit !== next.allowVisit || prev.anim !== next.anim || prev.mode !== next.mode || prev.avatar !== next.avatar) return true;
   return (prev.jump > AIRBORNE_EPS) !== (next.jump > AIRBORNE_EPS);
 }
 
@@ -228,7 +230,8 @@ function allowRate(player, name, rate, burst) {
 }
 
 function leave(player) {
-  if (player.left) return;
+  clearTimeout(player.handshake);
+  if (player.left || !player.admitted) return;
   player.left = true;
   const room = rooms.get(player.room);
   if (!room) return;
@@ -236,6 +239,12 @@ function leave(player) {
   room.dirty?.delete(player);
   if (!room.size) {
     rooms.delete(player.room);
+    // Keep only the verifier during a temporary loss of the last client.
+    if (room.lock) {
+      const lock = room.lock;
+      privateRooms.set(player.room, lock);
+      lock.expiry = setTimeout(() => privateRooms.delete(player.room), 90000).unref();
+    }
     return;
   }
   if (room.size <= SMALL_ROOM_LIMIT) room.dirty?.clear();
@@ -372,6 +381,66 @@ function parseFrames(player, chunk) {
   }
 }
 
+const privateRooms = new Map();
+let pendingHashes = 0;
+
+function rejectEntry(player, reason) {
+  send(player, {t:'denied', reason});
+  closeWith(player, 1008, reason);
+}
+
+function admit(player, request = {}) {
+  const key = player.room;
+  const existing = rooms.get(key);
+  const lock = existing?.lock ?? privateRooms.get(key);
+  const password = typeof request.password === 'string' ? request.password : '';
+  if (request.create && (existing || lock || key === 'main')) return rejectEntry(player,'exists');
+  if (password.length > 64 || (request.create && password && password.length < 6))
+    return rejectEntry(player,'invalid');
+  if (lock && !password) return rejectEntry(player,'locked');
+  if (!lock && !request.create && (password || request.private)) return rejectEntry(player,'expired');
+
+  function finish(verified) {
+    if (player.closed || player.closing) return;
+    if (request.create && (rooms.has(key) || privateRooms.has(key))) return rejectEntry(player,'exists');
+    if (lock && (rooms.get(key)?.lock ?? privateRooms.get(key)) !== lock) return rejectEntry(player,'expired');
+    const room = roomOf(key);
+    if (verified) {
+      clearTimeout(verified.expiry);
+      privateRooms.delete(key);
+      room.lock = verified;
+    }
+    const token = request.session;
+    if (typeof token === 'string' && /^[a-f0-9-]{32,40}$/i.test(token)) {
+      player.session = token;
+      const old = [...room.values()].find(p => p.session === token);
+      if (old) {
+        room.set(player.id, player);
+        leave(old);
+        closeWith(old, 1000, 'replaced');
+      }
+    }
+    if (!room.has(player.id) && room.size >= MAX_PLAYERS_PER_ROOM) return rejectEntry(player,'full');
+    clearTimeout(player.handshake);
+    player.admitted = true;
+    room.set(player.id, player);
+    stats.connections++;
+    send(player, {t:'welcome', id:player.id, room:key, private:!!room.lock, name:player.name, players:snapshotOf(room)});
+    broadcast(room, {t:'join', id:player.id, name:player.name, avatar:player.state.avatar}, player);
+  }
+
+  if (!password) return finish();
+  if (pendingHashes >= 4) return rejectEntry(player,'busy');
+  const salt = lock?.salt ?? randomUUID();
+  pendingHashes++;
+  scrypt(password, salt, 32, (error, hash) => {
+    pendingHashes--;
+    if (error) return rejectEntry(player,'busy');
+    if (lock && !timingSafeEqual(hash,lock.hash)) return rejectEntry(player,'wrong');
+    finish(lock ?? {salt,hash});
+  });
+}
+
 function handleMessage(player, text) {
   if (text.length > MAX_FRAME) return;
   let msg;
@@ -385,6 +454,14 @@ function handleMessage(player, text) {
   stats.messages++;
   player.lastSeen = Date.now();
 
+  if (!player.admitted) {
+    if (msg.t === 'enter' && !player.entering) {
+      player.entering = true;
+      admit(player, msg);
+    }
+    return;
+  }
+  if (player.left || player.closing) return;
   if (msg.t === 'ping') {
     if (!allowRate(player, 'control', CONTROL_RATE, CONTROL_RATE)) return;
     send(player, { t: 'pong', ts: msg.ts });
@@ -527,8 +604,8 @@ function handleUpgrade(request, socket, head) {
     return;
   }
   const roomName = ROOM_RE.test(url.searchParams.get('room') || '') ? url.searchParams.get('room') : 'main';
-  const room = roomOf(roomName);
-  if (room.size >= MAX_PLAYERS_PER_ROOM) {
+  const lobby = url.searchParams.get('lobby') === '1';
+  if (!lobby && rooms.get(roomName)?.size >= MAX_PLAYERS_PER_ROOM) {
     socket.end('HTTP/1.1 503 Service Unavailable\r\n\r\n');
     return;
   }
@@ -565,17 +642,15 @@ function handleUpgrade(request, socket, head) {
     },
   };
   player.state.name = player.name;
-  room.set(player.id, player);
-  stats.connections++;
-
-  send(player, { t: 'welcome', id: player.id, room: roomName, name: player.name, players: snapshotOf(room) });
-  broadcast(room, { t: 'join', id: player.id, name: player.name, avatar: player.state.avatar }, player);
-  console.log(`[ws] join ${player.id} ${player.name} room=${roomName} size=${room.size}${player.v2 ? ' v2' : ''}`);
+  if (lobby) {
+    player.handshake = setTimeout(() => socket.destroy(), 10000).unref();
+    send(player, {t:'challenge'});
+  } else admit(player);
 
   socket.on('drain', () => {
     if (player.closed || player.closing) return;
     player.backpressured = false;
-    sendSnapshot(player);
+    if (player.admitted) sendSnapshot(player);
   });
   socket.on('data', (chunk) => {
     try {
@@ -684,7 +759,7 @@ function closePlayer(player) {
   leave(player);
 }
 
-server.listen(PORT, '0.0.0.0', () => {
+server.listen(PORT, process.env.WS_HOST || '0.0.0.0', () => {
   console.log(`[ws] listening on :${PORT}`);
 });
 

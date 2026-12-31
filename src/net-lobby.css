@@ -1,0 +1,23 @@
+#net-lobby{width:min(420px,94vw);max-height:88dvh;border:none;border-radius:20px;padding:20px;color:#203951;box-shadow:0 14px 60px #122f4566;overscroll-behavior:contain}
+#net-lobby::backdrop{background:#122d434f}
+#net-lobby :is(header,div,label){position:static;display:flex;align-items:center;gap:8px;justify-content:space-between;pointer-events:auto}
+#net-lobby header{font-size:20px;margin-bottom:12px}
+#net-lobby button,#net-cancel{background:#e7f4f1;color:#08695f;font-weight:600;border-radius:9px;font-size:13px;padding:8px 11px}
+#net-lobby header button{font-size:22px;line-height:20px}
+#net-lobby button:hover:not(:disabled),#net-lobby .primary,#net-cancel{background:#08756d;color:white}
+#net-lobby button:disabled{opacity:.44;cursor:default}
+#net-lobby .room-line{padding:12px;background:#edf6f4;color:#075e58;border-radius:12px;overflow-wrap:anywhere}
+#net-lobby .room-line button{background:white;flex-shrink:0}
+#net-lobby .identity{margin:14px 0 8px}
+#net-lobby input:not([type=checkbox]){min-width:0;flex:1;padding:9px 10px;border-radius:9px;border:1px solid #ccd9de}
+#net-lobby label{font-size:13px;justify-content:start}
+#net-lobby input{accent-color:#08756d}
+#net-lobby form{margin-top:14px;padding-top:14px;border-top:1px solid #e1ebec}
+#net-lobby small{display:block;color:#657888;font-size:12px}
+#net-lobby form small{margin:7px 0 12px}
+#net-lobby form button{flex:1;padding-inline:3px}
+#net-lobby p{margin:8px 0;color:#985321;overflow-wrap:anywhere;user-select:text}
+#net-lobby section>div{padding:10px 0;border-top:1px solid #e1ebec}
+#net-lobby section span{flex:1;min-width:0;overflow-wrap:anywhere}
+#net-lobby section:empty:before{content:attr(data-empty);display:block;padding:12px 0;text-align:center;color:#617784}
+#net-cancel{position:fixed;left:50%;transform:translateX(-50%);top:18%;z-index:18;box-shadow:var(--shadow)}

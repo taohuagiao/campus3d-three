@@ -70,3 +70,67 @@ test('two clients: handshake, movement, stop, leave and cleanup', {timeout: 1200
   await until(() => b.net.count===0);
   assert.equal(b.net.playerObject(id), null);
 });
+
+test('automatic retry survives three failures, ignores stale sockets and resends the walking pose', t=>{
+  t.mock.timers.enable({apis:['setTimeout']});
+  const sockets=[];
+  class Socket {
+    static OPEN=1;
+    readyState=1;
+    sent=[];
+    constructor(url){this.url=url;sockets.push(this)}
+    send(json){this.sent.push(JSON.parse(json))}
+    close(){this.readyState=3}
+    receive(message){this.onmessage({data:JSON.stringify(message)})}
+  }
+  const original=globalThis.WebSocket;
+  globalThis.WebSocket=Socket;
+  t.after(()=>{globalThis.WebSocket=original});
+  globalThis.window=element();
+  globalThis.location=new URL('http://localhost/?room=recover');
+  globalThis.document={...element(),createElement:element,querySelector:element};
+  const camera=new PerspectiveCamera();
+  camera.position.set(24,10.7,54);
+  const controls={mode:'walk',camera,groundHeightAt:()=>9,jumpOffset:0};
+  const walker={root:new Group(),avatar:'dragon',speed:0,jump:0};
+  const net=createNet({scene:new Scene(),camera,controls,walker});
+  t.after(()=>net.dispose());
+  for(let i=0;i<3;i++){
+    sockets[i].onclose();
+    t.mock.timers.tick(30001);
+  }
+  assert.equal(sockets.length,4);
+  const ws=sockets[3];
+  assert.equal(new URL(ws.url).searchParams.get('room'),'recover');
+  ws.receive({t:'challenge'});
+  ws.receive({t:'welcome',id:'back',players:[]});
+  sockets[0].receive({t:'welcome',id:'stale',players:[]});
+  assert.equal(net.id,'back');
+  assert.equal(net.connected,true);
+  const pose=ws.sent.at(-1);
+  assert.deepEqual([pose.x,pose.y,pose.z,pose.avatar],[24,9,54,'dragon']);
+  controls.visitSequence=1;
+  camera.position.x+=2;
+  net.update(.01);
+  assert.equal(ws.sent.at(-1).teleport,true);
+});
+
+test('follow walks through the normal controls, stops at walls and yields to manual input',async()=>{
+  const {TourControls}=await import('../src/controls.js');
+  const camera=new PerspectiveCamera();
+  camera.position.set(30,1.7,30);
+  const c=Object.assign(Object.create(TourControls.prototype),{
+    camera,mode:'walk',keys:new Set(),joystick:{x:0,y:0},jumpOffset:0,yaw:0,pitch:0,onGround:true,
+    floorAt:()=>0,bounds:{walkable:()=>true},obstacles:[[[[29,26],[31,26],[31,27],[29,27],[29,26]]]]
+  });
+  const target={x:30,y:0,z:24,mode:'walk',allowVisit:true};
+  assert.equal(c.visitPlayer({...target,allowVisit:false}),false);
+  assert.equal(c.visitPlayer({...target,y:4}),false);
+  c.followTarget=target;
+  for(let i=0;i<40;i++)c.update(.05);
+  assert.ok(camera.position.z<30&&camera.position.z>27);
+  c.keys.add('KeyD');
+  c.update(.05);
+  assert.equal(c.followTarget,null);
+  assert.ok(camera.position.x>30);
+});

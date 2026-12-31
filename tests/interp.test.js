@@ -108,3 +108,15 @@ test('旧时间戳被忽略，缺少 ts 时回退本地时钟', () => {
   // 35ms 延迟，2075 的播放时刻为 2040，落在 2000~2050 的 80% 处。
   assert.ok(Math.abs(local.sample(2075).x - 0.8) < 1e-6);
 });
+
+test('同毫秒的批量消息不放大位移，步行外推不穿楼',()=>{
+  const b=new SnapshotBuffer();
+  const pose={mode:'walk',speed:6,x:0,y:4,z:0,ts:1000};
+  b.push(pose,1000);
+  b.push({...pose,x:.5},1000);
+  assert.equal(b.sample(1200).x,.5);
+  b.push({...pose,x:2,y:4.3,ts:1050},1050);
+  const estimate=b.sample(1220);
+  assert.ok(estimate.x<=2.72);
+  assert.equal(estimate.y,4.3);
+});

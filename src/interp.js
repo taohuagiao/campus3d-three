@@ -149,8 +149,12 @@ export class SnapshotBuffer {
       if (extra <= 0 || !this.moving(latest)) return this.view(latest);
       const previous = this.samples[count - 2];
       const span = latest.ts - previous.ts;
-      if (!(span > 0)) return this.view(latest);
-      const k = extra / span;
+      // Batched packets can land in the same server millisecond. Their
+      // artificial timestamp delta is not a usable velocity estimate.
+      if (span < 8 || span > 300) return this.view(latest);
+      const distance = Math.hypot(latest.x-previous.x,latest.z-previous.z);
+      const limit = latest.mode==='walk' ? Math.max(1,finite(latest.speed,13))*extra/1000 : Infinity;
+      const k = Math.min(extra/span,distance>0 ? limit/distance : Infinity);
       const y = finite(latest.y, 0);
       const py = finite(previous.y, 0);
       const ry = finite(latest.ry, 0);
@@ -158,7 +162,7 @@ export class SnapshotBuffer {
       const turn = Math.atan2(Math.sin(ry - pry), Math.cos(ry - pry));
       return this.view(latest, {
         x: latest.x + (latest.x - previous.x) * k,
-        y: y + (y - py) * k,
+        y: latest.mode==='walk' ? y : y + (y - py) * k,
         z: latest.z + (latest.z - previous.z) * k,
         ry: ry + turn * k,
         extrapolated: extra,

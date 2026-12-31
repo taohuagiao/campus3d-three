@@ -1,3 +1,4 @@
+import {mountLobby} from './net-lobby.js';
 import {qualityControl} from './render/quality.js';
 import {terrainTiles,splitOutdoor} from './render/batches.js';
 import {shadowReceiver} from './render/finishes.js';
@@ -93,9 +94,10 @@ async function setupScene(geojson, terrain) {
   const updateWalker = bindWalker(walker, controls, true);
   let lens = camera;
   let firstFrame=true,overviewTrees;
-  const {updatePlan,stepFilm} = setupInterface(renderer, scene, camera, controls, campus, geojson, () => lens, walker);
+  const {updatePlan,stepFilm,stopTour} = setupInterface(renderer, scene, camera, controls, campus, geojson, () => lens, walker);
 
   const net = createNet({ scene, controls, walker, camera });
+  const lobby=mountLobby(net,controls,campus,stopTour);
   const voice = createVoice({ net, camera, controls });
   window.campus3d = { scene, camera, renderer, controls, campus, terrain, walker, net, voice };
 
@@ -123,7 +125,7 @@ async function setupScene(geojson, terrain) {
     const now = performance.now();
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
-    if(!$('#survey').open && !stepFilm(dt))controls.update(dt);
+    if(!$('#survey').open && !lobby.open && !stepFilm(dt))controls.update(dt);
     const move=controls.transition;
     if(move?.mode==='walk' && move.fromMode==='fly'){
       // Follow the camera's own easing over the last 12 m, including sideways landings.
@@ -185,7 +187,7 @@ async function setupScene(geojson, terrain) {
     lastIndoor=labelsHiddenIndoors;
     lastLabelMenu=labelMenuOpen;
     lastToolsOpen=toolsOpen;
-    updatePlan(controls);
+    updatePlan(controls,net);
     if(!document.body.classList.contains('filming'))updateLabels(lens, controls);
     updateCompass(controls);
     for (const item of campus.items) item.asset?.userData.updateRange?.(lens.position);
@@ -583,7 +585,7 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
   applyModeUI(controls.mode);
   document.body.classList.remove('mode-pending','returning-walk');
   if(location.hash)focusFromHash();
-  return {updatePlan,stepFilm};
+  return {updatePlan,stepFilm,stopTour};
 }
 
 function canvasPointerEvents(controls, onDown, onUp) {

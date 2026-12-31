@@ -37,6 +37,7 @@ export function campusPlan(geo, campus, select) {
   const order=['base','green','apron','plaza','plazaSteps','plazaStage','sidewalk','path','slope','road','sports',
     'track','field','courtGreen','courtBlue','water','stairs','corridor','building'];
   shapes.sort((a,b)=>order.indexOf(a.kind)-order.indexOf(b.kind));
+  let network,lastDraw=0;
   function draw(mini=false){
     ctx.fillStyle='#e7efdf';
     ctx.fillRect(0,0,1994,1523);
@@ -67,6 +68,15 @@ export function campusPlan(geo, campus, select) {
       ctx.fillText(name,x,ty);
     }
     ctx.globalAlpha=1;
+    if(!mini && network){
+      for(const peer of network.roster()){
+        if(peer.mode!=='walk')continue;
+        const [x,y]=pixel(peer);
+        ctx.fillStyle='#097769';ctx.strokeStyle='white';ctx.lineWidth=4;
+        ctx.beginPath();ctx.arc(x,y,10,0,2*Math.PI);ctx.fill();ctx.stroke();
+        ctx.strokeText(peer.name,x,y-17);ctx.fillText(peer.name,x,y-17);
+      }
+    }
   }
   draw(true);
   plan.getContext('2d').drawImage(canvas,164,52,1710,1267,0,0,540,400);
@@ -111,7 +121,12 @@ export function campusPlan(geo, campus, select) {
     }
     if(pick){dialog.close();select(pick)}
   };
-  return controls=>{
+  return (controls,net)=>{
+    network=net;
+    if(dialog.open && performance.now()-lastDraw>350){
+      lastDraw=performance.now();
+      draw();
+    }
     const [x,y]=pixel(controls.mode==='overview'?controls.orbit.target:controls.camera.position);
     marker.style.left=(x-164)/17.1+'%';
     marker.style.top=(y-52)/12.67+'%';
