@@ -1581,3 +1581,31 @@ test('东湖与智慧泉共享波纹资源，水面禁止步行',()=>{
   for(const [x,z] of [[35,74],[-220,-217]])assert.ok(collides(campus.obstacles,x,z,.44));
   assert.ok(campus.group.getObjectByName('智慧泉题名石'));
 });
+
+test('六至九号实训楼统一外墙，分专业排布，逐层门洞与中心通道畅通',()=>{
+  const examples=['网站开发实训室','机器人实训室','建筑科普馆','管路拆装实训'];
+  for(const [i,example] of examples.entries()){
+    const id=i+5,item=campus.itemMap.get('building-'+id);
+    const area=campus.interiors.find(a=>a.trainingId===id);
+    assert.equal(item.group.getObjectsByProperty('name','实训楼 · 窗带与屋顶花架').length,1);
+    const names=[];
+    for(let l=0;l<area.levels;l++){
+      const y=area.ground+area.H*l;
+      for(const r of area.roomsAt(l)){
+        for(let t=-1;t<=r.d-2;t+=.25){
+          const z=r.z+t*r.dir;
+          assert.ok(!area.blocked(r.x,z,.44,y),[item.name,l,r.kind,r.x,z].join(' '));
+          assert.ok(Math.abs(area.floor(r.x,z,y)-y)<.01);
+        }
+        if(!r.equipped)continue;
+        const pos={x:r.x,z:r.z+1.45*r.dir};
+        assert.ok(area.update(pos,y).endsWith(r.kind));
+        names.push(r.kind);
+        if(!l)assert.ok(item.rooms.some(link=>link.label===r.kind));
+      }
+    }
+    assert.ok(names.includes(example));
+    assert.equal(names.length,new Set(names).size);
+    area.update(null,0);
+  }
+});

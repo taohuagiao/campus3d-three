@@ -33,7 +33,7 @@ export function trainingFacade(plan,levels,rise){
     part(length/2,roof+.22,0,length,.62,.42,ivory);
     part(length/2,roof+.56,0,length,.08,.54,stone);
     const lattice=length>30;
-    if(front){
+    if(front&&plan.id===7){
       // Tiled stair volume immediately left of the department entrance.
       const core=door-5.5,finish=tiles(56,46);
       for(let l=0;l<levels;l++){

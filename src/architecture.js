@@ -135,7 +135,7 @@ export function alignWindows(geometry, levels, height, dorm) {
 }
 
 export function detailBuilding(props, rings, batch, group, base, first) {
-  if(props.id==='building-7')return;
+  if(['building-5','building-6','building-7','building-8'].includes(props.id)&&first)return;
   const { box } = batch;
   const { height: h, levels, category, id } = props;
   const dorm = category === 'dorm';
