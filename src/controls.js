@@ -312,7 +312,8 @@ export class TourControls {
   }
 
   _clampOverview() {
-    this.bounds.overview(this.camera.position,this.orbit.target);
+    this.bounds.overview(this.camera.position,this.orbit.target,this.zoom?.distance > this.orbit.getDistance() - .01);
+    this.camera.lookAt(this.orbit.target);
     const target = this.orbit.target;
     const minTargetY = Math.max(0, this.terrain.heightAtLocal(target.x, target.z));
     if (target.y < minTargetY) target.y = minTargetY;
@@ -385,13 +386,16 @@ export class TourControls {
       }
     }
     const x = target.x + sx * back, z = target.z + sz * back;
+    const blend = THREE.MathUtils.smoothstep(back,.36,1.34);
+    target.y = THREE.MathUtils.lerp(state.position.y,target.y,blend);
     const feet = state.position.y - EYE_HEIGHT;
     const floor = this.floorAt(x, z, feet);
     const height = Math.min(indoorCeiling(this.obstacles,x,z,feet)-.18,
       Math.max(target.y - Math.tan(pitch) * back, floor + .44 * scale));
     const position = new THREE.Vector3(x, height, z);
     return { position, target, fov: this._playFov(),
-      quaternion: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(position, target, this.camera.up)) };
+      quaternion: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(position, target, this.camera.up))
+        .slerp(new THREE.Quaternion().setFromEuler(new THREE.Euler(state.pitch,state.yaw,0,'YXZ')),1-blend) };
   }
 
   _startTransition(mode, pose, fromOverride = null) {

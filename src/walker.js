@@ -19,7 +19,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
   controls.walkScale=()=>FROG_SCALE;
   controls.hasWalker=true;
   controls.walkThirdPerson=enabled;
-  let heading=0,previousWalk=false,time=0,followGround,indoorBack;
+  let heading=0,previousWalk=false,time=0,followGround,followBack;
   const motion={pace:0,run:0,lean:0,landing:0};
   let airborne=false,landingAge=1;
   const walking=()=>controls.mode==='walk';
@@ -145,7 +145,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     if(!previousWalk) {
       last.copy(p);
       heading=controls.yaw+Math.PI;
-      followGround=indoorBack=undefined;
+      followGround=followBack=undefined;
       framing=0;
       previousWalk=true;
       motion.pace=motion.run=motion.lean=motion.landing=0;
@@ -232,7 +232,7 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
     const {eye,range:walkRange}=walkFraming(camera.aspect,big,closeUp);
     const range=clip ? Math.max(2.49,2.28/camera.aspect)*big : walkRange;
     let back=range*Math.cos(pitch);
-    const requestedBack=back;
+
     const indoor=!clip&&Number.isFinite(indoorCeiling(obstacles,p.x,p.z,ground));
     if(indoor)back=Math.min(back,2.65);
     for(let d=.24;d<back;d+=.22){
@@ -251,23 +251,23 @@ export function createWalker(controls, frog, audio=laughAudio(),call=dragonCall(
       }
     }
     // Retract immediately at a wall, but ease back out after clearing it.
-    if(indoor){
-      if(indoorBack!==undefined&&distance<2)back=Math.min(back,damp(indoorBack,back,8,dt));
-      indoorBack=back;
-    }else if(!clip)indoorBack=undefined;
+    if(!clip){
+      if(followBack!==undefined&&distance<2)back=Math.min(back,damp(followBack,back,8,dt));
+      followBack=back;
+    }else followBack=undefined;
     // Smooth small stair height changes on the lens only, never on the feet.
     if(followGround===undefined || distance>2 || Math.abs(ground-followGround)>.5)followGround=ground;
     else followGround=damp(followGround,ground,17,dt);
     if(clip)target.set(p.x-.045*sz,ground+.68*big,p.z+.045*sx);
     else target.set(p.x,followGround+controls.jumpOffset+(eye-closeUp*.45),p.z);
-    const blend=indoor?THREE.MathUtils.smoothstep(back,.36,1.34):1;
+    const blend=!clip?THREE.MathUtils.smoothstep(back,.36,1.34):1;
     if(blend<1){
       target.y=THREE.MathUtils.lerp(p.y,target.y,blend);
       root.visible=back>.83;
     }
     const x=target.x+sx*back,z=target.z+sz*back;
     const height=Math.max(target.y-Math.tan(pitch)*back,
-      controls.groundHeightAt(x,z)+.44*big, back<requestedBack && !clip && !indoor ? target.y+Math.max(0,2.25*big-back) : -Infinity);
+      controls.groundHeightAt(x,z)+.44*big);
     const ceiling=Math.min(libraryCeiling(x,z,ground),indoorCeiling(obstacles,x,z,ground));
     follow.position.set(x,Math.min(height,ceiling-.18),z);
     if(clip){

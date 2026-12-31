@@ -49,7 +49,7 @@ export class CampusBounds {
     position.y = Math.max(floor, Math.min(position.y, this.ceiling));
   }
 
-  overview(position, target) {
+  overview(position, target, pullingAway = false) {
     if (this.ring) {
       const { x, z } = target;
       this.previousTarget = constrain(target, this.previousTarget, this.ring, 30);
@@ -68,7 +68,19 @@ export class CampusBounds {
     const hit = caster.intersectObjects(this.meshes, false).find(h =>
       h.face && h.face.normal.clone().transformDirection(h.object.matrixWorld).dot(direction) < 0);
     if (hit && hit.distance >= 10.5) {
-      caster.ray.at(hit.distance - .5, position);
+      if (!pullingAway) {
+        caster.ray.at(hit.distance - .5, position);
+        return;
+      }
+      // OrbitControls measures zoom from the last resolved eye. Preserve
+      // the requested radius and tilt up until the sightline clears the roof.
+      const azimuth = Math.atan2(direction.x, direction.z);
+      let polar = Math.acos(direction.y);
+      do {
+        polar = Math.max(.001, polar - .08);
+        direction.setFromSphericalCoords(1, polar, azimuth);
+      } while (polar > .001 && caster.intersectObject(hit.object, false).length);
+      caster.ray.at(distance, position);
     }
   }
 }

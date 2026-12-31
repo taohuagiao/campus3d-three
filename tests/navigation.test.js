@@ -187,3 +187,17 @@ test('总览进入漫游/飞行落在视野中心，漫游转飞行原地抬高'
   c.setMode('fly');settle(c);
   assert.ok(Math.hypot(c.flyState.position.x-center.x,c.flyState.position.z-center.z)<12);
 });
+
+test('总览贴墙拉远能越过屋顶，缩放结束后不回弹',t=>{
+  const building=new THREE.Mesh(new THREE.BoxGeometry(10,12,10));
+  building.position.set(0,6,25);
+  const c=fixture(t,undefined,[building]);
+  c.orbit.target.set(0,6,0);
+  c.camera.position.set(0,7,19.5);
+  c.orbit.update();
+  c.zoomBy(2);
+  settle(c);
+  assert.equal(c.zoom,null);
+  assert.ok(c.orbit.getDistance()>38);
+  assert.ok(c.camera.position.y>12);
+});

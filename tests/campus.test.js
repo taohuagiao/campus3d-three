@@ -1515,3 +1515,26 @@ test('西湖水面与护岸使用校园对数深度，近景动画可更新，�
     assert.ok(Math.abs(campus.westLake.height(x,z)-.62)<.001);
   }
 });
+
+test('室外背靠墙时退回平视镜头，离开后自动恢复跟随',async()=>{
+  const events=new EventTarget();
+  globalThis.document=globalThis.window=events;
+  const canvas=Object.assign(new EventTarget(),{style:{},getRootNode:()=>events});
+  const camera=new THREE.PerspectiveCamera(62,16/9,.12,14000);
+  const obstacles=[[[[-5,.35],[5,.35],[5,1],[-5,1],[-5,.35]]]];
+  const c=new TourControls(camera,canvas,{terrain,obstacles,floorAt:()=>0});
+  try{
+    const w=createWalker(c,await loadFrog(frogBytes));
+    c.setMode('walk');
+    if(c.transition)c._finishTransition();
+    camera.position.set(0,1.7,0);
+    camera.quaternion.identity();
+    c.yaw=c.pitch=0;
+    const lens=w.update(1/60);
+    assert.ok(lens.position.z<.35&&Math.abs(lens.position.y-1.7)<.1);
+    assert.ok(lens.getWorldDirection(new THREE.Vector3()).z<-.95);
+    camera.position.z=-6;
+    for(let i=0;i<60;i++)w.update(1/60);
+    assert.ok(w.root.visible&&lens.position.z>-5);
+  }finally{c.orbit.dispose();delete globalThis.document;delete globalThis.window}
+});
