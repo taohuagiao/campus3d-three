@@ -56,6 +56,7 @@ function bilinear(data, width, height, bounds, pixelSize, lon, lat) {
 }
 
 export async function loadTerrain({
+  onResource = () => {},
   metaUrl = './data/terrain.json',
   binUrl = './data/terrain.bin',
 } = {}) {
@@ -65,8 +66,10 @@ export async function loadTerrain({
   ]);
   if (!metaResponse.ok) throw new Error(`地形元数据加载失败 (HTTP ${metaResponse.status})`);
   if (!binResponse.ok) throw new Error(`地形高度数据加载失败 (HTTP ${binResponse.status})`);
-  const meta = await metaResponse.json();
-  const buffer = await binResponse.arrayBuffer();
+  const [meta,buffer] = await Promise.all([
+    metaResponse.json().then(value=>{onResource();return value}),
+    binResponse.arrayBuffer().then(value=>{onResource();return value}),
+  ]);
   const width = Number(meta.width);
   const height = Number(meta.height);
   if (!Number.isInteger(width) || !Number.isInteger(height) || buffer.byteLength !== width * height * 4) {
@@ -169,7 +172,7 @@ export function buildTerrainMesh(terrain, baseRing) {
   terrain.setBaseRing(ringToLocal(baseRing));
   terrain.ensureField();
   const { width, height, bounds, data, hillCenter } = terrain;
-  const ring = ringToLocal(baseRing);
+  const ring = terrain.baseRingLocal;
   const pixelSize = terrain.pixelSize;
   const tempColor = new THREE.Color();
 
@@ -229,7 +232,6 @@ export function buildTerrainMesh(terrain, baseRing) {
       const { lon, lat } = localToLonLat(x, z);
       const raw = bilinear(data, width, height, bounds, pixelSize, lon, lat);
 
-      const insideCampus = pointInRing(x, z, ring);
       let localHeight = terrain.surfaceAtLocal(x, z);
       if (!Number.isFinite(localHeight)) localHeight = 0;
       positions[i * 3] = x;
@@ -245,7 +247,7 @@ export function buildTerrainMesh(terrain, baseRing) {
         } else {
           tempColor.copy(MID).lerp(HIGH, (t - 0.55) / 0.45);
         }
-        if (insideCampus && localHeight < 0.35) tempColor.copy(LOW);
+        if (localHeight < 0.35 && pointInRing(x,z,ring)) tempColor.copy(LOW);
         const variation = 1 + 0.05 * Math.sin(x * 0.013 + z * 0.017);
         tempColor.multiplyScalar(variation);
       }

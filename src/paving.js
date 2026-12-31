@@ -75,10 +75,16 @@ export function streetFinish(type){
         c.fillRect(x+2,y+1,w-3,1);
       }
     }
-    for(let i=0;i<85000;i++){
-      c.fillStyle=asphalt?['#11172246','#efe9d951','#423c393a'][i%3]:['#52423128','#ffffff48'][i%2];
-      c.fillRect(rand()*size,rand()*size,.65+rand()*2,.8+rand()*1.6);
+    const tile=document.createElement('canvas');
+    tile.width=tile.height=256;
+    const grain=tile.getContext('2d');
+    const count=Math.round(85000*(tile.width/size)**2);
+    for(let i=0;i<count;i++){
+      grain.fillStyle=asphalt?['#11172246','#efe9d951','#423c393a'][i%3]:['#52423128','#ffffff48'][i%2];
+      grain.fillRect(rand()*tile.width,rand()*tile.height,.65+rand()*2,.8+rand()*1.6);
     }
+    c.fillStyle=c.createPattern(tile,'repeat');
+    c.fillRect(0,0,size,size);
     if(concrete)for(let j=0;j<1100;j++){
       c.fillStyle='#79736e12';c.fillRect(rand()*size,rand()*size,rand()*44,.76);
     }

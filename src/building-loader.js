@@ -152,12 +152,20 @@ async function mount(item, config, campus, renderer, images) {
   }
 }
 
-export function loadBuildings(campus, renderer) {
+export function loadBuildings(campus, renderer, onProgress) {
   const images=dormImages();
-  return Promise.all([...buildings, ...teachingAssets(campus), ...dormAssets(campus), ...diningAssets(campus), ...gateAssets(campus)].map(config => {
-    const item = config.item ?? campus.itemMap.get(config.id);
+  const assets=[...buildings, ...teachingAssets(campus), ...dormAssets(campus), ...diningAssets(campus), ...gateAssets(campus)];
+  const items=assets.map(config=>config.item ?? campus.itemMap.get(config.id));
+  const total=items.filter(Boolean).length;
+  let done=0, failed=0;
+  onProgress?.(0,total,0);
+  return Promise.all(assets.map(async (config,index) => {
+    const item=items[index];
     if (!item) return;
     item[pending] ??= mount(item, config, campus, renderer, images);
-    return item[pending];
+    const dispose=await item[pending];
+    if (!dispose) failed++;
+    onProgress?.(++done,total,failed);
+    return dispose;
   }));
 }

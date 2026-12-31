@@ -12,7 +12,7 @@ import { registerCampus } from './survey.js';
 import * as THREE from 'three';
 import './style.css';
 import { loadBuildings } from './building-loader.js';
-import { buildCampus, getBaseRing } from './campus.js';
+import { campusSteps, getBaseRing } from './campus.js';
 import { TourControls } from './controls.js';
 import { polygonRings, ringToLocal } from './geo.js';
 import { buildTerrainMesh, loadTerrain } from './terrain.js';
@@ -39,7 +39,28 @@ const DEEP_LINK_ALIASES = {
   library: 'building-25',
 };
 
+// Weighted startup milestones. Background GLBs have their own exact counter.
+function progress(value,label) {
+  $('#loading-text').textContent=label;
+  $('#load-number').textContent=value+'%';
+  $('#load-progress').value=value;
+}
+
+async function stage(value,label) {
+  progress(value,label);
+  // Give the browser a paint opportunity before synchronous geometry work.
+  if (!document.hidden) await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
+}
+
+function modelProgress(done,total,failed) {
+  const badge=$('#model-progress');
+  badge.hidden=done===total && !failed;
+  badge.textContent=done===total ? '已保留基础建筑 '+failed+' 栋' : '加载建筑细节  '+done+' / '+total;
+  if(done===total && failed)setTimeout(()=>{badge.hidden=true},4500);
+}
+
 async function setupScene(geojson, terrain) {
+  await stage(16,'初始化三维视图');
   const canvas = $('#scene');
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -65,10 +86,23 @@ async function setupScene(geojson, terrain) {
       .filter((feature) => feature.properties.kind === 'building')
       .flatMap((feature) => polygonRings(feature.geometry).map((rings) => rings.map(ringToLocal))),
   );
+  await stage(23,'生成校园地形');
   const terrainMesh = buildTerrainMesh(terrain, baseRing);
   scene.add(terrainTiles(terrainMesh));
 
-  const campus = buildCampus(geojson, terrain);
+  await stage(30,'铺设校园道路与广场');
+  const steps=campusSteps(geojson,terrain);
+  let lastPaint=performance.now();
+  let step=steps.next();
+  while(!step.done) {
+    if(step.value[0]>=52 || performance.now()-lastPaint>70) {
+      await stage(...step.value);
+      lastPaint=performance.now();
+    }
+    step=steps.next();
+  }
+  const campus=step.value;
+  await stage(82,'准备漫游与导航');
   splitOutdoor(campus.group);
   scene.add(campus.group);
   const vegetation=[];
@@ -76,7 +110,12 @@ async function setupScene(geojson, terrain) {
     if(node.isLOD && node.userData.overviewLevel!=null)vegetation.push(node);
     if(node.receiveShadow && node.isMesh)for(const m of [node.material].flat())shadowReceiver(m);
   });
-  campus.buildingsReady = loadBuildings(campus, renderer);
+  // Register the promise before qualityControl subscribes. Let the first
+  // render submit before starting the detailed building requests.
+  let startBuildings;
+  campus.buildingsReady = new Promise(resolve=>{
+    startBuildings=()=>resolve(loadBuildings(campus, renderer, modelProgress));
+  });
   const touch=matchMedia('(pointer: coarse)').matches;
 
   const controls = new TourControls(camera, renderer.domElement, {
@@ -121,6 +160,7 @@ async function setupScene(geojson, terrain) {
   const lastProjection = new THREE.Matrix4();
   let lastMode, lastItem, lastLayer, lastNarrow, lastIndoor, lastLabelMenu, lastToolsOpen;
   let lastTime = performance.now();
+  await stage(94,'绘制校园首帧');
   renderer.setAnimationLoop(() => {
     const now = performance.now();
     const dt = Math.min(0.05, (now - lastTime) / 1000);
@@ -195,7 +235,9 @@ async function setupScene(geojson, terrain) {
     renderer.render(scene, lens);
     if(firstFrame){
       firstFrame=false;
+      progress(100,'校园已就绪');
       $('#loading').hidden=true;
+      startBuildings();
       requestAnimationFrame(async()=>{
         await updateWalker.restore();
         const warm=()=>walker.preload();
@@ -693,23 +735,29 @@ function updateCompass(controls) {
 async function boot() {
   const loadingText = $('#loading-text');
   try {
-    loadingText.textContent = '正在加载校园地形与地图…';
+    let received=0;
+    const onResource=()=>{
+      if(!$('#load-retry').hidden)return;
+      received++;
+      progress(received*5,'读取地图与地形  '+received+' / 3');
+    };
+    progress(1,'读取地图与地形  0 / 3');
     const [terrain, data] = await Promise.all([
-      loadTerrain(),
+      loadTerrain({onResource}),
       fetch('./data/campus.geojson').then(response=>{
         if(!response.ok)throw new Error(`校园数据加载失败 (HTTP ${response.status})`);
         return response.json();
-      }),
+      }).then(data=>{onResource();return data}),
     ]);
-    loadingText.textContent = '正在生成校园场景…';
     const geojson = registerCampus(data);
-    await new Promise((resolve) => requestAnimationFrame(resolve));
     await setupScene(geojson, terrain);
   } catch (error) {
     console.error(error);
     loadingText.textContent = `加载失败：${error.message}`;
-    const spinner = document.querySelector('.spinner');
-    if (spinner) spinner.style.display = 'none';
+    $('#load-progress').hidden=true;
+    $('#load-number').hidden=true;
+    $('#load-retry').hidden=false;
+    $('#load-retry').onclick=()=>location.reload();
   }
 }
 

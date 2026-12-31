@@ -199,16 +199,18 @@ export function garden(){
 // Tile on a world-space grid. Vertex tint carries the slow colour variation.
 let lawn;
 export function turf(geometry){
-  const p=geometry.attributes.position,uv=[],tones=[];
+  const p=geometry.attributes.position,uv=new Float32Array(p.count*2),tones=new Float32Array(p.count*3);
   const tint=geometry.attributes.color;
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),z=p.getZ(i);
-    uv.push(x/5,z/5);
+    uv[2*i]=x/5;uv[2*i+1]=z/5;
     const a=.92+.06*Math.sin(x*.32+z*.18)+.05*Math.cos(x*.07-z*.24);
-    tones.push(a*(tint?.getX(i)??.39),a*(tint?.getY(i)??.55),a*(tint?.getZ(i)??.19));
+    tones[3*i]=a*(tint?.getX(i)??.39);
+    tones[3*i+1]=a*(tint?.getY(i)??.55);
+    tones[3*i+2]=a*(tint?.getZ(i)??.19);
   }
-  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-  geometry.setAttribute('color',new T.Float32BufferAttribute(tones,3));
+  geometry.setAttribute('uv',new T.BufferAttribute(uv,2));
+  geometry.setAttribute('color',new T.BufferAttribute(tones,3));
   if(!lawn){
     const map=texture('lawn',512,512,c=>{
       const rnd=seeded(731);

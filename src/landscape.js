@@ -31,11 +31,18 @@ function paintSurface(width, height, paint) {
 }
 
 function grain(ctx,w,h,n){
+  // Repeat just the fine aggregate. Field lines and stripes stay full size.
+  const tile=document.createElement('canvas');
+  tile.width=tile.height=256;
+  const noise=tile.getContext('2d');
   const rand=randomSource(37);
-  for(let j=0;j<n;j++){
-    ctx.fillStyle=rand()<.5?'#ffffff20':'#301d1928';
-    ctx.fillRect(rand()*w,rand()*h,1+rand()*2,1+rand()*2);
+  const count=Math.round(n*tile.width*tile.height/(w*h));
+  for(let j=0;j<count;j++){
+    noise.fillStyle=rand()<.5?'#ffffff20':'#301d1928';
+    noise.fillRect(rand()*tile.width,rand()*tile.height,1+rand()*2,1+rand()*2);
   }
+  ctx.fillStyle=ctx.createPattern(tile,'repeat');
+  ctx.fillRect(0,0,w,h);
 }
 function stadium(c){
   c.fillStyle='#ad4840';c.fillRect(0,0,2048,4096);

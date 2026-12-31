@@ -16,7 +16,7 @@ import { squareFloor } from './entry-square.js';
 import { climb, hillLanding, squareTop, local } from './survey.js';
 import { terraceHeight } from './terraces.js';
 import { buildExterior, detailKit, detailed, makeBridge, shellHeight, wallColor } from './buildings.js';
-import { TessellateModifier } from 'three/addons/modifiers/TessellateModifier.js';
+import { drapeGround } from './ground-mesh.js';
 import { alignWindows, buildingMaterials, createBatch, createStaircase, detailBuilding } from './architecture.js';
 import { landscape, surfaces } from './landscape.js';
 import * as THREE from 'three';
@@ -116,10 +116,7 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
     // surfaces that may span more than one elevation.
     if (!square && props.groundType!=='base' && !props.offCampus &&
         bounds.maxX>-218 && bounds.minX<260 && bounds.minZ<65 && bounds.maxZ>-340) {
-      geometry = new TessellateModifier(1.45, 18).modify(geometry);
-      const pos=geometry.attributes.position;
-      for(let i=0;i<pos.count;i++) pos.setY(i,terraceHeight(pos.getX(i),pos.getZ(i)));
-      geometry.computeVertexNormals();
+      geometry = drapeGround(geometry);
     }
     const sidewalk=['survey-entry-walk','survey-lab-walk'].includes(props.id);
     const rear={'survey-rear-yard':'clay','ground-70':'concrete','survey-rear-top':'concrete'}[props.id];
@@ -160,12 +157,12 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
       }));
     }
     if(street){
-      const pos=geometry.attributes.position,tones=[];
+      const pos=geometry.attributes.position,tones=new Float32Array(pos.count*3);
       for(let j=0;j<pos.count;j++){
         const t=.95+.034*Math.sin(pos.getX(j)*.43)+.025*Math.sin(pos.getZ(j)*.57);
-        tones.push(t,t,t);
+        tones[3*j]=tones[3*j+1]=tones[3*j+2]=t;
       }
-      geometry.setAttribute('color',new THREE.Float32BufferAttribute(tones,3));
+      geometry.setAttribute('color',new THREE.BufferAttribute(tones,3));
     }
     const material=lawn?turf(geometry):street?roadMaterial.get(roadKey):
       plazaMaterial?new THREE.MeshStandardMaterial({map,roughness:.81}):
@@ -457,7 +454,15 @@ function hillFlights(batch){
   };
 }
 
-export function buildCampus(geojson, terrain, { editable=false }={}) {
+// Tests and model exports consume the same pipeline synchronously.
+export function buildCampus(...args) {
+  const steps=campusSteps(...args);
+  let step;
+  do { step=steps.next(); } while(!step.done);
+  return step.value;
+}
+
+export function* campusSteps(geojson, terrain, { editable=false }={}) {
   const group = new THREE.Group();
   group.name = 'campus';
   const materials = buildingMaterials(Object.keys(CATEGORY_COLORS));
@@ -497,6 +502,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   if(wisdom)buildWisdomPlaza(group,batch,obstacles,granite);
   // Break depth ties at same-material road junctions and path crossings.
   for (const [index, feature] of groundFeatures.entries()) {
+    if(index && index%12===0)yield [30+Math.floor(22*index/groundFeatures.length),'铺设校园道路与广场'];
     if(wisdom && oldPlazaLayer(feature.properties.id))continue;
     const layer=buildGroundLayer(feature, group, surface, terrain, index, roadMaterial, granite);
     if(layer&&feature.properties.id!==westLakeId){
@@ -510,6 +516,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   }
 
   const indoor=!editable && buildingFeatures.filter(f=>f.properties.category==="school").length===4;
+  yield [52,'搭建校园建筑'];
   for (const feature of buildingFeatures) {
     const diningHall=!editable && feature.properties.id==='building-26';
     const item = buildBuildingFeature(
@@ -565,6 +572,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
     dormGate.entrance=[gate.x,gate.z];
     dormGate.entranceYaw=-Math.PI/2;
   }
+  yield [62,'布置绿化与室外设施'];
   landscape(geojson, terrain, group, batch, obstacles, items);
   batch.finish();
   batch.garden.finish(group);
@@ -578,6 +586,7 @@ export function buildCampus(geojson, terrain, { editable=false }={}) {
   }).sort((a,b)=>b.y-a.y);
   const entry=groundFeatures.find(f=>f.properties.id==='survey-entry');
   const squareRings=entry?.geometry.coordinates.map(ringToLocal);
+  yield [73,'生成楼层与通行区域'];
   const teaching=indoor ? createTeaching(items,group) : undefined;
   const dining=createDining(items.find(i=>i.id==='building-26'),group);
   const library=libraryInterior(items.find(i=>i.id==='building-25'));

@@ -123,9 +123,20 @@ body.mode-pending #vertical-keys{transform:translateX(calc(100% + 32px))}
 #joystick{position:absolute;bottom:32px;left:24px;width:114px;height:114px;border:2px solid #fff8;background:#17365244;border-radius:50%;touch-action:none}
 .joystick-knob{position:absolute;left:50%;top:50%;width:42px;height:42px;border-radius:50%;background:#fffd;transform:translate(-50%,-50%)}
 #vertical-keys{position:absolute;bottom:32px;right:24px;display:grid;gap:10px;touch-action:none}
-#loading{background:#e9f4fa;display:grid;justify-items:center;align-content:center;gap:18px;z-index:5}
-.spinner{width:36px;height:36px;border:4px solid #dce6f4;border-top-color:var(--blue);border-radius:50%;animation:spin .8s linear infinite}
-@keyframes spin{to{transform:rotate(360deg)}}
+#loading{background:radial-gradient(ellipse at top,#fbfdfc,#deefea);display:grid;place-items:center;z-index:5}
+.load-card{width:min(390px,90vw);padding:36px 30px;background:#ffffffef;border-radius:24px;text-align:center;box-shadow:0 14px 56px #15463d12}
+.load-card .seal{margin:0 auto 14px;width:52px;height:52px;border-radius:16px}
+.load-card h2{font-size:21px;letter-spacing:1px}
+.load-card p{margin-top:4px;color:#617882;letter-spacing:2px;font-size:13px}
+.load-row{margin:30px 0 9px;display:flex;justify-content:space-between;color:#445c68;font-size:13px}
+#load-number{color:var(--blue);font-variant-numeric:tabular-nums}
+#load-progress{display:block;appearance:none;border:0;border-radius:8px;overflow:hidden;width:100%;height:7px;background:#e3efed}
+#load-progress::-webkit-progress-bar{background:#e3efed}
+#load-progress::-webkit-progress-value{background:linear-gradient(90deg,#007872,#21b599);border-radius:8px}
+#load-progress::-moz-progress-bar{background:var(--blue)}
+#load-retry{margin-top:10px;background:var(--blue);color:white;padding:8px 18px;border-radius:10px}
+#model-progress{position:fixed;z-index:3;left:50%;transform:translateX(-50%);bottom:76px;pointer-events:none;white-space:nowrap;border-radius:20px;background:#153c3de6;color:white;padding:6px 14px;font-size:12px;font-variant-numeric:tabular-nums}
+
 #walk-actions{display:none;position:absolute;left:50%;translate:-50% 0;bottom:var(--edge);align-items:center;padding:5px;gap:2px}
 body[data-mode=walk] #walk-actions{display:flex}
 @media(pointer:coarse),(max-width:850px),(max-height:570px){

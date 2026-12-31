@@ -43,11 +43,10 @@ export function polygonRings(geometry) {
 export function pointInRing(x, z, ring) {
   let inside = false;
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i, i += 1) {
-    const [xi, zi] = ring[i];
-    const [xj, zj] = ring[j];
-    const intersects =
-      zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi;
-    if (intersects) inside = !inside;
+    const zi=ring[i][1], zj=ring[j][1];
+    if ((zi > z) === (zj > z)) continue;
+    const xi=ring[i][0], xj=ring[j][0];
+    if (x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
   }
   return inside;
 }
