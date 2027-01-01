@@ -111,6 +111,7 @@ function library(walls,kit,group){
     return (u,y,v,...args)=>box(u+dx,y,v+dz,...args);
   };
   for(const wall of walls){
+    if(wall.inner)continue;
     const b=wall.on(kit.layer('侧翼长窗'));
     const len=wall.length;
     const front=wall.nz>.99&&len>100;
@@ -330,7 +331,7 @@ function dormitory(walls,kit,props,group,h,mainPart){
       if(!gallery){
         win(u,rise*.48,.13,width-.22,rise*.86,.18,"#185448");
         for(let k=0;k<13;k++)rail(u,.33+k*.21,.25,width-.22,.032,.042,"#4a876e");
-      }else windowBay(win,u,rise*.48,width-.31,rise*.89,j+num,4);
+      }else if(!wall.inner)windowBay(win,u,rise*.48,width-.31,rise*.89,j+num,4);
       for(let f=1;f<6;f++){
         const y=f*rise;
         if(num===4&&wall.nz>.9&&f===1)continue;
@@ -395,7 +396,7 @@ function dormitory(walls,kit,props,group,h,mainPart){
         for(let i=0;i<count;i++)rail(-len/2+(i+.5)*len/count,y+.69,depth,.038,.93,.043,'#bcc5ca');
       }
     }
-    if(core>0)bal((core-(bays-1)/2)*width,h*.58,depth+.17,width*.42,h*.84,.21,ivory);
+    if(core>0&&!wall.inner)bal((core-(bays-1)/2)*width,h*.58,depth+.17,width*.42,h*.84,.21,ivory);
   }
 }
 

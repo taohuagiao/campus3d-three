@@ -164,8 +164,7 @@ def wing(k,c):
                 x=left+i*step
                 if kind=='open' and abs(x-gate)<1.5:x=gate+math.copysign(1.55,x-gate or 1)
                 box('Frame.Pier','tile',x,.11,z,.38,.5,H)
-                gallery(k,left+(i+.5)*step,.11,z,step,g,h,defaults,f,
-                        kind in ('open','bow') or left==gate-1.55)
+                gallery(k,left+(i+.5)*step,.11,z,step,g,h,defaults,f,gate=True)
                 if not f and kind=='bow' and left!=gate-1.55:
                     railing(k,left+(i+.5)*step,.11,z,step-.38,defaults)
         box('Frame.EndPost','tile',R,.11,z,.38,.5,H)

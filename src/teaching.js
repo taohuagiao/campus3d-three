@@ -56,7 +56,16 @@ export function plan(item,left,right,index){
   wall(west,n,west,s);wall(east,n,east,s);
   const partitions=walls.slice();
   wall(west,n,index===0?east:x1,n);
-  if(index===2){
+  if(index<2){
+    // First floor is a colonnade. Match the piers in the Blender gallery.
+    for(const [l,r] of [[west,door-1.55],[door-1.55,door+1.55],[door+1.55,x1]]){
+      const count=Math.max(1,Math.round((r-l)/4.4));
+      for(let j=0;j<=count;j++){
+        const x=l+j*(r-l)/count;
+        wall(x-.19,s-.36,x+.19,s+.14);
+      }
+    }
+  }else if(index===2){
     wall(west,s,a,s);
     for(const x of galleryPosts({a,b,door}))wall(x,s,x,s);
   }else{
@@ -97,7 +106,7 @@ export function createTeaching(items,group){
   const left=schools[3].box.min.x,right=schools[0].box.max.x;
   const plans=schools.map((s,i)=>plan(s,left,right,i));
   const court=courtyard(plans,group);
-  const access=bridgeAccess(plans,left,right,group);
+  const access=bridgeAccess(plans,left,right);
   const at=(x,z,r=0)=>plans.find(p=>x>=p.west-r&&x<=p.east+r&&z>=p.n-r&&z<=p.s+r);
   const bridge=(x,z)=>x>=left&&x<=right&&z>=plans[0].n&&z<=plans[3].s;
   function floor(x,z,feet){
@@ -115,7 +124,7 @@ export function createTeaching(items,group){
     z=p.mapZ(z);
     const hit=([a,b,c,d])=>x>=a-r&&x<=c+r&&z>=b-r&&z<=d+r;
     if(p.walls.some(hit)||p.furniture.some(hit))return true;
-    if(upper&&Math.abs(z-p.s)<r+.1&&(p.index===2?x<=p.x1:Math.abs(x-p.door)<1.6))return true;
+    if(upper&&Math.abs(z-p.s)<r+.1&&(p.index<3?x<=p.x1:Math.abs(x-p.door)<1.6))return true;
     if(inStair(p,x,z)&&Number.isFinite(feet)&&Math.abs(surface(p,x,z,feet)-feet)>.32)return true;
     return false;
   }

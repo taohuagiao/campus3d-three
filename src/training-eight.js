@@ -253,7 +253,7 @@ export function trainingCourt(p,levels,H,blocks){
     box(x,.17,z,11.75,.04,2.36,0x534230);
     blocks.push([x,z,6,1.3]);
     for(let j=-5;j<=5;j++)plants.bush(x+j,.62,z,.99,.9,1.2,0x447040);
-    plants.tree(x-2,.19,z,.77,s>0);plants.tree(x+3,.19,z,.64);
+    for(let j=-5;j<=5;j++)plants.grass(x+j,.2,z+s*.83);
   }
   for(const x of [minX+5,minX+10,maxX-6]){
     const z=cz-1.9;

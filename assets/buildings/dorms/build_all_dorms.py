@@ -195,7 +195,7 @@ def shell(k,p,rings,rng):
                     pos=h
             else:
                 style='gable' if not index and v and L>10 and (abs(a-p['x'])>p['width']/2-.1 or sign is not None) else 'gallery'
-                if index and p['n']==12:style='open-court'
+                if index:style='open-court'
                 edge(k,p,L,style,holes,sign)
             k.rotate(mark,a,-b,math.atan2(-v,u))
 

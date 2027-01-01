@@ -21,6 +21,7 @@ import { alignWindows, buildingMaterials, createBatch, createStaircase, detailBu
 import { landscape, surfaces } from './landscape.js';
 import * as THREE from 'three';
 import {
+  distanceToRing,
   pointInPolygon,
   polygonRings,
   ringBounds,
@@ -257,6 +258,17 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
       geometry.groups[1].count=0;
     }
     if(props.id==='building-25')openLibraryFacade(geometry,solid);
+    // Open the ground-floor returns of the fallback shell as well as its
+    // reverse-side lining. Keep the original exterior and roof triangles.
+    if(solid.length>1&&(category==='dorm'||props.id==='building-25')){
+      const pos=geometry.attributes.position,side=geometry.groups[1];
+      const sill=category==='dorm'?.3+(height-.56)/props.levels-.18:4.54;
+      for(let j=side.start;j<side.start+side.count;j+=6){
+        const x=(pos.getX(j)+pos.getX(j+1))/2,z=(pos.getZ(j)+pos.getZ(j+1))/2;
+        if(solid.slice(1).some(r=>distanceToRing(x,z,r)<.01))
+          for(let k=j;k<j+6;k++)if(pos.getY(k)<.01)pos.setY(k,sill);
+      }
+    }
     if(parts[index]!==plan?.main&&props.id!=='building-25'){
       obstacles.push(solid);
       if(plan?.branch===parts[index])plan.branchObstacle=solid;

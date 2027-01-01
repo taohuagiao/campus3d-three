@@ -200,7 +200,7 @@ export function detailBuilding(props, rings, batch, group, base, first) {
         if(top<roof)edge((top+roof)/2,.38,white,roof-top+.02);
         edge(roof+.15,.59,white,.65);
         edge(roof-.28,.83,palette.brick,.26);
-        edge(deck+.18,.42,palette.stone,.54);
+        if(ring===rings[0])edge(deck+.18,.42,palette.stone,.54);
         for(let j=1;j<levels;j++){
           const y=deck+j*rise;
           edge(y-.1,.72,palette.brick,.43);

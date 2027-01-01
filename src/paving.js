@@ -3,7 +3,7 @@ import { polygonRings } from './geo.js';
 
 // Work in the survey pixel frame. Snap round-trip Mercator noise before
 // clipping, otherwise shared junction edges leave microscopic triangles.
-export function preparePaving(geo,toPixel,toLonLat,strip){
+export function preparePaving(geo,toPixel,toLonLat,strip,summit){
   const pixel=point=>toPixel(...point).map(n=>Math.round(n*1e5)/1e5);
   const world=polygons=>polygons.map(poly=>poly.map(ring=>ring.map(p=>toLonLat(...p))));
   const occupied=[], shoulders=[], asphalt=[];
@@ -14,6 +14,10 @@ export function preparePaving(geo,toPixel,toLonLat,strip){
     const polygons=polygonRings(f.geometry).map(poly=>poly.map(r=>r.map(pixel)));
     if(type==='base'){boundary=polygons;continue}
     occupied.push(...polygons);
+    // Keep survey routes continuous for navigation but end their rendered
+    // paving at the pavilion platform, not underneath the raised steps.
+    if(summit&&['survey-hill-path','survey-summit','survey-summit-library'].includes(id))
+      f.pavement=world(clip.difference(polygons,summit));
     // Union the dorm aprons with the street sidewalks before clipping.
     if(kind==='building'&&f.properties.category==='dorm'){
       for(const [ring] of polygons)for(let j=1;j<ring.length;j++){
@@ -37,7 +41,8 @@ export function preparePaving(geo,toPixel,toLonLat,strip){
     const r=polygons[0][0], n=(r.length-1)/2;
     const axis=r.slice(0,n).map(([x,z],i)=>[(x+r[2*n-1-i][0])/2,(z+r[2*n-1-i][1])/2]);
     const width=2*Math.hypot(r[0][0]-axis[0][0],r[0][1]-axis[0][1]);
-    const wide=strip(width+6,axis); // 3 pixels, about 1.66 m on each side.
+    // Reserve four survey pixels (~2.2 m) on main roads, three on local streets.
+    const wide=strip(width+2*(width>=13?4:3),axis);
     shoulders.push([[...wide,wide[0]]]);
   }
   // Fill the entire frontage from the entrance return to the east road.

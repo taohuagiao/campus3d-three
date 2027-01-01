@@ -226,16 +226,20 @@ export function surfaces() {
 
 export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
   const entries=items.filter(i=>i.hall).map(i=>i.entrance);
-  const courtyard=items.find(i=>i.id==='building-5')?.box;
+  const schools=items.filter(i=>i.category==='school').sort((a,b)=>a.box.min.z-b.box.min.z);
+  const yards=schools.slice(1,3).map((school,i)=>({
+    minX:Math.min(schools[i].box.min.x,school.box.min.x),maxX:schools[i].box.max.x,
+    minZ:schools[i].box.max.z,maxZ:school.box.min.z
+  }));
   const clearEntry=(x,z)=>entries.some(([u,v])=>Math.abs(u-x)<4&&Math.abs(v-z)<4)||
-    (courtyard&&x>courtyard.min.x&&x<courtyard.max.x&&z>courtyard.min.z&&z<courtyard.max.z);
+    yards.some(b=>x>b.minX-1&&x<b.maxX+1&&z>b.minZ-1&&z<b.maxZ+1);
   const { box, post, crown } = batch;
   const raised=draw=>(x,y,z,...args)=>draw(x,y+terraceHeight(x,z),z,...args);
   const plantsKit=batch.garden;
   const site={box:raised(box),post:raised(post),crown:raised(plantsKit.bush)};
   const rng = randomSource(690);
   const blocks = [];
-  const roads = [], crossings = [], paths=[], shores=new Map();
+  const smallPaths=[],roads = [], crossings = [], paths=[], shores=new Map();
   let boundary;
   const addBarrier = (x,z,w,d) => obstacles.push([[[x-w/2,z-d/2],[x+w/2,z-d/2],[x+w/2,z+d/2],[x-w/2,z+d/2]]]);
   const line = (a,b,w,h,y,color) => {
@@ -280,8 +284,11 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
       if(['survey-ridge','survey-hill-path','survey-summit-library'].includes(id))paths.push(r);
       if(id==='ground-29'||id==='ground-30')shores.set(id,r);
       if (t === 'base') boundary = rings;
-      else if (t !== 'green') blocks.push({ rings, ...bounds });
-      if (t === 'road') roads.push({r,id});
+      else if (t !== 'green') blocks.push({rings:kind==='building'?[r]:rings,...bounds});
+      // Surveyed footpaths use paired edges. Do not treat plaza polygons as lanes.
+      if(t==='path'&&id.startsWith('survey-')&&r.length%2===1&&!f.properties.paving&&
+         Math.hypot(r[0][0]-r.at(-2)[0],r[0][1]-r.at(-2)[1])<=4.6)smallPaths.push(r);
+      if (t === 'road') roads.push({r,id,offCampus:f.properties.offCampus});
       if (['road','path','plaza','slope','apron'].includes(t)) crossings.push({r,rings,...bounds});
       if(id==='survey-rear-stair'||oldPlazaLayer(id)||id==='ground-60')continue;
       if(id==='survey-entry'){
@@ -343,16 +350,25 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
     x>=b.minX && x<=b.maxX && z>=b.minZ && z<=b.maxZ && pointInPolygon(x,z,b.rings));
 
   // The two sides of every road polygon are stored in opposite order.
-  for (const {r,id} of roads) {
+  const trunks=[];
+  function verge(x,z,size,gap){
+    if(clearEntry(x,z)||besidePortal(x,z)||!pointInPolygon(x,z,boundary)||!vacant(x,z,gap))return;
+    if(trunks.some(([u,v])=>(x-u)**2+(z-v)**2<19))return;
+    trunks.push([x,z]);
+    plantsKit.tree(x,grade(x,z),z,size);
+  }
+  for (const {r,id,offCampus} of roads) {
     const n=(r.length-1)/2;
     const middle = r.slice(0,n).map(([x,z],i)=>[(x+r[2*n-1-i][0])/2,(z+r[2*n-1-i][1])/2]);
-    let walked = 0, nextTree = 6, nextLamp = 15, nextDash = 2;
+    const walk=Math.hypot(r[0][0]-r.at(-2)[0],r[0][1]-r.at(-2)[1])>=7.1?2.22:1.67;
+    let walked = 0, nextBush=1.5, nextTree = 6, nextLamp = 15, nextDash = 2;
     for (let i=1; i<n; i++) {
       const [x,z] = middle[i-1];
       const dx=middle[i][0]-x, dz=middle[i][1]-z, len=Math.hypot(dx,dz);
       if (!len) continue;
       const ux=dx/len, uz=dz/len, angle=Math.atan2(-dz,dx);
-      const half=Math.hypot(r[i][0]-middle[i][0],r[i][1]-middle[i][1]);
+      // Project onto the segment normal so corners do not widen the verge.
+      const half=Math.abs((r[i][0]-middle[i][0])*uz-(r[i][1]-middle[i][1])*ux);
       for(const side of [1,-1]) {
         const edge = side>0 ? i : 2*n-1-i;
         if(id!=='ground-24'&&id!=='survey-dorm-access')kerb(r[edge-side],r[edge],r);
@@ -363,12 +379,22 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
           line([x+(d-1.35)*ux,z+(d-1.35)*uz],[x+(d+1.35)*ux,z+(d+1.35)*uz],.15,.025,.329,cream);
         }
       }
-      for (;nextTree<walked+len;nextTree+=10) {
-        for (const s of [-1,1]) {
-          const px=x+(nextTree-walked)*ux+s*(half+2.9)*uz;
-          const pz=z+(nextTree-walked)*uz-s*(half+2.9)*ux;
-          if (vacant(px,pz,1.9)) tree(px,pz,0.74+rng()*0.43);
+      if(!offCampus&&id!=='ground-2'){
+        for(;nextBush<walked+len;nextBush+=1.85)for(const side of [-1,1]){
+          const d=nextBush-walked,offset=side*(half+walk+.61);
+          const u=x+d*ux+offset*uz,v=z+d*uz-offset*ux;
+          if(clearEntry(u,v)||!pointInPolygon(u,v,boundary)||!vacant(u,v,.49))continue;
+          const h=.48+.12*Math.sin(3*nextBush);
+          plantsKit.bush(u,grade(u,v)+h*.52,v,1.56,h,.75,0x46753e,angle);
         }
+        for(;nextTree<walked+len;nextTree+=9.5)for(const side of [-1,1]){
+          const d=nextTree-walked,offset=side*(half+walk+1.28);
+          verge(x+d*ux+offset*uz,z+d*uz-offset*ux,.86+.13*Math.sin(x+nextTree),1.1);
+        }
+      }else for(;nextTree<walked+len;nextTree+=10)for(const s of [-1,1]){
+        const px=x+(nextTree-walked)*ux+s*(half+2.9)*uz;
+        const pz=z+(nextTree-walked)*uz-s*(half+2.9)*ux;
+        if(vacant(px,pz,1.9))tree(px,pz,.74+rng()*.43);
       }
       for (;nextLamp<walked+len;nextLamp+=32) {
         const px=x+(nextLamp-walked)*ux+(half+2.05)*uz;
@@ -378,9 +404,24 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
       walked+=len;
     }
   }
+  // Paths keep their original surface. Place shade trees outside both edges.
+  for(const ring of smallPaths){
+    const n=(ring.length-1)/2;
+    for(const side of [-1,1]){
+      let next=side>0?3:5;
+      for(let i=1;i<n;i++){
+        const j=side>0?i:2*n-1-i;
+        const [x,z]=ring[j-side],dx=ring[j][0]-x,dz=ring[j][1]-z,len=Math.hypot(dx,dz);
+        if(len<.01)continue;
+        for(;next<len;next+=8.4)
+          verge(x+(next*dx-side*1.94*dz)/len,z+(next*dz+side*1.94*dx)/len,1.08+.12*Math.sin(x+next),1.65);
+        next-=len;
+      }
+    }
+  }
   for(let i=0; i<5300; i++) {
     const x=rng()*920-460, z=rng()*680-340;
-    if (!pointInPolygon(x,z,boundary) || !vacant(x,z,4.1)) continue;
+    if (!pointInPolygon(x,z,boundary) || !vacant(x,z,4.1)||trunks.some(([u,v])=>(x-u)**2+(z-v)**2<16)) continue;
     const woods=Math.hypot(x+56,z+97)<84 || (x>195 && z< -128);
     if (woods || rng()<0.63) tree(x,z,0.66+rng()*0.88);
     else if (rng()<0.44&&!clearEntry(x,z)) site.crown(x,0.73,z,3.4,2,3.4,'#9db94e');
@@ -395,7 +436,7 @@ export function landscape(geo, terrain, group, batch, obstacles, items=[]) {
     grove.push([x,z]);
     const y=terrain.heightAtLocal(x,z),h=3.2+plants()*3.1;
     plants();plants();
-    plantsKit.tree(x,y,z,h/5.8);
+    if(!clearEntry(x,z))plantsKit.tree(x,y,z,h/5.8);
   }
   for(let i=0; i<5200;i++) {
     const x=rng()*1600-800, z=rng()*1340-670;

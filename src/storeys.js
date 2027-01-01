@@ -7,7 +7,8 @@ import {dormRows,standardWing,wire} from './dorm-access.js';
 import {secondDining,diningTile} from './second-dining.js';
 import * as T from 'three';
 import clip from 'polygon-clipping';
-import {ringBounds,pointInPolygon} from './geo.js';
+import {garden as planting} from './vegetation.js';
+import {ringBounds,pointInPolygon,pointInRing,distanceToRing} from './geo.js';
 import {libraryDoor} from './survey.js';
 import {builder,lit,sign} from './indoor-kit.js';
 
@@ -160,7 +161,9 @@ export function createStoreys(item,hall){
   const lab=item.category==='lab'?labPlan(p,bounds):null;
   const cluster=p.links?.length?dormRows(id):null;
   const housing=cluster??(residence?standardWing(id,main):null);
-  const rooms=gym?[p.annex]:housing?.rooms??dining?.rooms??(lab?lab.rooms.filter(r=>r.side!=='entry'):bays(outline,dorm?5.05:6.85));
+  // Reading areas and meeting suites need wider spans than residential bays.
+  const moduleWidth=lib?13.6:id===29?9.4:dorm?5.05:6.85;
+  const rooms=gym?[p.annex]:housing?.rooms??dining?.rooms??(lab?lab.rooms.filter(r=>r.side!=='entry'):bays(outline,moduleWidth));
   if(id===31)rooms.length=0; // Open utility hall, no inferred equipment cells.
   rooms.sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z));
   if(residence)rooms.sort((a,b)=>a.z-b.z||a.x-b.x);
@@ -230,7 +233,7 @@ export function createStoreys(item,hall){
   const balcony=cluster?oldSkin.finish():null;
   const atrium=lib||gym;
   const upperBlocks=[],upperKit=builder();
-  const extra=residence||food||lab||atrium||levels===1?[]:bays(reserve,dorm?5.05:6.85);
+  const extra=residence||food||lab||atrium||levels===1?[]:bays(reserve,moduleWidth);
   extra.forEach((r,i)=>furnish(upperKit.box,upperBlocks,r,H,kind(i)));
   const upper=upperKit.finish();
   upper.position.y=entry===0?H:0;
@@ -261,15 +264,38 @@ export function createStoreys(item,hall){
   }
   const frame=builder(),lining=residence?builder():null;
   let box=frame.box;
-  const court=openCourt?ringBounds(main[1]):null;
+  const courts=main.slice(1);
+  const inGarden=(a,b)=>courts.some(ring=>pointInRing(a,b,ring)||distanceToRing(a,b,ring)<.001);
   const garden=[];
   if(id===7)root.add(trainingCourt(p,levels,H,garden));
-  else if(court){
-    const ring=main[1];
+  else for(const ring of courts){
+    const {minX,maxX,minZ,maxZ,cx,cz}=ringBounds(ring);
+    const shape=new T.Shape(ring.map(([x,z])=>new T.Vector2(x,-z)));
+    const pad=new T.Mesh(new T.ShapeGeometry(shape),slab);
+    pad.rotation.x=-Math.PI/2;
+    pad.name=item.name+' · 开放中庭';
+    root.add(pad);
+    const plants=planting();
+    // Short, staggered planting beds, away from the centre and the reading corner.
+    for(const x of [minX+2.8,maxX-2.8])for(const z of [minZ+2.2,maxZ-2.2]){
+      if(!pointInRing(x,z,ring)||Math.abs(x-cx)<2||Math.abs(z-cz)<1.6)continue;
+      box(x,.07,z,2.8,.14,1.12,0x8b806c);
+      garden.push([x,z,1.4,.56]);
+      for(const dx of [-.88,0,.88])plants.bush(x+dx,.46,z,.94,.64,.95,0x487548);
+    }
+    plants.finish(root);
+    if(!openCourt&&!lib)continue;
     for(let i=1;i<ring.length;i++){
       const [a,b]=ring[i-1],[c,d]=ring[i],n=Math.ceil(Math.hypot(c-a,d-b)/1.65);
-      for(let l=0;l<levels;l++){
-        if(p.court&&!l&&b===court.maxZ&&d===court.maxZ)continue;
+      if(training){
+        const spans=Math.ceil(n/4)|1;
+        for(let j=0;j<spans;j++){
+          const x=a+(c-a)*j/spans,z=b+(d-b)*j/spans;
+          box(x,levels*H/2,z,.38,levels*H,.38,wall);
+          garden.push([x,z,.19,.19]);
+        }
+      }
+      for(let l=1;l<levels;l++){
         for(const h of [.12,.58,1.1])box((a+c)/2,l*H+h,(b+d)/2,Math.abs(c-a)+.08,h===.12?.24:.07,Math.abs(d-b)+.08,h===.12?wall:steel);
         for(let j=0;j<n;j++)box(a+(c-a)*j/n,l*H+.55,b+(d-b)*j/n,.07,1.1,.07,steel);
       }
@@ -345,7 +371,7 @@ export function createStoreys(item,hall){
     const [a,b]=ring[i-1],[c,d]=ring[i];
     const u=(a+c)/2,v=(b+d)/2;
     if(gym&&Math.abs(u-x)<.01)continue; // Open gallery facing the badminton hall.
-    if(court&&u>=court.minX-.01&&u<=court.maxX+.01&&v>=court.minZ-.01&&v<=court.maxZ+.01)continue;
+    if(courts.some(r=>distanceToRing(u,v,r)<.01))continue;
     const side=lib?Math.abs(u-x)<=30.01&&v>=z-24.01:
       !gym&&Math.abs(p.across(u,v))<=p.w+.01&&p.outward(u,v)>=-p.d-.01;
     const w=Math.abs(c-a)+.06,depth=Math.abs(d-b)+.06;
@@ -509,10 +535,9 @@ export function createStoreys(item,hall){
     return ground+rise+H*clamp(Math.round(((Number.isFinite(y)?y:deck)-ground-rise)/H),levels-2);
   }
   const annex=(a,b)=>food&&a<bounds.minX&&a>=bounds.minX-10&&b>=bounds.maxZ-3.5&&b<=bounds.maxZ+1.5;
-  const inGarden=(a,b)=>id===7&&a>=court.minX&&a<=court.maxX&&b>=court.minZ&&b<=court.maxZ;
   function floor(a,b,y){
     if(gym&&p.outward(a,b)>0&&p.across(a,b)<p.corner)return hall.floor(a,b,y);
-    if(inGarden(a,b))return ground;
+    if(near(a,b)&&inGarden(a,b))return ground;
     if(id===7&&b>=p.z)return approach(p,a,b);
     if(annex(a,b))return ground;
     if(food&&index(y)===0&&p.doors.some(d=>Math.abs(d.across(a,b))<1.65&&Math.abs(d.outward(a,b))<.3))return ground;
@@ -524,7 +549,7 @@ export function createStoreys(item,hall){
     if(inside(a,b)&&((!atrium&&index(y)!==entry)||!reserved(a,b)))return stairs(a,b,y)??ground+index(y)*H;
   }
   const hits=(list,a,b,r)=>list.some(([u,v,w,d])=>Math.abs(a-u)<w+r&&Math.abs(b-v)<d+r);
-  return {dormId:residence?id:null,trainingId:training?id:null,rooms,roomsAt:training?l=>labFloor(l).list:roomsAt,stair,flights,levels,ground,H,floor,
+  return {buildingId:id,dormId:residence?id:null,trainingId:training?id:null,rooms,roomsAt:lab?l=>labFloor(l).list:roomsAt,stair,flights,levels,ground,H,floor,
     blocked(a,b,r,y){
       if(!near(a,b))return false;
       const first=index(y)===entry;
@@ -540,9 +565,10 @@ export function createStoreys(item,hall){
       const link=port||cluster&&p.links.some(d=>Math.abs(d.across(a,b))<1.65-r&&Math.abs(d.outward(a,b))<1);
       const sharedPass=p.shared&&first&&Math.abs(b-z)<1&&a>x+.5&&a<x+p.d-.5;
       const passage=first&&p.passage&&Math.abs(a-p.passage.x)<1.68-r&&Math.abs(b-p.passage.z)<1;
-      if(first&&id===7&&hits(garden,a,b,r))return true;
-      if(!passage&&!sharedPass&&!link&&!lower&&!opening&&!court&&hits(first&&id===7?outerEdges:edges,a,b,r))return true;
-      if(!inside(a,b))return false;
+      const atGrade=index(y)===0;
+      if(atGrade&&hits(garden,a,b,r))return true;
+      if(!passage&&!sharedPass&&!link&&!lower&&!opening&&!court&&hits(atGrade?outerEdges:edges,a,b,r))return true;
+      if(!inside(a,b))return !atGrade&&inGarden(a,b);
       if(!first&&(atrium?reserved(a,b):hits(upperBlocks,a,b,r)))return true;
       const step=stairs(a,b,y);
       if(step!=null&&Number.isFinite(y)&&Math.abs(step-y)>.38)return true;
@@ -550,6 +576,7 @@ export function createStoreys(item,hall){
     },
     ceiling(a,b,y){
       if(!near(a,b))return Infinity;
+      if(inGarden(a,b))return Infinity;
       if(index(y)===entry&&hall?.floor(a,b,y)!=null)return hall.ceiling(a,b,y);
       const h=floor(a,b,y);
       return h==null?Infinity:h+H-.16;
@@ -586,6 +613,7 @@ export function createStoreys(item,hall){
         const label=hall?.update(pos,y);
         if(label)return label;
       }
+      if(inGarden(pos.x,pos.z))return item.name+' · 中庭';
       if(!inside(pos.x,pos.z))return '';
       if(lab){
         const room=labFloor(l).list.find(r=>Math.abs(pos.x-r.x)<r.w/2&&(pos.z-r.z)*r.dir>=0&&(pos.z-r.z)*r.dir<r.d);

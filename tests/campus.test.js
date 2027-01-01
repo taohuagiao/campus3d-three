@@ -57,7 +57,7 @@ test('顶点、纹理坐标和实例变换均为有限值',()=>{
 });
 
 import { TourControls } from '../src/controls.js';
-import { pointInPolygon } from '../src/geo.js';
+import { pointInPolygon,ringBounds } from '../src/geo.js';
 import { views } from '../src/visits.js';
 import { gate, track, statue, pavilion, eastGate, climb, hillLanding } from '../src/survey.js';
 
@@ -1043,7 +1043,7 @@ test('教学楼和一饭堂常开，商铺区与主餐厅的连接门双向可�
   assert.equal(dining.floor(-339.5,46.65,third),undefined);
 });
 
-test('教学楼七处楼梯，林侧三扇门下穿连廊，铁丝网其余部分阻挡步行',()=>{
+test('教学楼七处楼梯，林侧连廊各跨开放，仅结构柱阻挡步行',()=>{
   const {plans,gates}=campus.teaching;
   assert.deepEqual(plans.map(p=>p.stairs.length),[1,2,2,2]);
   const {left,right}=plans[0];
@@ -1051,26 +1051,32 @@ test('教学楼七处楼梯，林侧三扇门下穿连廊，铁丝网其余部�
     for(let x=left-2;x<right+8;x+=.2){
       assert.ok(!collides(campus.obstacles,x,z,i===2?1.65:.75,0),[x,z].join());
     }
-    if(i<2)assert.ok(collides(campus.obstacles,right,plans[i].s+1,.4,0));
+    const start=plans[i].s,span=plans[i+1].n-start;
+    const bays=Math.max(1,Math.floor(span/5.2));
+    for(let k=0;k<bays;k++){
+      const mid=start+(k+.5)*span/bays;
+      assert.ok(!collides(campus.obstacles,right,mid,.4,0));
+      assert.ok(collides(campus.obstacles,right-.26,start+k*span/bays,.4,0));
+    }
   }
 });
 
-test('二教北廊与一教相向，庭院西门常开，砖柱护栏不可穿越',()=>{
+test('二教北廊与一教相向，庭院西侧全宽通行',()=>{
   const [north,south]=campus.teaching.plans;
   assert.ok(south.item.entrance[1]<south.n);
   const x=north.west+.15;
-  assert.ok(campus.teaching.blocked(x,north.s+4,.4,0));
+  for(let z=north.s+1;z<south.n-1;z+=.4)assert.ok(!campus.teaching.blocked(x,z,.4,0));
   for(let u=x-4;u<x+4;u+=.25)
     assert.ok(!collides(campus.obstacles,u,south.n-2.45,.75,0));
 });
 
-test('智慧广场西门贯通，三教朝向广场，铁栏两侧阻挡步行',()=>{
+test('智慧广场西门贯通，三教朝向广场，西侧无围网与残留碰撞',()=>{
   const [,north,south]=campus.teaching.plans;
   const west=north.west+.4;
   assert.ok(south.item.entrance[1]<south.n);
   for(let x=west-4;x<south.left;x+=.3)
     assert.ok(!collides(campus.obstacles,x,-85.06,.75,0),String(x));
-  for(const z of [-90,-77])assert.ok(campus.teaching.blocked(west,z,.4,0));
+  for(const z of [-90,-77])assert.ok(!campus.teaching.blocked(west,z,.4,0));
 });
 
 test('热血运动场宿舍门廊接平，停车带平坦，楼间车道可通行',()=>{
@@ -1624,4 +1630,37 @@ test('六至九号实训楼统一外墙，分专业排布，逐层门洞与中�
     assert.equal(names.length,new Set(names).size);
     area.update(null,0);
   }
+});
+
+test('全部内院首层连通，楼上保留防护，院内无乔木',()=>{
+  const trees=[],mat=new THREE.Matrix4();
+  campus.group.updateMatrixWorld(true);
+  campus.group.traverse(node=>{
+    if(!['植被 · tree','植被 · palm'].includes(node.name))return;
+    for(let i=0;i<node.count;i++){
+      node.getMatrixAt(i,mat);
+      mat.premultiply(node.matrixWorld);
+      trees.push([mat.elements[12],mat.elements[14]]);
+    }
+  });
+  let count=0;
+  for(const area of campus.interiors.filter(a=>a.buildingId)){
+    const item=campus.itemMap.get('building-'+area.buildingId);
+    for(const ring of item.layout.main.slice(1)){
+      const {cx,cz}=ringBounds(ring);
+      count++;
+      assert.ok(!trees.some(([x,z])=>pointInPolygon(x,z,[ring])),item.name);
+      assert.equal(area.floor(cx,cz,area.ground),area.ground);
+      assert.equal(area.ceiling(cx,cz,area.ground),Infinity);
+      // Sample real edges, including the return of the L-shaped chemistry court.
+      const sides=ring.slice(1).map(([x,z],i)=>[(ring[i][0]+x)/2,(ring[i][1]+z)/2]);
+      const openings=sides.filter(([x,z])=>!area.blocked(x,z,.44,area.ground));
+      assert.ok(openings.length>=2,item.name);
+      for(const [x,z] of openings){
+        assert.equal(area.floor(x,z,area.ground),area.ground);
+        assert.ok(area.blocked(x,z,.44,area.ground+area.H),item.name);
+      }
+    }
+  }
+  assert.equal(count,11);
 });

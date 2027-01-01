@@ -6,7 +6,7 @@ import * as T from 'three';
 import {canteenDoor,local} from './survey.js';
 import {pointInPolygon,ringBounds} from './geo.js';
 import {terraceHeight} from './terraces.js';
-import {builder,paint,lit,sign,round} from './indoor-kit.js';
+import {builder,lit,sign} from './indoor-kit.js';
 
 // Local +Z points outside. Pick the exposed elevation, not the joint between
 // paired dorm blocks. The two elevated entries use their existing landings.
@@ -313,10 +313,6 @@ export function hallAccess(p,props){
       const u=across(x,z),v=outward(x,z);
       if(p.gate?.blocked(u,v,r))return true;
       if(Math.abs(u)>w+1||v>1.6||v< -d-1&&!p.court)return false;
-      if(p.court&&v< -d){
-        if(z<p.court.minZ||Math.abs(u)>10.5)return false;
-        if(z<p.court.minZ+1+r||Math.abs(u)>9.95-r)return true;
-      }
       if(p.id!==7&&Math.abs(u)>1.62-r&&Math.abs(u)<1.86+r&&v>-.44-r)return true;
       return solids.some(([a,b,l,h])=>Math.abs(u-a)<l+r&&Math.abs(v-b)<h+r);
     },
@@ -332,46 +328,11 @@ export function hallAccess(p,props){
 }
 
 function computerCourt({box,block,text,p}){
-  const {w,d,court,z}=p;
-  const back=court.minZ-z+1,mid=(back-d)/2,len=-back-d;
+  const {w,d}=p;
   const terra=0xb66551;
-  // The door through the training room leads to the existing open light well.
-  for(const s of [-1,1]){
-    block(s*(w+1.65)/2,1.93,-d,w-1.65,3.86,.19,white);
-    box(s*9.88,2.06,mid,.19,4.1,len,white);
-    for(let j=0;j<5;j++){
-      const y=j*4.4;
-      box(s*8.74,y,mid,2.5,.18,len,white);
-      if(j)box(s*7.58,y+.52,mid,.17,1.02,len,white);
-      for(let k=0;k<5;k++)box(s*7.63,y+2.2,back+k*len/4,.33,4.4,.38,white);
-      if(j){
-        box(s*7.58,y+1.18,mid,.065,.063,len,steel);
-        box(0,y,back+1.3,15.3,.21,2.55,white);
-        box(0,y+.51,back+2.5,15.4,1,.2,white);
-        box(0,y+1.15,back+2.5,15.4,.07,.065,steel);
-      }
-    }
-    for(let k=0;k<4;k++){
-      const x=s*(1.14+2*k);
-      box(x,10.8,back+2.42,.34,21.6,.39,white);
-    }
-    for(let i=0;i<3;i++){
-      const x=s*4.7,v=mid+3.2*(i-1);
-      block(x,.21,v,3.29,.42,3.16,0x69944d);
-      box(x,2.14,v,.23,4.2,.23,wood,paint,0,0,0,round);
-      for(let k=0;k<11;k++){
-        const t=k*2.4;
-        box(x+Math.cos(t)*.83,3.2+.16*k,v+Math.sin(t)*.83,.83,.19,2.72,
-          [0x477335,0x5d983f,0x26733a][k%3],paint,0,Math.PI/2-t,.6,newLeaf);
-      }
-    }
-  }
+  // The reading corner opens directly onto the shared courtyard floor.
+  for(const s of [-1,1])block(s*(w+1.65)/2,1.93,-d,w-1.65,3.86,.19,white);
   box(0,3.46,-d,3.3,1,.19,white);
-  box(0,-.11,mid,20,.22,len,0xcfcabb);
-  box(0,2,back,20,4,.15,white);
-  for(let i=0;i<114;i++)box(-9.89+i*.175,1.95,back+2.45,.025,3.9,.025,steel);
-  for(const y of [1,2.25,3.68])box(0,y,back+2.45,20,.042,.047,steel);
-  p.solids.push([0,back+2.45,10,.08]);
   // Shared reading table and books in the courtyard.
   const x=-5.7;
   block(x,.76,-17,3.96,.09,1.01,wood);
@@ -389,4 +350,3 @@ function computerCourt({box,block,text,p}){
     [white,terra,blue,0x83bace,0xe4bf79][(i+2*k)%5]);
   text(x,2.85,-19.18,2.81,.54,'读书时光');
 }
-const newLeaf=new T.DodecahedronGeometry(.5);

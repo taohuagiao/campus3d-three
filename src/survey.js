@@ -58,6 +58,7 @@ function entryOutline(){
 }
 export const lakePlaza = local(738,769);
 const ascent = [[819,700],[866,661],landmarks[5]];
+export const summitRadius=9.35;
 export const climb = ascent.map(p=>local(...p));
 const radiusPx=14;
 export const hillLanding={
@@ -459,6 +460,7 @@ export function registerCampus(source) {
     if(slabs.has(p.id))p.trailFinish='steppingStone';
     if(p.id==='survey-meadow-pad'||p.id==='survey-hill-circle')p.trailFinish='concrete';
   }
-  preparePaving(geo,lonLatToPixel,pixelToLonLat,strip);
+  const rim=oval(...landmarks[5],(summitRadius-.04)/(local(1,0).x-local(0,0).x));
+  preparePaving(geo,lonLatToPixel,pixelToLonLat,strip,[[...rim,rim[0]]]);
   return geo;
 }

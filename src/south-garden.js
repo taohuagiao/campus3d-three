@@ -1,5 +1,5 @@
 import * as T from 'three';
-import {climb,hillLanding} from './survey.js';
+import {climb,hillLanding,summitRadius} from './survey.js';
 import {seeded} from './vegetation.js';
 import {sign} from './architecture.js';
 import {texture} from './indoor-kit.js';
@@ -155,7 +155,7 @@ export function summitDeck(pavilion,obstacles,batch,stone,gold){
   const {x,y,z}=pavilion.position,phase=Math.atan2(landing.z-z,landing.x-x)-2*Math.PI/3;
   pavilion.rotation.y=-phase;
   const axis=Math.PI/3,apothem=Math.cos(axis/2);
-  const tiers=[[9.35,.32],[5.16,.48],[4.81,.64],[4.46,.8]];
+  const tiers=[[summitRadius,.32],[5.16,.48],[4.81,.64],[4.46,.8]];
   let base=0;
   for(const [r,top] of tiers){
     const g=new T.CylinderGeometry(r,r,top-base,base?6:72);
