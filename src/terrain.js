@@ -1,3 +1,4 @@
+import {request} from './resources.js';
 import {turf} from './vegetation.js';
 import { terraceHeight } from './terraces.js';
 import { gate, streetBeds, local } from './survey.js';
@@ -60,15 +61,9 @@ export async function loadTerrain({
   metaUrl = './data/terrain.json',
   binUrl = './data/terrain.bin',
 } = {}) {
-  const [metaResponse, binResponse] = await Promise.all([
-    fetch(metaUrl),
-    fetch(binUrl),
-  ]);
-  if (!metaResponse.ok) throw new Error(`地形元数据加载失败 (HTTP ${metaResponse.status})`);
-  if (!binResponse.ok) throw new Error(`地形高度数据加载失败 (HTTP ${binResponse.status})`);
   const [meta,buffer] = await Promise.all([
-    metaResponse.json().then(value=>{onResource();return value}),
-    binResponse.arrayBuffer().then(value=>{onResource();return value}),
+    request(metaUrl,r=>r.json()).then(value=>{onResource();return value}),
+    request(binUrl,r=>r.arrayBuffer()).then(value=>{onResource();return value}),
   ]);
   const width = Number(meta.width);
   const height = Number(meta.height);

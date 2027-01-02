@@ -1,3 +1,4 @@
+import {request} from './resources.js';
 import {mountLobby} from './net-lobby.js';
 import {qualityControl} from './render/quality.js';
 import {terrainTiles,splitOutdoor} from './render/batches.js';
@@ -52,11 +53,18 @@ async function stage(value,label) {
   if (!document.hidden) await new Promise(resolve=>requestAnimationFrame(()=>setTimeout(resolve,0)));
 }
 
-function modelProgress(done,total,failed) {
-  const badge=$('#model-progress');
-  badge.hidden=done===total && !failed;
-  badge.textContent=done===total ? '已保留基础建筑 '+failed+' 栋' : '加载建筑细节  '+done+' / '+total;
-  if(done===total && failed)setTimeout(()=>{badge.hidden=true},4500);
+let lastReport=0;
+function modelProgress(done,total,failed,bytes) {
+  const now=performance.now();
+  if(done!==total&&now-lastReport<150)return;
+  lastReport=now;
+  const badge=$('#model-progress'),complete=done===total;
+  badge.hidden=complete&&!failed;
+  $('#model-status').textContent=complete
+    ? failed+' 栋保留基础外观'
+    : '建筑细节 '+done+' / '+total+' · '+(bytes/1048576).toFixed(1)+' MiB';
+  $('#retry-models').hidden=!complete||!failed;
+  if(complete&&failed)badge.classList.remove('collapsed');
 }
 
 async function setupScene(geojson, terrain) {
@@ -112,9 +120,20 @@ async function setupScene(geojson, terrain) {
   });
   // Register the promise before qualityControl subscribes. Let the first
   // render submit before starting the detailed building requests.
+  const point=new THREE.Vector3();
   let startBuildings;
   campus.buildingsReady = new Promise(resolve=>{
-    startBuildings=()=>resolve(loadBuildings(campus, renderer, modelProgress));
+    startBuildings=()=>resolve(loadBuildings(campus, renderer, modelProgress,{
+      limit:touch?2:3,
+      score(config){
+        const target=controls.transition?.to.position??lens.position;
+        const distance=Math.hypot(config.x-target.x,config.z-target.z);
+        if(config.id==='main-gate'&&controls.mode==='overview'&&!controls.transition)return -1;
+        point.set(config.x,config.elevation+8,config.z).project(lens);
+        const visible=Math.abs(point.x)<=1.1&&Math.abs(point.y)<=1.1&&Math.abs(point.z)<=1;
+        return distance+(visible||controls.transition||distance<65?0:140);
+      }
+    }));
   });
   const touch=matchMedia('(pointer: coarse)').matches;
 
@@ -235,9 +254,12 @@ async function setupScene(geojson, terrain) {
     renderer.render(scene, lens);
     if(firstFrame){
       firstFrame=false;
-      progress(100,'校园已就绪');
+      progress(100,'已可漫游');
       $('#loading').hidden=true;
       startBuildings();
+      $('#retry-models').onclick=campus.retryBuildings;
+      window.addEventListener('online',campus.retryBuildings);
+      $('#model-status').onclick=()=>$('#model-progress').classList.toggle('collapsed');
       requestAnimationFrame(async()=>{
         await updateWalker.restore();
         const warm=()=>walker.preload();
@@ -747,10 +769,7 @@ async function boot() {
     progress(1,'读取地图与地形  0 / 3');
     const [terrain, data] = await Promise.all([
       loadTerrain({onResource}),
-      fetch('./data/campus.geojson').then(response=>{
-        if(!response.ok)throw new Error(`校园数据加载失败 (HTTP ${response.status})`);
-        return response.json();
-      }).then(data=>{onResource();return data}),
+      request('./data/campus.geojson',r=>r.json()).then(data=>{onResource();return data}),
     ]);
     const geojson = registerCampus(data);
     await setupScene(geojson, terrain);

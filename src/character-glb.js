@@ -1,3 +1,4 @@
+import {glb} from './resources.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import { Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
@@ -10,9 +11,7 @@ const pending=new Map();
 export function loadCharacterBytes(url){
   if(byteCache.has(url))return byteCache.get(url);
   if(!pending.has(url)){
-    const request=fetch(url).then(async(response)=>{
-      if(!response.ok)throw new Error(`角色资源加载失败 ${url} (HTTP ${response.status})`);
-      const buffer=await response.arrayBuffer();
+    const request=glb(url).then(buffer=>{
       byteCache.set(url,buffer);
       pending.delete(url);
       return buffer;

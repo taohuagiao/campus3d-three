@@ -1,3 +1,4 @@
+import {glb,scheduled} from './resources.js';
 import {buildingFinish,shadowReceiver,sharedReflection} from './render/finishes.js';
 import { dormRange, dormImages } from './dorm-render.js';
 import { LoadingManager } from 'three';
@@ -52,7 +53,7 @@ function release(root) {
   }
 }
 
-async function mount(item, config, campus, renderer, images) {
+async function mount(item, config, campus, renderer, images, progress, yieldFrame) {
   const parent = config.legacy ? campus.group : item.group;
   const old = config.legacy ?? parent.children.filter(node => !config.retain?.includes(node.name));
   if (config.fallback?.trim) {
@@ -69,7 +70,11 @@ async function mount(item, config, campus, renderer, images) {
     if (config.dorm) images(loader.manager);
     let missing = false;
     loader.manager.onError = () => { missing = true; };
-    model = (await loader.loadAsync(globalThis.offlineTeaching?.[config.url] ?? config.url)).scene;
+    const url=globalThis.offlineTeaching?.[config.url]??config.url;
+    const bytes=await glb(url,progress);
+    await yieldFrame();
+    model=(await loader.parseAsync(bytes,config.url.slice(0,config.url.lastIndexOf('/')+1))).scene;
+    await yieldFrame();
     const meshes = [];
     model.traverse(node => {
       if (!node.isMesh) return;
@@ -152,20 +157,50 @@ async function mount(item, config, campus, renderer, images) {
   }
 }
 
-export function loadBuildings(campus, renderer, onProgress) {
+export function loadBuildings(campus, renderer, onProgress, {limit=3,score=()=>0}={}) {
   const images=dormImages();
   const assets=[...buildings, ...teachingAssets(campus), ...dormAssets(campus), ...diningAssets(campus), ...gateAssets(campus)];
   const items=assets.map(config=>config.item ?? campus.itemMap.get(config.id));
   const total=items.filter(Boolean).length;
-  let done=0, failed=0;
-  onProgress?.(0,total,0);
-  return Promise.all(assets.map(async (config,index) => {
-    const item=items[index];
-    if (!item) return;
-    item[pending] ??= mount(item, config, campus, renderer, images);
+  const sizes=new Map(),failed=new Set();
+  let done=0,bytes=0,frame=Promise.resolve();
+  // Only one new parse or scene attachment starts per scheduling slot.
+  function yieldFrame(){
+    frame=frame.then(()=>new Promise(resolve=>setTimeout(resolve,16)));
+    return frame;
+  }
+  const report=()=>onProgress?.(done,total,failed.size,bytes);
+  async function run(config){
+    const item=config.item??campus.itemMap.get(config.id);
+    if(!item)return;
+    const progress=size=>{
+      bytes+=size-(sizes.get(config)??0);
+      sizes.set(config,size);
+      report();
+    };
+    item[pending]??=mount(item,config,campus,renderer,images,progress,yieldFrame);
     const dispose=await item[pending];
-    if (!dispose) failed++;
-    onProgress?.(++done,total,failed);
+    if(!dispose)failed.add(config);
+    done++;
+    report();
     return dispose;
-  }));
+  }
+  const ready=scheduled(assets,limit,score,run);
+  let retrying=false;
+  campus.retryBuildings=async()=>{
+    if(retrying||done!==total||!failed.size)return;
+    retrying=true;
+    const retry=[...failed];
+    failed.clear();
+    done-=retry.length;
+    report();
+    try{
+      const results=await ready;
+      await scheduled(retry,limit,score,async config=>{
+        results[assets.indexOf(config)]=await run(config);
+      });
+    }finally{retrying=false}
+  };
+  report();
+  return ready;
 }

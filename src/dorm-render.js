@@ -1,3 +1,4 @@
+import {request} from './resources.js';
 import { BoxGeometry, Group, ImageLoader, InstancedMesh, Matrix4, Texture, Vector3 } from 'three';
 
 // One image request and decode per finish within a campus load. The GLTF
@@ -7,7 +8,11 @@ export function dormImages() {
   const loader=new ImageLoader();
   return manager=>manager.addHandler(/^dorm-textures\//,{
     load(url,done,progress,fail){
-      if(!images.has(url))images.set(url,loader.loadAsync(url));
+      if(!images.has(url))images.set(url,request(url,async response=>{
+        const objectURL=URL.createObjectURL(await response.blob());
+        try{return await loader.loadAsync(objectURL)}
+        finally{URL.revokeObjectURL(objectURL)}
+      }).catch(error=>{images.delete(url);throw error}));
       images.get(url).then(image=>{
         const texture=new Texture(image);
         texture.needsUpdate=true;

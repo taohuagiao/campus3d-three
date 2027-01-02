@@ -135,7 +135,11 @@ body.mode-pending #vertical-keys{transform:translateX(calc(100% + 32px))}
 #load-progress::-webkit-progress-value{background:linear-gradient(90deg,#007872,#21b599);border-radius:8px}
 #load-progress::-moz-progress-bar{background:var(--blue)}
 #load-retry{margin-top:10px;background:var(--blue);color:white;padding:8px 18px;border-radius:10px}
-#model-progress{position:fixed;z-index:3;left:50%;transform:translateX(-50%);bottom:76px;pointer-events:none;white-space:nowrap;border-radius:20px;background:#153c3de6;color:white;padding:6px 14px;font-size:12px;font-variant-numeric:tabular-nums}
+#model-progress{position:fixed;z-index:3;right:16px;bottom:82px;background:#153c3de6;color:white;border-radius:18px;font-size:12px;font-variant-numeric:tabular-nums}
+#model-progress button{background:none;color:inherit;padding:8px 12px;font:inherit}
+#model-progress.collapsed #model-status{font-size:0}
+#model-progress.collapsed #model-status::after{content:"加载中";font-size:12px}
+#retry-models{text-decoration:underline}
 
 #walk-actions{display:none;position:absolute;left:50%;translate:-50% 0;bottom:var(--edge);align-items:center;padding:5px;gap:2px}
 body[data-mode=walk] #walk-actions{display:flex}
