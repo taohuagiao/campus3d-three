@@ -187,7 +187,7 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
   }
 }
 
-function buildBuildingFeature(feature, group, materials, interactiveMeshes, obstacles, terrain, batch, editable) {
+function buildBuildingFeature(feature, group, materials, interactiveMeshes, obstacles, terrain, batch, editable, glassSample=false) {
   const props = feature.properties;
   const height = Math.max(1, Number(props.height) || 12);
   const category = props.category in CATEGORY_COLORS ? props.category : 'other';
@@ -207,6 +207,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
   const baseBounds=ringBounds(parts[0][0]);
   const baseY=terraceHeight(baseBounds.cx,baseBounds.cz);
   const plan=entryPlan(props,parts,baseY);
+  if(glassSample&&plan?.id===29)plan.glassSample=true;
   if(plan?.id===18)plan.branch=parts.find(part=>part!==plan.main);
   for (const [index,rings] of polygonRings(feature.geometry).entries()) {
     const shape = makeShape(rings);
@@ -265,6 +266,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
       // Storeys supplies the glazed facade around the original roof.
       geometry.groups[1].count=0;
     }
+    if(plan?.glassSample)geometry.groups[1].count=0;
     if(props.id==='building-25')openLibraryFacade(geometry,solid);
     // Open the ground-floor returns of the fallback shell as well as its
     // reverse-side lining. Keep the original exterior and roof triangles.
@@ -482,7 +484,7 @@ export function buildCampus(...args) {
   return step.value;
 }
 
-export function* campusSteps(geojson, terrain, { editable=false }={}) {
+export function* campusSteps(geojson, terrain, { editable=false,glassSample=false }={}) {
   const group = new THREE.Group();
   group.name = 'campus';
   const materials = buildingMaterials(Object.keys(CATEGORY_COLORS));
@@ -547,7 +549,7 @@ export function* campusSteps(geojson, terrain, { editable=false }={}) {
       diningHall || (indoor && feature.properties.category==="school") ? [] : obstacles,
       terrain,
       batch,
-      editable || diningHall || feature.properties.id==='building-27',
+      editable || diningHall || feature.properties.id==='building-27',glassSample,
     );
     if (item) items.push(item);
   }

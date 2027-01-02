@@ -91,7 +91,8 @@ async function setupScene(geojson, terrain) {
   scene.add(terrainTiles(terrainMesh));
 
   await stage(30,'铺设校园道路与广场');
-  const steps=campusSteps(geojson,terrain);
+  const glassSample=new URLSearchParams(location.search).get('glass')==='29';
+  const steps=campusSteps(geojson,terrain,{glassSample});
   let lastPaint=performance.now();
   let step=steps.next();
   while(!step.done) {
@@ -603,6 +604,9 @@ function setupInterface(renderer, scene, camera, controls, campus, geojson, acti
 
 
   const courtViews={
+    'glass-south':[[375,9,90],[376,10,73]],
+    'glass-side':[[358,12,82],[369,12,73]],
+    'glass-room':[[369.6,5.9,70],[369.6,5.8,73.3]],
     'power-lane':[[46.96,12.55,-60],[46.96,11.9,-140]],
     'square-end':[[18.6,6.9,-194],[19.7,6.55,-180]],
     'power-stairs':[[44.5,7.95,-40],[46.2,8.76,-53]],

@@ -1,3 +1,4 @@
+import {sampleWindows} from './render/sample-windows.js';
 import {academicPlan} from './academic-center.js';
 import {trainingFloor,equipLab,trainingFinish} from './training-rooms.js';
 import {stairRails} from './stair-rails.js';
@@ -370,8 +371,9 @@ export function createStoreys(item,hall){
       }
     }
   }
+  if(p.glassSample)root.add(sampleWindows(bounds,levels,H,p));
   if(residence)box=lining.box;
-  if(!cluster&&!food&&!openCourt)for(const polygon of outline)for(const ring of polygon)for(let i=1;i<ring.length;i++){
+  if(!p.glassSample&&!cluster&&!food&&!openCourt)for(const polygon of outline)for(const ring of polygon)for(let i=1;i<ring.length;i++){
     const [a,b]=ring[i-1],[c,d]=ring[i];
     const u=(a+c)/2,v=(b+d)/2;
     if(academic){
