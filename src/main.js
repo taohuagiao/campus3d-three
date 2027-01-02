@@ -91,8 +91,7 @@ async function setupScene(geojson, terrain) {
   scene.add(terrainTiles(terrainMesh));
 
   await stage(30,'铺设校园道路与广场');
-  const glassSample=new URLSearchParams(location.search).get('glass')==='29';
-  const steps=campusSteps(geojson,terrain,{glassSample});
+  const steps=campusSteps(geojson,terrain);
   let lastPaint=performance.now();
   let step=steps.next();
   while(!step.done) {

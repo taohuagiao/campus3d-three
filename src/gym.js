@@ -1,3 +1,4 @@
+import {glazing} from './render/glass.js';
 import * as T from 'three';
 import {ringBounds} from './geo.js';
 import {hoop,netPanel} from './sports.js';
@@ -33,7 +34,7 @@ function entrance({box,block,text,p},name,glass){
   }
   for(const s of [-1,1]){
     block(s*3.12,2,.35,2.88,4,.96,0xb8654b);
-    box(s*3.08,1.54,.85,1.77,2.72,.08,0x345461);
+    box(s*3.08,1.54,.85,1.77,2.72,.08,0xffffff,glazing);
     for(const y of [.19,1.24,2.86])box(s*3.08,y,.91,1.8,.05,.055,steel);
     box(s*3.08,1.54,.91,.06,2.72,.055,steel);
     box(s*1.65,1.45,.32,.1,2.9,1.12,steel);
@@ -158,19 +159,19 @@ function basketball({box,block,p}){
     p.solids.push([x,mid+s*15.225,.56,.56]);
     for(let j=-4;j<=4;j++){
       const u=x+j*3.46,v=s>0?-.28:-p.d+.24;
-      box(u,3.84,v,2.12,6.83,.075,0xc8e3ed,lit);
+      box(u,3.84,v,2.12,6.83,.075,0xffffff,glazing);
       for(let a=-3;a<=3;a++)box(u+a*.31,3.84,v-s*.061,.03,6.83,.034,steel);
       for(let a=1;a<=7;a++)box(u,a,v-s*.05,2.14,a===5?.39:.045,.05,steel);
     }
   }
   for(let i=0;i<9;i++){
     const z=-2-i*3.67;
-    box(p.left+.23,3.86,z,.09,6.9,2.18,0xcbe2e9,lit);
+    box(p.left+.23,3.86,z,.09,6.9,2.18,0xffffff,glazing);
     for(let k=-3;k<=3;k++)box(p.left+.31,3.86,z+k*.32,.04,6.91,.035,steel);
     for(let k=1;k<=7;k++)box(p.left+.31,k,z,.04,k===5?.38:.045,2.2,steel);
     box(p.left+.47,2.45,z+1.45,.45,.14,.45,steel,paint,Math.PI/2,0,0,round);
     box(-3.14,6.54,z,.09,1.53,2.57,steel);
-    for(const a of [-1,1])box(-3.2,6.54,z+a*.61,.04,1.42,1.17,0x886c80);
+    for(const a of [-1,1])box(-3.2,6.54,z+a*.61,.04,1.42,1.17,0xffffff,glazing);
     if(i===2||i===6)block(-3.53,.24,z,.48,.48,2.74,0xc68c52);
   }
   line(x,mid,15,.05);

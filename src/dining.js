@@ -1,3 +1,4 @@
+import {entryGlass as glass} from './render/glass.js';
 import {garden} from './vegetation.js';
 import {parkedCar} from './parked-car.js';
 import * as T from 'three';
@@ -14,7 +15,6 @@ const along=(s,x)=>s.x-x;
 const onSteps=(x,z)=>stairs.find(s=>Math.abs(z-s.z)<width&&along(s,x)>0&&along(s,x)<depth);
 const level=y=>Number.isFinite(y)?T.MathUtils.clamp(Math.round((y-base)/H),0,2):0;
 const dark=0x292329, oak=0xc88655, pale=0xffdc9c, cream=0xf9efe4, aluminium=0xbcb3a6;
-const glass=new T.MeshBasicMaterial({color:0xc4edff,transparent:true,opacity:.115,depthWrite:false});
 const cone=new T.CylinderGeometry(.24,.5,1,16);
 const ring=new T.TorusGeometry(.68,.022,6,48);
 

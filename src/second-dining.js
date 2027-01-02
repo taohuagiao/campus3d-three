@@ -1,8 +1,8 @@
+import {glazing as pane} from './render/glass.js';
 import * as T from 'three';
 import {lit,sign,texture,round} from './indoor-kit.js';
 
 const inox=new T.MeshStandardMaterial({metalness:.26,roughness:.34,emissive:0x63676a});
-const pane=new T.MeshStandardMaterial({transparent:true,opacity:.21,roughness:.18,depthWrite:false});
 let floorMaterial;
 export function diningTile(){
   if(floorMaterial)return floorMaterial;

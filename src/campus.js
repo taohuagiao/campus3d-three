@@ -1,6 +1,6 @@
 import {summitDeck} from './south-garden.js';
 import {dressPond,dressWestLake,westLakeId} from './west-lake.js';
-import {garden,turf} from './vegetation.js';
+import {garden,turf,fitCanopies} from './vegetation.js';
 import {sportType} from './sports.js';
 import { dormSpan, dormFootprint } from './dorm-access.js';
 import {createStoreys} from './storeys.js';
@@ -187,7 +187,7 @@ function buildGroundLayer(feature, group, surface, terrain, index, roadMaterial,
   }
 }
 
-function buildBuildingFeature(feature, group, materials, interactiveMeshes, obstacles, terrain, batch, editable, glassSample=false) {
+function buildBuildingFeature(feature, group, materials, interactiveMeshes, obstacles, terrain, batch, editable) {
   const props = feature.properties;
   const height = Math.max(1, Number(props.height) || 12);
   const category = props.category in CATEGORY_COLORS ? props.category : 'other';
@@ -207,7 +207,6 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
   const baseBounds=ringBounds(parts[0][0]);
   const baseY=terraceHeight(baseBounds.cx,baseBounds.cz);
   const plan=entryPlan(props,parts,baseY);
-  if(glassSample&&plan?.id===29)plan.glassSample=true;
   if(plan?.id===18)plan.branch=parts.find(part=>part!==plan.main);
   for (const [index,rings] of polygonRings(feature.geometry).entries()) {
     const shape = makeShape(rings);
@@ -232,15 +231,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     const localRing = ringToLocal(rings[0]);
     outerRings.push(localRing);
     const solid=rings.map(ringToLocal);
-    if(parts[index]===plan?.main&&plan.id===30){
-      // Raise only the wall quads, retaining the roof and five full window rows.
-      const side=geometry.groups[1],{position,uv}=geometry.attributes;
-      const sill=plan.deck-baseY+(height-.56)/props.levels-.16-mesh.position.y;
-      for(let j=side.start;j<side.start+side.count;j++)if(position.getY(j)<.01){
-        position.setY(j,sill);
-        uv.setY(j,1);
-      }
-    }else if(parts[index]===plan?.main&&plan.id!==11)openHall(geometry,solid,plan,refined?0:.055);
+    if(parts[index]===plan?.main&&plan.id!==11&&plan.id!==30)openHall(geometry,solid,plan,refined?0:.055);
     if(plan?.links.length){
       const side=geometry.groups[1],pos=geometry.attributes.position;
       const indices=Array.from({length:side.start},(_,i)=>i);
@@ -266,7 +257,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
       // Storeys supplies the glazed facade around the original roof.
       geometry.groups[1].count=0;
     }
-    if(plan?.glassSample)geometry.groups[1].count=0;
+    if(plan?.id===29||plan?.id===30)geometry.groups[1].count=0;
     if(props.id==='building-25')openLibraryFacade(geometry,solid);
     // Open the ground-floor returns of the fallback shell as well as its
     // reverse-side lining. Keep the original exterior and roof triangles.
@@ -333,6 +324,7 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     anchor: new THREE.Vector3(center.x, box.max.y + 4, center.z),
     box,
     group: meshGroup,
+    footprints:parts,
     layout:plan??(props.id==='building-25'?{id:25,base:baseY,deck:4.7,main:parts[0]}:null),
     ...(plan&&!plan.indirect?hallAccess(plan,props):{}),
   };
@@ -484,7 +476,7 @@ export function buildCampus(...args) {
   return step.value;
 }
 
-export function* campusSteps(geojson, terrain, { editable=false,glassSample=false }={}) {
+export function* campusSteps(geojson, terrain, { editable=false }={}) {
   const group = new THREE.Group();
   group.name = 'campus';
   const materials = buildingMaterials(Object.keys(CATEGORY_COLORS));
@@ -549,7 +541,7 @@ export function* campusSteps(geojson, terrain, { editable=false,glassSample=fals
       diningHall || (indoor && feature.properties.category==="school") ? [] : obstacles,
       terrain,
       batch,
-      editable || diningHall || feature.properties.id==='building-27',glassSample,
+      editable || diningHall || feature.properties.id==='building-27',
     );
     if (item) items.push(item);
   }
@@ -639,6 +631,7 @@ export function* campusSteps(geojson, terrain, { editable=false,glassSample=fals
     if(a&&b)interiors.push(dormSpan(a,{...dormBridge,minZ:a.box.max.z,maxZ:b.box.min.z},()=>a.asset&&b.asset));
   }
   if(eight?.layout.branch)interiors.push(dormSpan(eight,ringBounds(eight.layout.branch[0]),()=>eight.asset));
+  fitCanopies(group,items);
   obstacles.interiors=interiors;
   function floorAt(x,z,feet) {
     for(const area of interiors){

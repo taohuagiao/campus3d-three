@@ -1,3 +1,4 @@
+import {glazing} from './render/glass.js';
 import {facade as palette} from './facade.js';
 import { terraceHeight } from './terraces.js';
 import { canteenDoor } from './survey.js';
@@ -6,10 +7,11 @@ import * as THREE from 'three';
 import { ringBounds, pointInRing } from './geo.js';
 
 // Dimensions are metres. Collect repeated parts before uploading one batch per shape.
-export function createBatch(group, label='') {
+export function createBatch(group, label='', paneColors) {
   const parts = new Map();
   const dummy = new THREE.Object3D();
   function add(shape, x, y, z, w, h, d, color, yaw = 0, pitch = 0, roll = 0, slope = 0) {
+    if(shape==='box'&&paneColors?.has(color))shape='glass';
     dummy.position.set(x, y, z);
     dummy.scale.set(w, h, d);
     dummy.rotation.set(pitch, yaw, roll, 'YXZ');
@@ -31,8 +33,8 @@ export function createBatch(group, label='') {
       };
       if(parts.has('column'))shapes.column=new THREE.CylinderGeometry(.5,.5,1,32);
       for (const [key, entries] of parts) {
-        const mesh = new THREE.InstancedMesh(shapes[key], new THREE.MeshLambertMaterial({ flatShading: key!=='column' }), entries.length);
-        mesh.castShadow = mesh.receiveShadow = true;
+        const mesh = new THREE.InstancedMesh(key==='glass'?shapes.box:shapes[key], key==='glass'?glazing:new THREE.MeshLambertMaterial({ flatShading: key!=='column' }), entries.length);
+        mesh.castShadow = mesh.receiveShadow = key!=='glass';
         mesh.name = label || key;
         mesh.userData.layer=label;
         entries.forEach(([matrix, color], i) => {
@@ -107,7 +109,9 @@ function facade(category) {
   map.wrapS = map.wrapT = THREE.RepeatWrapping;
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 4;
-  return new THREE.MeshLambertMaterial({ map });
+  const wall=new THREE.MeshLambertMaterial({map});
+  wall.userData.windowTexture=!dorm;
+  return wall;
 }
 
 export function buildingMaterials(categories) {

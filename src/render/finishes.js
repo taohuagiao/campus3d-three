@@ -1,3 +1,4 @@
+import {coatGlass,coatFacade} from './glass.js';
 import * as T from 'three';
 
 // A small linear radiance map. Three r174 caches its PMREM by source texture.
@@ -21,14 +22,15 @@ function reflection(){
 }
 
 const coatings={
-  glass:[.17,.12,.47],glazing:[.19,.1,.46],
   steel:[.39,.68,.65],brushedsteel:[.41,.74,.68],
   aluminium:[.36,.61,.57],frame:[.51,.31,.39],
   plaster:[.91,0],tile:[.68,0],brick:[.86,0],cement:[.93,0],porcelain:[.63,0]
 };
 export function buildingFinish(mat){
   if(!mat.isMeshStandardMaterial)return;
-  const coat=coatings[mat.name.split('/').pop().toLowerCase()];
+  const kind=mat.name.split('/').pop().toLowerCase();
+  if(['glass','glazing','laminated'].includes(kind))return coatGlass(mat,kind==='laminated');
+  const coat=coatings[kind];
   if(!Array.isArray(coat))return;
   const [rough,metal,amount]=coat;
   if(!mat.roughnessMap)mat.roughness=rough;
@@ -51,5 +53,7 @@ function soften(shader){
   shader.fragmentShader=shader.fragmentShader.replace('#include <shadowmap_pars_fragment>',shadowCode);
 }
 export function shadowReceiver(mat){
-  if(mat.isMeshLambertMaterial||mat.isMeshStandardMaterial)mat.onBeforeCompile=soften;
+  if(mat.userData?.windowTexture){
+    mat.onBeforeCompile=shader=>{soften(shader);coatFacade(shader)};
+  }else if(!mat.transparent&&(mat.isMeshLambertMaterial||mat.isMeshStandardMaterial))mat.onBeforeCompile=soften;
 }

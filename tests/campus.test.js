@@ -1717,3 +1717,49 @@ test('学术交流中心门厅、商铺与两端楼梯互通，二三层对应�
     assert.ok(!clear(door.x,door.z,1));
   }
 });
+
+test('建筑玻璃共享单次绘制材质，加载与阴影处理保留反射',async()=>{
+  const {sheetGlass,glazing}=await import('../src/render/glass.js');
+  const {buildingFinish,shadowReceiver}=await import('../src/render/finishes.js');
+  for(const id of [29,30]){
+    const frame=campus.itemMap.get('building-'+id).group.getObjectByName('落地窗框与玻璃');
+    assert.ok(frame?.children.some(m=>m.isInstancedMesh&&m.material===sheetGlass&&m.count>1));
+  }
+  for(const name of ['Dorm/glass','Dining/glass','Gate/glass','Glazing','Laminated','glass']){
+    const mat=new THREE.MeshStandardMaterial();
+    mat.name=name;
+    buildingFinish(mat);
+    shadowReceiver(mat);
+    assert.equal(mat.onBeforeCompile,glazing.onBeforeCompile);
+    assert.ok(mat.transparent&&!mat.depthWrite&&mat.forceSinglePass);
+  }
+});
+
+test('近远景树木和棕榈的枝叶不伸入建筑轮廓',()=>{
+  const walls=campus.items.flatMap(item=>(item.footprints??[]).map(rings=>
+    ({rings,id:item.id,...ringBounds(rings[0])})));
+  assert.equal(new Set(walls.map(w=>w.id)).size,31);
+  const m=new THREE.Matrix4(),v=new THREE.Vector3(),seen=new Set();
+  campus.group.updateMatrixWorld(true);
+  campus.group.traverse(mesh=>{
+    if(!mesh.isInstancedMesh||!['植被 · tree','植被 · palm'].includes(mesh.name))return;
+    seen.add(mesh.name);
+    const pos=mesh.geometry.attributes.position;
+    mesh.geometry.computeBoundingSphere();
+    const bounds=new THREE.Sphere();
+    for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,m);
+      m.premultiply(mesh.matrixWorld);
+      bounds.copy(mesh.geometry.boundingSphere).applyMatrix4(m);
+      const {center:{x,z},radius:r}=bounds;
+      for(const wall of walls){
+        if(x+r<wall.minX||x-r>wall.maxX||z+r<wall.minZ||z-r>wall.maxZ)continue;
+        for(let j=0;j<pos.count;j++){
+          v.fromBufferAttribute(pos,j).applyMatrix4(m);
+          if(pointInPolygon(v.x,v.z,wall.rings))assert.fail(wall.id+' '+mesh.name+' '+i);
+        }
+      }
+    }
+  });
+  assert.equal(seen.size,2);
+});

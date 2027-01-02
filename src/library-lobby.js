@@ -1,3 +1,4 @@
+import {entryGlass as glass} from './render/glass.js';
 import * as T from 'three';
 import {libraryDoor as origin} from './survey.js';
 import {builder,round,paint,lit,shade,sign} from './indoor-kit.js';
@@ -56,7 +57,6 @@ export function libraryInterior(item){
 export function buildLobby(parent){
   const {box,finish}=builder();
   const legacy=builder();
-  const glass=new T.MeshPhongMaterial({color:0xc2e7ff,transparent:true,opacity:.19,depthWrite:false});
   const floor=new T.MeshPhongMaterial({color:0xeee1c9,shininess:65,specular:0x938268});
   const leaf=new T.DodecahedronGeometry(.5);
   const solids=[];

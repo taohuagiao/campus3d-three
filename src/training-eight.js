@@ -1,3 +1,4 @@
+import {glazing} from './render/glass.js';
 import {garden} from './vegetation.js';
 import * as T from 'three';
 import {ringBounds} from './geo.js';
@@ -7,9 +8,6 @@ import {builder,texture,paint,round,lit} from './indoor-kit.js';
 // 04_实训楼.jpg and north gate panoramas. Bay spacing and pergola depth
 // are estimates. Local Y is relative to the entrance deck, like the stairs.
 const brick=new T.MeshStandardMaterial({roughness:.83});
-const glazing=new T.MeshStandardMaterial({
-  color:0x72969d,roughness:.26,transparent:true,opacity:.39,depthWrite:false
-});
 const enamel=new T.MeshStandardMaterial({metalness:.22,roughness:.49});
 
 export function trainingFacade(plan,levels,rise){
@@ -41,7 +39,7 @@ export function trainingFacade(plan,levels,rise){
         part(core,y+.72,.41,6.5,1.44,.22,white,finish);
         part(core,y+rise-.56,.41,6.5,1.12,.22,white,finish);
         for(const sign of [-1,1])part(core+sign*2.4,y+rise/2+.16,.41,1.7,rise-2.56,.22,white,finish);
-        part(core,y+rise/2+.16,.385,3.1,rise-2.56,.05,0x53606a);
+        part(core,y+rise/2+.16,.385,3.1,rise-2.56,.05,0xffffff,glazing);
         for(let k=-2;k<=2;k++)part(core+k*.76,y+rise/2+.16,.45,.055,rise-2.56,.09,bronze,enamel);
         part(core,y+rise-1.61,.45,3.1,.06,.09,bronze,enamel);
       }

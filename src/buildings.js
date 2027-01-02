@@ -9,6 +9,7 @@ const ivory=facade.ivory, cool='#eef1ed', tile='#b66750', pink='#c9826b',
   sandstone='#ddcbbb', shadow='#766961', steel='#7f939d', frame='#31434e', base='#998d82';
 const glazing=['#3a5563','#4b6875','#496372','#63818b','#445962','#355565','#516775'];
 export const glassColors=glazing;
+const paneColors=new Set(glazing);
 const pane=n=>glazing[Math.abs(n)%glazing.length];
 const libraryId='building-25';
 export const detailed=p=>p.id===libraryId || p.category==='school'||p.category==='dorm';
@@ -21,7 +22,7 @@ export function detailKit(group,editable){
   const batches=new Map();
   const layer=name=>{
     const key=editable?name:'外立面';
-    if(!batches.has(key))batches.set(key,createBatch(group,key));
+    if(!batches.has(key))batches.set(key,createBatch(group,key,paneColors));
     return batches.get(key);
   };
   return {layer,finish(){for(const batch of batches.values())batch.finish()}};

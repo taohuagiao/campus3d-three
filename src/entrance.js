@@ -10,7 +10,7 @@ export function buildMainGate(parent,{box:siteBox,post,crown},{tree,palm,addBarr
   const group=new Group();
   group.name='正门 · 回退';
   parent.add(group);
-  const legacy=createBatch(group);
+  const legacy=createBatch(group,'',new Set(['#4b6877']));
   let box=legacy.box;
   const cream='#f3eddd', red='#994f42', steel='#59636b', glass='#4b6877';
   const title='茂名职业技术学院';

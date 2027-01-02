@@ -1,4 +1,5 @@
-import {sampleWindows} from './render/sample-windows.js';
+import {glazing as glass} from './render/glass.js';
+import {buildingWindows} from './render/windows.js';
 import {academicPlan} from './academic-center.js';
 import {trainingFloor,equipLab,trainingFinish} from './training-rooms.js';
 import {stairRails} from './stair-rails.js';
@@ -16,7 +17,6 @@ import {libraryDoor} from './survey.js';
 import {builder,lit,sign} from './indoor-kit.js';
 
 const wall=0xf1ede2,steel=0x536473,wood=0xc18c59,white=0xfafafa;
-const glass=new T.MeshBasicMaterial({color:0xc4edff,transparent:true,opacity:.115,depthWrite:false});
 const foodCeiling=new T.MeshStandardMaterial({side:T.DoubleSide,color:0xffffff,emissive:0xbfc0c2});
 const slab=new T.MeshLambertMaterial({color:0xe7dfcf,side:T.DoubleSide});
 const rect=(a,b,c,d)=>[[[a,b],[c,b],[c,d],[a,d],[a,b]]];
@@ -371,38 +371,11 @@ export function createStoreys(item,hall){
       }
     }
   }
-  if(p.glassSample)root.add(sampleWindows(bounds,levels,H,p));
+  if(academic||talent)root.add(buildingWindows(bounds,levels,H,p));
   if(residence)box=lining.box;
-  if(!p.glassSample&&!cluster&&!food&&!openCourt)for(const polygon of outline)for(const ring of polygon)for(let i=1;i<ring.length;i++){
+  if(!academic&&!talent&&!cluster&&!food&&!openCourt)for(const polygon of outline)for(const ring of polygon)for(let i=1;i<ring.length;i++){
     const [a,b]=ring[i-1],[c,d]=ring[i];
     const u=(a+c)/2,v=(b+d)/2;
-    if(academic){
-      // Match both the through doors and the upper facade lining.
-      const vertical=a===c;
-      const panel=(start,end,bottom)=>{
-        if(end<=start)return;
-        const mid=(start+end)/2,h=levels*H-bottom;
-        box(vertical?u+.05*Math.sign(bounds.cx-u):mid,bottom+h/2,
-          vertical?mid:v+.05*Math.sign(bounds.cz-v),vertical?.08:end-start,h,vertical?end-start:.08,wall);
-      };
-      let start=vertical?bounds.minZ:bounds.minX;
-      const doors=u===bounds.minX?p.doors:v===bounds.maxZ?[p]:[];
-      for(const door of doors){
-        const center=vertical?door.z:door.x,gap=door.gap??1.68;
-        panel(start,center-gap,0);
-        panel(center-gap,center+gap,2.92);
-        start=center+gap;
-      }
-      panel(start,vertical?bounds.maxZ:bounds.maxX,0);
-      continue;
-    }
-    if(talent){
-      // Keep the lining behind the window texture on the outer shell.
-      const dx=a===c?.05*Math.sign(bounds.cx-u):0;
-      const dz=b===d?.05*Math.sign(bounds.cz-v):0;
-      box(u+dx,(levels+1)*H/2,v+dz,dx?.08:Math.abs(c-a)-.02,(levels-1)*H,dz?.08:Math.abs(d-b)-.02,wall);
-      continue;
-    }
     if(gym&&Math.abs(u-x)<.01)continue; // Open gallery facing the badminton hall.
     if(courts.some(r=>distanceToRing(u,v,r)<.01))continue;
     const side=lib?Math.abs(u-x)<=30.01&&v>=z-24.01:

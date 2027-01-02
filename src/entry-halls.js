@@ -1,3 +1,4 @@
+import {entryGlass as doorGlass} from './render/glass.js';
 import {shopDoors,academicEntrance,academicAccess} from './academic-center.js';
 import {trainingLobby} from './training-eight.js';
 import {gymPlan,buildGym,gymAccess} from './gym.js';
@@ -231,7 +232,6 @@ function buildStandardHall(data,props,parent){
   }
 }
 const ink=0x242d3b;
-const doorGlass=new T.MeshPhongMaterial({transparent:true,opacity:.19,color:0x95cadd,depthWrite:false});
 
 function dormRoom({p,box,block,text},loft){
   const {w,d,height:H}=p;

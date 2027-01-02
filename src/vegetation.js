@@ -1,3 +1,4 @@
+import {ringBounds} from './geo.js';
 import * as T from 'three';
 import {texture} from './indoor-kit.js';
 
@@ -226,4 +227,48 @@ export function turf(geometry){
     lawn=new T.MeshStandardMaterial({vertexColors:true,map,bumpMap:map,bumpScale:.013,roughness:.97});
   }
   return lawn;
+}
+
+// Trim only the width normal to nearby walls, once when placing the campus.
+// Keep the root, height, instance batches and LOD switching distances intact.
+export function fitCanopies(group,items){
+  const walls=items.flatMap(item=>(item.footprints??[]).flatMap(rings=>
+    rings.map(ring=>({ring,...ringBounds(ring)}))));
+  const matrix=new T.Matrix4(),world=new T.Matrix4(),inverse=new T.Matrix4();
+  const radii=new Map();
+  group.traverse(mesh=>{
+    if(!mesh.isInstancedMesh||!['植被 · tree','植被 · palm'].includes(mesh.name))return;
+    mesh.updateWorldMatrix(true,false);
+    inverse.copy(mesh.matrixWorld).invert();
+    const geo=mesh.geometry;
+    if(!radii.has(geo)){
+      const pos=geo.attributes.position;
+      let r=0;
+      for(let i=0;i<pos.count;i++)r=Math.max(r,Math.hypot(pos.getX(i),pos.getZ(i)));
+      radii.set(geo,r);
+    }
+    const radius=radii.get(geo);
+    for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,matrix);
+      world.multiplyMatrices(mesh.matrixWorld,matrix);
+      const e=world.elements,x=e[12],z=e[14];
+      const rx=radius*Math.hypot(e[0],e[8]),rz=radius*Math.hypot(e[2],e[10]);
+      let sx=1,sz=1;
+      for(const wall of walls){
+        if(x+rx+1<wall.minX||x-rx-1>wall.maxX||z+rz+1<wall.minZ||z-rz-1>wall.maxZ)continue;
+        const {ring}=wall;
+        for(let j=1;j<ring.length;j++){
+          const [a,b]=ring[j-1],[c,d]=ring[j];
+          const dx=Math.max(Math.min(a,c)-x,x-Math.max(a,c),0);
+          const dz=Math.max(Math.min(b,d)-z,z-Math.max(b,d),0);
+          if(dx>rx+.65||dz>rz+.65)continue;
+          if(dx/rx>dz/rz)sx=Math.min(sx,Math.max(.05,dx-.65)/rx);
+          else sz=Math.min(sz,Math.max(.05,dz-.65)/rz);
+        }
+      }
+      if(sx===1&&sz===1)continue;
+      e[0]*=sx;e[8]*=sx;e[2]*=sz;e[10]*=sz;
+      mesh.setMatrixAt(i,matrix.multiplyMatrices(inverse,world));
+    }
+  });
 }
