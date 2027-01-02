@@ -1,3 +1,4 @@
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {glb,scheduled} from './resources.js';
 import {buildingFinish,shadowReceiver,sharedReflection} from './render/finishes.js';
 import { dormRange, dormImages } from './dorm-render.js';
@@ -66,8 +67,8 @@ async function mount(item, config, campus, renderer, images, progress, yieldFram
   const original = picks.filter(node => node.userData.itemId === config.id);
   let model, disposeRange;
   try {
-    const loader = new GLTFLoader(new LoadingManager());
-    if (config.dorm) images(loader.manager);
+    const loader = new GLTFLoader(new LoadingManager()).setMeshoptDecoder(MeshoptDecoder);
+    images(loader.manager);
     let missing = false;
     loader.manager.onError = () => { missing = true; };
     const url=globalThis.offlineTeaching?.[config.url]??config.url;

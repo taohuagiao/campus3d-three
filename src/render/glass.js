@@ -1,3 +1,4 @@
+import {resource} from '../resources.js';
 import * as T from 'three';
 
 // One mipmapped probe for the whole campus. Keep standard materials as a
@@ -6,7 +7,7 @@ let probe;
 function reflection(){
   if(!probe){
     probe=new T.CubeTextureLoader().load(Array.from({length:6},(_,i)=>
-      import.meta.env.BASE_URL+'glass/academic-'+i+'.webp'));
+      resource('./glass/academic-'+i+'.webp')));
     probe.colorSpace=T.SRGBColorSpace;
   }
   return probe;
