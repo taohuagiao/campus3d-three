@@ -1688,3 +1688,32 @@ test('过渡房首层架空通行，单车只占首层，两端楼梯连通标�
     }
   }
 });
+
+test('学术交流中心门厅、商铺与两端楼梯互通，二三层对应核准房号',()=>{
+  const item=campus.itemMap.get('building-29'),p=item.layout;
+  const a=campus.interiors.find(area=>area.buildingId===29);
+  const {ground,H,roomsAt,flights}=a;
+  const clear=(x,z,l)=>!collides(campus.obstacles,x,z,.44,ground+l*H);
+  assert.equal(flights.length,2);
+  for(let l=0;l<a.levels;l++){
+    for(let z=item.box.min.z+1;z<item.box.max.z-1;z+=.2)assert.ok(clear(p.x,z,l));
+    for(const s of flights)for(let x=p.x;x<s.x+1;x+=.2)assert.ok(clear(x,s.z-s.dir,l));
+    if(l===1||l===2){
+      const list=roomsAt(l);
+      assert.deepEqual(list.map(r=>Number(r.label)).sort((a,b)=>a-b),
+        [1,3,4,5,6,7,8,9,10,11,12,13,14,15,17,19].map(i=>100*(l+1)+i));
+      for(const r of list){
+        for(let d=0;d<10;d+=.2)assert.ok(clear(p.x+r.side*d,r.z,l),r.label);
+        assert.ok(!clear(r.door,r.z+1.4,l));
+        assert.ok(a.update(r,ground+l*H).endsWith(r.label));
+      }
+    }else if(l>2)assert.deepEqual(roomsAt(l),[]);
+  }
+  assert.equal(p.doors.length,7);
+  for(let d=0;d<4.5;d+=.15)assert.ok(Math.abs(campus.floorAt(p.x,p.z+d)-ground)<.055);
+  for(const door of p.doors){
+    for(let d=0;d<6.3;d+=.15)assert.ok(Math.abs(campus.floorAt(door.x-d,door.z)-ground)<.055);
+    for(let x=door.x-.6;x<=p.x;x+=.2)assert.ok(clear(x,door.z,0),String(x));
+    assert.ok(!clear(door.x,door.z,1));
+  }
+});

@@ -1,3 +1,4 @@
+import {shopDoors,academicEntrance,academicAccess} from './academic-center.js';
 import {trainingLobby} from './training-eight.js';
 import {gymPlan,buildGym,gymAccess} from './gym.js';
 import {facade} from './facade.js';
@@ -45,7 +46,7 @@ export function entryPlan(props,parts,base){
   while(!fits()&&d>6)d-=.5;
   const court=id===5?ringBounds(main[1]):null;
   if(court)d=z-court.maxZ;
-  const doors=id===27?[[cx-4,minZ,0,-1],[maxX,minZ+14,1,0],[minX,minZ+13,-1,0],[minX,maxZ-2,-1,0]].map(([a,b,i,j])=>({
+  const doors=id===29?shopDoors({minX,minZ,maxZ},base,deck):id===27?[[cx-4,minZ,0,-1],[maxX,minZ+14,1,0],[minX,minZ+13,-1,0],[minX,maxZ-2,-1,0]].map(([a,b,i,j])=>({
     x:a,z:b,nx:i,nz:j,yaw:Math.atan2(i,j),deck:deck-4.25,base,
     across:(u,v)=>j*(u-a)-i*(v-b),outward:(u,v)=>i*(u-a)+j*(v-b),at:(u,v)=>[a+j*u+i*v,b-i*u+j*v]
   })):[];
@@ -152,7 +153,8 @@ export function buildHall(p,props,parent){
   if(p.shared)props={...props,name:id===15?'5、6 号宿舍':'9、10 号宿舍'};
 
   const data={box,block,text,p};
-  if(id===28)buildGym(data,props.name,doorGlass);
+  if(id===29)academicEntrance(data,props.name,doorGlass);
+  else if(id===28)buildGym(data,props.name,doorGlass);
   else buildStandardHall(data,props,parent);
   const hall=finish();
   hall.name=props.name+' · 入口层';
@@ -226,16 +228,6 @@ function buildStandardHall(data,props,parent){
       for(let k=0;k<6;k++)box(s*2.67,.32+k*.055,z,.06,.026,.8,steel);
       box(s*1.78,.012,z,.07,.02,1.12,0xe5bd39);
     }
-  }else{
-    for(const s of [-1,1]){
-      block(s*3.79,.51,-3.5,2.95,1.02,.85,wood);
-      box(s*3.79,1.3,-3.54,.83,.55,.08,ink);
-      for(let j=0;j<3;j++){
-        block(s*3.5,.26,-5.5-j*1.25,3,.52,.55,blue);
-        box(s*3.5,.72,-5.75-j*1.25,3,.47,.12,blue);
-      }
-    }
-    text(0,1.74,-d+.14,4,.76,'学术交流中心 · 报告厅');
   }
 }
 const ink=0x242d3b;
@@ -300,6 +292,7 @@ function dormRoom({p,box,block,text},loft){
 }
 
 export function hallAccess(p,props){
+  if(p.id===29)return academicAccess(p);
   if(p.id===30)return {
     entrance:p.at(0,3.4),entranceYaw:p.yaw,rooms:[],
     interior:{position:p.at(0,-2.1),yaw:p.yaw,label:'进入架空层'}
