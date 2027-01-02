@@ -30,7 +30,7 @@ export function entryPlan(props,parts,base){
   const at=(u,v)=>[x+nz*u+nx*v,z-nx*u+nz*v];
   const across=(a,b)=>nz*(a-x)-nx*(b-z);
   const outward=(a,b)=>nx*(a-x)+nz*(b-z);
-  const deck=id===27?terraceHeight(x,z)+4.4:id===14?base+.3+(props.height-.56)/props.levels:base+.3;
+  const deck=id===30?base+.12:id===27?terraceHeight(x,z)+4.4:id===14?base+.3+(props.height-.56)/props.levels:base+.3;
   const height=props.category==='dorm'?3.25:3.9;
   const half=props.category==='lab'?(id===5?10:6):id===27?7:6;
   const depth=id===27?21:props.category==='lab'?9:9.5;
@@ -142,7 +142,7 @@ export function trimEntry(batch,p,base){
 
 const white=0xf2f1e9,steel=0x526069,wood=0xc68c52,blue=0x214b69;
 export function buildHall(p,props,parent){
-  if(p.id===27||p.shared&&p.id%2===0)return;
+  if(p.id===30||p.id===27||p.shared&&p.id%2===0)return;
   const {box,finish}=builder(),{id,deck,base,solids}=p;
   const block=(x,y,z,a,b,c,color)=>{
     solids.push([x,z,a/2,c/2]);
@@ -235,7 +235,7 @@ function buildStandardHall(data,props,parent){
         box(s*3.5,.72,-5.75-j*1.25,3,.47,.12,blue);
       }
     }
-    text(0,1.74,-d+.14,4,.76,id===29?'学术交流中心 · 报告厅':'人才公寓 · 服务大厅');
+    text(0,1.74,-d+.14,4,.76,'学术交流中心 · 报告厅');
   }
 }
 const ink=0x242d3b;
@@ -300,6 +300,10 @@ function dormRoom({p,box,block,text},loft){
 }
 
 export function hallAccess(p,props){
+  if(p.id===30)return {
+    entrance:p.at(0,3.4),entranceYaw:p.yaw,rooms:[],
+    interior:{position:p.at(0,-2.1),yaw:p.yaw,label:'进入架空层'}
+  };
   if(p.id===28)return gymAccess(p,props.name);
   const {w,d,at,across,outward,deck,height,solids}=p;
   const inCourt=(x,z)=>p.court&&Math.abs(across(x,z))<=10&&outward(x,z)<-d&&z>=p.court.minZ+.8;

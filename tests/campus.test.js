@@ -1664,3 +1664,27 @@ test('全部内院首层连通，楼上保留防护，院内无乔木',()=>{
   }
   assert.equal(count,11);
 });
+
+test('过渡房首层架空通行，单车只占首层，两端楼梯连通标准层',()=>{
+  const area=campus.interiors.find(a=>a.buildingId===30);
+  const {ground,H,levels,roomsAt,flights}=area;
+  const item=campus.itemMap.get('building-30');
+  const {x,z}=item.box.getCenter(new THREE.Vector3());
+  const blocked=(u,v,l)=>collides(campus.obstacles,u,v,.44,ground+l*H);
+  assert.deepEqual(roomsAt(0),[]);
+  assert.equal(flights.length,2);
+  assert.match(area.update({x,z},ground),/架空停车层/);
+  for(let i=-13;i<=13;i+=.2)assert.ok(!blocked(x,z+i,0));
+  for(let i=-26;i<=26;i+=.2)assert.ok(!blocked(x+i,z,0));
+  const bikeX=x-2*(item.box.max.x-item.box.min.x)/11;
+  assert.ok(blocked(bikeX,z+6,0));
+  for(let l=1;l<levels;l++){
+    assert.ok(!blocked(bikeX,z+6,l));
+    assert.ok(blocked(x,item.box.max.z,l));
+    for(const s of flights)for(let v=z;v>s.z;v-=.2)assert.ok(!blocked(s.x-1,v,l));
+    for(const r of roomsAt(l)){
+      for(let d=0;d<3;d+=.2)assert.ok(!blocked(r.x,z+d*r.dir,l));
+      assert.ok(blocked(r.x+r.w*.33,r.z,l));
+    }
+  }
+});

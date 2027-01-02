@@ -231,7 +231,15 @@ function buildBuildingFeature(feature, group, materials, interactiveMeshes, obst
     const localRing = ringToLocal(rings[0]);
     outerRings.push(localRing);
     const solid=rings.map(ringToLocal);
-    if(parts[index]===plan?.main&&plan.id!==11)openHall(geometry,solid,plan,refined?0:.055);
+    if(parts[index]===plan?.main&&plan.id===30){
+      // Raise only the wall quads, retaining the roof and five full window rows.
+      const side=geometry.groups[1],{position,uv}=geometry.attributes;
+      const sill=plan.deck-baseY+(height-.56)/props.levels-.16-mesh.position.y;
+      for(let j=side.start;j<side.start+side.count;j++)if(position.getY(j)<.01){
+        position.setY(j,sill);
+        uv.setY(j,1);
+      }
+    }else if(parts[index]===plan?.main&&plan.id!==11)openHall(geometry,solid,plan,refined?0:.055);
     if(plan?.links.length){
       const side=geometry.groups[1],pos=geometry.attributes.position;
       const indices=Array.from({length:side.start},(_,i)=>i);

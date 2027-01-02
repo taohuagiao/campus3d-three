@@ -216,7 +216,9 @@ export function detailBuilding(props, rings, batch, group, base, first) {
       edge(roof - 0.22, 1.5, white, 0.57);
       edge(roof + 0.4, 0.47, stone, 0.86);
       edge(roof + 0.87, 0.62, white, 0.14);
-      edge(base + 0.58, 0.45, '#a39e92', 1.16);
+      const raised=id==='building-30';
+      const start=raised?(h-.56)/levels-.095:0;
+      if(!raised)edge(base + 0.58, 0.45, '#a39e92', 1.16);
       if (len < 11) continue;
       for (let j = 1; j < levels; j++) {
         const y = base + h * j / levels;
@@ -226,7 +228,7 @@ export function detailBuilding(props, rings, batch, group, base, first) {
       const bays = Math.round(len / (dorm ? 3.6 : 4.4));
       const step = dorm ? 2 : 3;
       for (let j = 0; j < bays; j += step) {
-        box(a + (c-a)*j/bays, base+h/2, b + (d-b)*j/bays, dorm ? 0.5 : 0.86, h, dorm ? 1.9 : 1.2, white, angle);
+        box(a + (c-a)*j/bays, base+(h+start)/2, b + (d-b)*j/bays, dorm ? 0.5 : 0.86, h-start, dorm ? 1.9 : 1.2, white, angle);
       }
     }
   }
