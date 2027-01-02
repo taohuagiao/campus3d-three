@@ -440,6 +440,9 @@ export function registerCampus(source) {
   };
   fit(31,32,[1610,189,1798,523],[1622,191,1790,517]);
   fit(33,39,[1158,438,1260,650],[1174,436,1253,632]);
+  // Keep the lower pair aligned and leave the drain-side walk clear.
+  // Move their painted footprints, hoops and collision bases together.
+  fit(34,35,[1174,436,1253,496],[1174,434.5,1253,494.5]);
   const {west:w,east:e,north:n,south:s,start,end,gates,halfGate}=courts;
   shape(33,[[w,n],[e,n],[e,start],[w,start]]);
   add('court-upper','3号运动场高台','sports',[[w,end],[e,end],[e,s],[w,s]]);
