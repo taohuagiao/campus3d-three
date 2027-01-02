@@ -129,7 +129,6 @@ async function mount(item, config, campus, renderer, images, progress, yieldFram
       if(obstacle>=0)campus.obstacles.splice(obstacle,1);
       item.layout.exterior?.(true);
     }
-    renderer.shadowMap.needsUpdate = true;
     return () => {
       if (item.asset !== model) return;
       for (const node of meshes) if (picks.includes(node)) picks.splice(picks.indexOf(node), 1);
@@ -158,7 +157,7 @@ async function mount(item, config, campus, renderer, images, progress, yieldFram
   }
 }
 
-export function loadBuildings(campus, renderer, onProgress, {limit=3,score=()=>0}={}) {
+export function loadBuildings(campus, renderer, onProgress, {limit=3,score=()=>0,overview=()=>false}={}) {
   const images=dormImages();
   const assets=[...buildings, ...teachingAssets(campus), ...dormAssets(campus), ...diningAssets(campus), ...gateAssets(campus)];
   const items=assets.map(config=>config.item ?? campus.itemMap.get(config.id));
@@ -183,6 +182,9 @@ export function loadBuildings(campus, renderer, onProgress, {limit=3,score=()=>0
     const dispose=await item[pending];
     if(!dispose)failed.add(config);
     done++;
+    // At rest the overview can reuse the previous frame. Coalesce static
+    // shadows and redraws, but refresh immediately for walk/flight arrivals.
+    if(done===total||done%8===0||!overview())renderer.shadowMap.needsUpdate=true;
     report();
     return dispose;
   }

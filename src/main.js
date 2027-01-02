@@ -125,6 +125,7 @@ async function setupScene(geojson, terrain) {
   campus.buildingsReady = new Promise(resolve=>{
     startBuildings=()=>resolve(loadBuildings(campus, renderer, modelProgress,{
       limit:touch?2:3,
+      overview:()=>controls.mode==='overview'&&!controls.transition,
       score(config){
         const target=controls.transition?.to.position??lens.position;
         const distance=Math.hypot(config.x-target.x,config.z-target.z);
